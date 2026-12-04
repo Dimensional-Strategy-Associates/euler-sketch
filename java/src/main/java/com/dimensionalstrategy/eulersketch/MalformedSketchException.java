@@ -2,7 +2,7 @@ package com.dimensionalstrategy.eulersketch;
 
 import java.util.Locale;
 
-/** Thrown when bytes are not a well-formed EulerSketch v1 sketch. */
+/** Thrown when bytes, or a sketch's text form, are not a well-formed EulerSketch v1 sketch. */
 public class MalformedSketchException extends IllegalArgumentException {
   private static final long serialVersionUID = 1L;
 
@@ -37,7 +37,9 @@ public class MalformedSketchException extends IllegalArgumentException {
     /** A bucket index falls outside lo to hi for the sketch's scaling factor. */
     INDEX_RANGE,
     /** The total count exceeds 2^63 − 1. */
-    TOTAL_OVERFLOW;
+    TOTAL_OVERFLOW,
+    /** A sketch's text form is not padded standard Base64. */
+    TEXT;
 
     /** The lowercase code used by the conformance suite, such as {@code index_range}. */
     public String code() {
