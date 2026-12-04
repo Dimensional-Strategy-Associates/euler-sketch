@@ -1,0 +1,932 @@
+{
+  "suite": "eulersketch-conformance",
+  "format": 2,
+  "sketch_version": 1,
+  "cases": [
+    {
+      "id": "level/level-1",
+      "op": "level_to_m",
+      "note": "accuracy level 1 is m = 2^0 = 1",
+      "accuracy_level": "1",
+      "expect": {
+        "m": "1",
+        "accuracy": "0x1.44e981cc22f74p-3"
+      }
+    },
+    {
+      "id": "level/level-2",
+      "op": "level_to_m",
+      "note": "accuracy level 2 is m = 2^1 = 2",
+      "accuracy_level": "2",
+      "expect": {
+        "m": "2",
+        "accuracy": "0x1.46fb947945ccp-4"
+      }
+    },
+    {
+      "id": "level/level-3",
+      "op": "level_to_m",
+      "note": "accuracy level 3 is m = 2^2 = 4",
+      "accuracy_level": "3",
+      "expect": {
+        "m": "4",
+        "accuracy": "0x1.47815e8f28714p-5"
+      }
+    },
+    {
+      "id": "level/level-4",
+      "op": "level_to_m",
+      "note": "accuracy level 4 is m = 2^3 = 8",
+      "accuracy_level": "4",
+      "expect": {
+        "m": "8",
+        "accuracy": "0x1.47a2e5a063f17p-6"
+      }
+    },
+    {
+      "id": "level/level-5",
+      "op": "level_to_m",
+      "note": "accuracy level 5 is m = 2^4 = 16",
+      "accuracy_level": "5",
+      "expect": {
+        "m": "16",
+        "accuracy": "0x1.47ab48ae45954p-7"
+      }
+    },
+    {
+      "id": "level/level-6",
+      "op": "level_to_m",
+      "note": "accuracy level 6 is m = 2^5 = 32",
+      "accuracy_level": "6",
+      "expect": {
+        "m": "32",
+        "accuracy": "0x1.47ad61865a83fp-8"
+      }
+    },
+    {
+      "id": "level/level-7",
+      "op": "level_to_m",
+      "note": "accuracy level 7 is m = 2^6 = 64",
+      "accuracy_level": "7",
+      "expect": {
+        "m": "64",
+        "accuracy": "0x1.47ade7bda992ep-9"
+      }
+    },
+    {
+      "id": "level/level-8",
+      "op": "level_to_m",
+      "note": "accuracy level 8 is m = 2^7 = 128",
+      "accuracy_level": "8",
+      "expect": {
+        "m": "128",
+        "accuracy": "0x1.47ae094b920afp-10"
+      }
+    },
+    {
+      "id": "level/level-9",
+      "op": "level_to_m",
+      "note": "accuracy level 9 is m = 2^8 = 256",
+      "accuracy_level": "9",
+      "expect": {
+        "m": "256",
+        "accuracy": "0x1.47ae11af0d6edp-11"
+      }
+    },
+    {
+      "id": "level/level-10",
+      "op": "level_to_m",
+      "note": "accuracy level 10 is m = 2^9 = 512",
+      "accuracy_level": "10",
+      "expect": {
+        "m": "512",
+        "accuracy": "0x1.47ae13c7ec1ebp-12"
+      }
+    },
+    {
+      "id": "level/level-11",
+      "op": "level_to_m",
+      "note": "accuracy level 11 is m = 2^10 = 1024",
+      "accuracy_level": "11",
+      "expect": {
+        "m": "1024",
+        "accuracy": "0x1.47ae144e23eabp-13"
+      }
+    },
+    {
+      "id": "level/level-12",
+      "op": "level_to_m",
+      "note": "accuracy level 12 is m = 2^11 = 2048",
+      "accuracy_level": "12",
+      "expect": {
+        "m": "2048",
+        "accuracy": "0x1.47ae146fb1108p-14"
+      }
+    },
+    {
+      "id": "level/level-13",
+      "op": "level_to_m",
+      "note": "accuracy level 13 is m = 2^12 = 4096",
+      "accuracy_level": "13",
+      "expect": {
+        "m": "4096",
+        "accuracy": "0x1.47ae147817197p-15"
+      }
+    },
+    {
+      "id": "level/level-14",
+      "op": "level_to_m",
+      "note": "accuracy level 14 is m = 2^13 = 8192",
+      "accuracy_level": "14",
+      "expect": {
+        "m": "8192",
+        "accuracy": "0x1.47ae147a306e5p-16"
+      }
+    },
+    {
+      "id": "level/level-15",
+      "op": "level_to_m",
+      "note": "accuracy level 15 is m = 2^14 = 16384",
+      "accuracy_level": "15",
+      "expect": {
+        "m": "16384",
+        "accuracy": "0x1.47ae147ab26f5p-17"
+      }
+    },
+    {
+      "id": "level/level-16",
+      "op": "level_to_m",
+      "note": "accuracy level 16 is m = 2^15 = 32768",
+      "accuracy_level": "16",
+      "expect": {
+        "m": "32768",
+        "accuracy": "0x1.47ae147ad2c5ap-18"
+      }
+    },
+    {
+      "id": "level/error-level-0",
+      "op": "level_to_m",
+      "note": "level 0 is outside 1 to 16",
+      "accuracy_level": "0",
+      "expect": {
+        "error": "invalid_accuracy_level"
+      }
+    },
+    {
+      "id": "level/error-level-17",
+      "op": "level_to_m",
+      "note": "level 17 is outside 1 to 16",
+      "accuracy_level": "17",
+      "expect": {
+        "error": "invalid_accuracy_level"
+      }
+    },
+    {
+      "id": "level/error-level-minus-1",
+      "op": "level_to_m",
+      "note": "level -1 is outside 1 to 16",
+      "accuracy_level": "-1",
+      "expect": {
+        "error": "invalid_accuracy_level"
+      }
+    },
+    {
+      "id": "level/error-level-32",
+      "op": "level_to_m",
+      "note": "32 is a scaling factor, not a level: levels stop at 16",
+      "accuracy_level": "32",
+      "expect": {
+        "error": "invalid_accuracy_level"
+      }
+    },
+    {
+      "id": "level/error-level-32768",
+      "op": "level_to_m",
+      "note": "32768 is a scaling factor, not a level: levels stop at 16",
+      "accuracy_level": "32768",
+      "expect": {
+        "error": "invalid_accuracy_level"
+      }
+    },
+    {
+      "id": "level/error-level-2147483647",
+      "op": "level_to_m",
+      "note": "level 2147483647 is outside 1 to 16",
+      "accuracy_level": "2147483647",
+      "expect": {
+        "error": "invalid_accuracy_level"
+      }
+    },
+    {
+      "id": "level/error-level-minus-2147483648",
+      "op": "level_to_m",
+      "note": "level -2147483648 is outside 1 to 16",
+      "accuracy_level": "-2147483648",
+      "expect": {
+        "error": "invalid_accuracy_level"
+      }
+    },
+    {
+      "id": "level/error-level-4294967301",
+      "op": "level_to_m",
+      "note": "2^32 + 5 must not wrap around to level 5",
+      "accuracy_level": "4294967301",
+      "expect": {
+        "error": "invalid_accuracy_level"
+      }
+    },
+    {
+      "id": "level/of-empty-m1",
+      "op": "level_of",
+      "note": "an empty sketch with m = 1 reports level 1",
+      "sketch": "01 00 01",
+      "expect": {
+        "accuracy_level": "1"
+      }
+    },
+    {
+      "id": "level/of-empty-m2",
+      "op": "level_of",
+      "note": "an empty sketch with m = 2 reports level 2",
+      "sketch": "01 00 02",
+      "expect": {
+        "accuracy_level": "2"
+      }
+    },
+    {
+      "id": "level/of-empty-m4",
+      "op": "level_of",
+      "note": "an empty sketch with m = 4 reports level 3",
+      "sketch": "01 00 04",
+      "expect": {
+        "accuracy_level": "3"
+      }
+    },
+    {
+      "id": "level/of-empty-m8",
+      "op": "level_of",
+      "note": "an empty sketch with m = 8 reports level 4",
+      "sketch": "01 00 08",
+      "expect": {
+        "accuracy_level": "4"
+      }
+    },
+    {
+      "id": "level/of-empty-m16",
+      "op": "level_of",
+      "note": "an empty sketch with m = 16 reports level 5",
+      "sketch": "01 00 10",
+      "expect": {
+        "accuracy_level": "5"
+      }
+    },
+    {
+      "id": "level/of-empty-m32",
+      "op": "level_of",
+      "note": "an empty sketch with m = 32 reports level 6",
+      "sketch": "01 00 20",
+      "expect": {
+        "accuracy_level": "6"
+      }
+    },
+    {
+      "id": "level/of-empty-m64",
+      "op": "level_of",
+      "note": "an empty sketch with m = 64 reports level 7",
+      "sketch": "01 00 40",
+      "expect": {
+        "accuracy_level": "7"
+      }
+    },
+    {
+      "id": "level/of-empty-m128",
+      "op": "level_of",
+      "note": "an empty sketch with m = 128 reports level 8",
+      "sketch": "01 00 80 01",
+      "expect": {
+        "accuracy_level": "8"
+      }
+    },
+    {
+      "id": "level/of-empty-m256",
+      "op": "level_of",
+      "note": "an empty sketch with m = 256 reports level 9",
+      "sketch": "01 00 80 02",
+      "expect": {
+        "accuracy_level": "9"
+      }
+    },
+    {
+      "id": "level/of-empty-m512",
+      "op": "level_of",
+      "note": "an empty sketch with m = 512 reports level 10",
+      "sketch": "01 00 80 04",
+      "expect": {
+        "accuracy_level": "10"
+      }
+    },
+    {
+      "id": "level/of-empty-m1024",
+      "op": "level_of",
+      "note": "an empty sketch with m = 1024 reports level 11",
+      "sketch": "01 00 80 08",
+      "expect": {
+        "accuracy_level": "11"
+      }
+    },
+    {
+      "id": "level/of-empty-m2048",
+      "op": "level_of",
+      "note": "an empty sketch with m = 2048 reports level 12",
+      "sketch": "01 00 80 10",
+      "expect": {
+        "accuracy_level": "12"
+      }
+    },
+    {
+      "id": "level/of-empty-m4096",
+      "op": "level_of",
+      "note": "an empty sketch with m = 4096 reports level 13",
+      "sketch": "01 00 80 20",
+      "expect": {
+        "accuracy_level": "13"
+      }
+    },
+    {
+      "id": "level/of-empty-m8192",
+      "op": "level_of",
+      "note": "an empty sketch with m = 8192 reports level 14",
+      "sketch": "01 00 80 40",
+      "expect": {
+        "accuracy_level": "14"
+      }
+    },
+    {
+      "id": "level/of-empty-m16384",
+      "op": "level_of",
+      "note": "an empty sketch with m = 16384 reports level 15",
+      "sketch": "01 00 80 80 01",
+      "expect": {
+        "accuracy_level": "15"
+      }
+    },
+    {
+      "id": "level/of-empty-m32768",
+      "op": "level_of",
+      "note": "an empty sketch with m = 32768 reports level 16",
+      "sketch": "01 00 80 80 02",
+      "expect": {
+        "accuracy_level": "16"
+      }
+    },
+    {
+      "id": "level/of-worked-example",
+      "op": "level_of",
+      "note": "the worked example is at m = 16: level 5",
+      "sketch": "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00",
+      "expect": {
+        "accuracy_level": "5"
+      }
+    },
+    {
+      "id": "level/of-off-ladder-m3",
+      "op": "level_of",
+      "note": "m = 3 is not a power of two, so the sketch has no level",
+      "sketch": "01 02 03 01 00 00",
+      "expect": {
+        "accuracy_level": null
+      }
+    },
+    {
+      "id": "level/of-off-ladder-m24",
+      "op": "level_of",
+      "note": "m = 24 is not a power of two, so the sketch has no level",
+      "sketch": "01 02 18 01 00 00",
+      "expect": {
+        "accuracy_level": null
+      }
+    },
+    {
+      "id": "level/of-off-ladder-m100",
+      "op": "level_of",
+      "note": "m = 100 is not a power of two, so the sketch has no level",
+      "sketch": "01 02 64 01 00 00",
+      "expect": {
+        "accuracy_level": null
+      }
+    },
+    {
+      "id": "level/of-off-ladder-m160",
+      "op": "level_of",
+      "note": "m = 160 is not a power of two, so the sketch has no level",
+      "sketch": "01 02 a0 01 01 00 00",
+      "expect": {
+        "accuracy_level": null
+      }
+    },
+    {
+      "id": "level/of-off-ladder-m32767",
+      "op": "level_of",
+      "note": "m = 32767 is not a power of two, so the sketch has no level",
+      "sketch": "01 02 ff ff 01 01 00 00",
+      "expect": {
+        "accuracy_level": null
+      }
+    },
+    {
+      "id": "level/choose-level-1",
+      "op": "choose_level",
+      "note": "the accuracy level 1 itself reports gives level 1",
+      "accuracy": "0x1.44e981cc22f74p-3",
+      "expect": {
+        "accuracy_level": "1"
+      }
+    },
+    {
+      "id": "level/choose-level-1-next-up",
+      "op": "choose_level",
+      "note": "one ulp coarser than that still needs level 1, except at level 1, where anything coarser gives level 1 too",
+      "accuracy": "0x1.44e981cc22f75p-3",
+      "expect": {
+        "accuracy_level": "1"
+      }
+    },
+    {
+      "id": "level/choose-level-1-next-down",
+      "op": "choose_level",
+      "note": "one ulp finer than that needs level 2",
+      "accuracy": "0x1.44e981cc22f73p-3",
+      "expect": {
+        "accuracy_level": "2"
+      }
+    },
+    {
+      "id": "level/choose-level-2",
+      "op": "choose_level",
+      "note": "the accuracy level 2 itself reports gives level 2",
+      "accuracy": "0x1.46fb947945ccp-4",
+      "expect": {
+        "accuracy_level": "2"
+      }
+    },
+    {
+      "id": "level/choose-level-2-next-up",
+      "op": "choose_level",
+      "note": "one ulp coarser than that still needs level 2, except at level 1, where anything coarser gives level 1 too",
+      "accuracy": "0x1.46fb947945cc1p-4",
+      "expect": {
+        "accuracy_level": "2"
+      }
+    },
+    {
+      "id": "level/choose-level-2-next-down",
+      "op": "choose_level",
+      "note": "one ulp finer than that needs level 3",
+      "accuracy": "0x1.46fb947945cbfp-4",
+      "expect": {
+        "accuracy_level": "3"
+      }
+    },
+    {
+      "id": "level/choose-level-3",
+      "op": "choose_level",
+      "note": "the accuracy level 3 itself reports gives level 3",
+      "accuracy": "0x1.47815e8f28714p-5",
+      "expect": {
+        "accuracy_level": "3"
+      }
+    },
+    {
+      "id": "level/choose-level-3-next-up",
+      "op": "choose_level",
+      "note": "one ulp coarser than that still needs level 3, except at level 1, where anything coarser gives level 1 too",
+      "accuracy": "0x1.47815e8f28715p-5",
+      "expect": {
+        "accuracy_level": "3"
+      }
+    },
+    {
+      "id": "level/choose-level-3-next-down",
+      "op": "choose_level",
+      "note": "one ulp finer than that needs level 4",
+      "accuracy": "0x1.47815e8f28713p-5",
+      "expect": {
+        "accuracy_level": "4"
+      }
+    },
+    {
+      "id": "level/choose-level-4",
+      "op": "choose_level",
+      "note": "the accuracy level 4 itself reports gives level 4",
+      "accuracy": "0x1.47a2e5a063f17p-6",
+      "expect": {
+        "accuracy_level": "4"
+      }
+    },
+    {
+      "id": "level/choose-level-4-next-up",
+      "op": "choose_level",
+      "note": "one ulp coarser than that still needs level 4, except at level 1, where anything coarser gives level 1 too",
+      "accuracy": "0x1.47a2e5a063f18p-6",
+      "expect": {
+        "accuracy_level": "4"
+      }
+    },
+    {
+      "id": "level/choose-level-4-next-down",
+      "op": "choose_level",
+      "note": "one ulp finer than that needs level 5",
+      "accuracy": "0x1.47a2e5a063f16p-6",
+      "expect": {
+        "accuracy_level": "5"
+      }
+    },
+    {
+      "id": "level/choose-level-5",
+      "op": "choose_level",
+      "note": "the accuracy level 5 itself reports gives level 5",
+      "accuracy": "0x1.47ab48ae45954p-7",
+      "expect": {
+        "accuracy_level": "5"
+      }
+    },
+    {
+      "id": "level/choose-level-5-next-up",
+      "op": "choose_level",
+      "note": "one ulp coarser than that still needs level 5, except at level 1, where anything coarser gives level 1 too",
+      "accuracy": "0x1.47ab48ae45955p-7",
+      "expect": {
+        "accuracy_level": "5"
+      }
+    },
+    {
+      "id": "level/choose-level-5-next-down",
+      "op": "choose_level",
+      "note": "one ulp finer than that needs level 6",
+      "accuracy": "0x1.47ab48ae45953p-7",
+      "expect": {
+        "accuracy_level": "6"
+      }
+    },
+    {
+      "id": "level/choose-level-6",
+      "op": "choose_level",
+      "note": "the accuracy level 6 itself reports gives level 6",
+      "accuracy": "0x1.47ad61865a83fp-8",
+      "expect": {
+        "accuracy_level": "6"
+      }
+    },
+    {
+      "id": "level/choose-level-6-next-up",
+      "op": "choose_level",
+      "note": "one ulp coarser than that still needs level 6, except at level 1, where anything coarser gives level 1 too",
+      "accuracy": "0x1.47ad61865a84p-8",
+      "expect": {
+        "accuracy_level": "6"
+      }
+    },
+    {
+      "id": "level/choose-level-6-next-down",
+      "op": "choose_level",
+      "note": "one ulp finer than that needs level 7",
+      "accuracy": "0x1.47ad61865a83ep-8",
+      "expect": {
+        "accuracy_level": "7"
+      }
+    },
+    {
+      "id": "level/choose-level-7",
+      "op": "choose_level",
+      "note": "the accuracy level 7 itself reports gives level 7",
+      "accuracy": "0x1.47ade7bda992ep-9",
+      "expect": {
+        "accuracy_level": "7"
+      }
+    },
+    {
+      "id": "level/choose-level-7-next-up",
+      "op": "choose_level",
+      "note": "one ulp coarser than that still needs level 7, except at level 1, where anything coarser gives level 1 too",
+      "accuracy": "0x1.47ade7bda992fp-9",
+      "expect": {
+        "accuracy_level": "7"
+      }
+    },
+    {
+      "id": "level/choose-level-7-next-down",
+      "op": "choose_level",
+      "note": "one ulp finer than that needs level 8",
+      "accuracy": "0x1.47ade7bda992dp-9",
+      "expect": {
+        "accuracy_level": "8"
+      }
+    },
+    {
+      "id": "level/choose-level-8",
+      "op": "choose_level",
+      "note": "the accuracy level 8 itself reports gives level 8",
+      "accuracy": "0x1.47ae094b920afp-10",
+      "expect": {
+        "accuracy_level": "8"
+      }
+    },
+    {
+      "id": "level/choose-level-8-next-up",
+      "op": "choose_level",
+      "note": "one ulp coarser than that still needs level 8, except at level 1, where anything coarser gives level 1 too",
+      "accuracy": "0x1.47ae094b920bp-10",
+      "expect": {
+        "accuracy_level": "8"
+      }
+    },
+    {
+      "id": "level/choose-level-8-next-down",
+      "op": "choose_level",
+      "note": "one ulp finer than that needs level 9",
+      "accuracy": "0x1.47ae094b920aep-10",
+      "expect": {
+        "accuracy_level": "9"
+      }
+    },
+    {
+      "id": "level/choose-level-9",
+      "op": "choose_level",
+      "note": "the accuracy level 9 itself reports gives level 9",
+      "accuracy": "0x1.47ae11af0d6edp-11",
+      "expect": {
+        "accuracy_level": "9"
+      }
+    },
+    {
+      "id": "level/choose-level-9-next-up",
+      "op": "choose_level",
+      "note": "one ulp coarser than that still needs level 9, except at level 1, where anything coarser gives level 1 too",
+      "accuracy": "0x1.47ae11af0d6eep-11",
+      "expect": {
+        "accuracy_level": "9"
+      }
+    },
+    {
+      "id": "level/choose-level-9-next-down",
+      "op": "choose_level",
+      "note": "one ulp finer than that needs level 10",
+      "accuracy": "0x1.47ae11af0d6ecp-11",
+      "expect": {
+        "accuracy_level": "10"
+      }
+    },
+    {
+      "id": "level/choose-level-10",
+      "op": "choose_level",
+      "note": "the accuracy level 10 itself reports gives level 10",
+      "accuracy": "0x1.47ae13c7ec1ebp-12",
+      "expect": {
+        "accuracy_level": "10"
+      }
+    },
+    {
+      "id": "level/choose-level-10-next-up",
+      "op": "choose_level",
+      "note": "one ulp coarser than that still needs level 10, except at level 1, where anything coarser gives level 1 too",
+      "accuracy": "0x1.47ae13c7ec1ecp-12",
+      "expect": {
+        "accuracy_level": "10"
+      }
+    },
+    {
+      "id": "level/choose-level-10-next-down",
+      "op": "choose_level",
+      "note": "one ulp finer than that needs level 11",
+      "accuracy": "0x1.47ae13c7ec1eap-12",
+      "expect": {
+        "accuracy_level": "11"
+      }
+    },
+    {
+      "id": "level/choose-level-11",
+      "op": "choose_level",
+      "note": "the accuracy level 11 itself reports gives level 11",
+      "accuracy": "0x1.47ae144e23eabp-13",
+      "expect": {
+        "accuracy_level": "11"
+      }
+    },
+    {
+      "id": "level/choose-level-11-next-up",
+      "op": "choose_level",
+      "note": "one ulp coarser than that still needs level 11, except at level 1, where anything coarser gives level 1 too",
+      "accuracy": "0x1.47ae144e23eacp-13",
+      "expect": {
+        "accuracy_level": "11"
+      }
+    },
+    {
+      "id": "level/choose-level-11-next-down",
+      "op": "choose_level",
+      "note": "one ulp finer than that needs level 12",
+      "accuracy": "0x1.47ae144e23eaap-13",
+      "expect": {
+        "accuracy_level": "12"
+      }
+    },
+    {
+      "id": "level/choose-level-12",
+      "op": "choose_level",
+      "note": "the accuracy level 12 itself reports gives level 12",
+      "accuracy": "0x1.47ae146fb1108p-14",
+      "expect": {
+        "accuracy_level": "12"
+      }
+    },
+    {
+      "id": "level/choose-level-12-next-up",
+      "op": "choose_level",
+      "note": "one ulp coarser than that still needs level 12, except at level 1, where anything coarser gives level 1 too",
+      "accuracy": "0x1.47ae146fb1109p-14",
+      "expect": {
+        "accuracy_level": "12"
+      }
+    },
+    {
+      "id": "level/choose-level-12-next-down",
+      "op": "choose_level",
+      "note": "one ulp finer than that needs level 13",
+      "accuracy": "0x1.47ae146fb1107p-14",
+      "expect": {
+        "accuracy_level": "13"
+      }
+    },
+    {
+      "id": "level/choose-level-13",
+      "op": "choose_level",
+      "note": "the accuracy level 13 itself reports gives level 13",
+      "accuracy": "0x1.47ae147817197p-15",
+      "expect": {
+        "accuracy_level": "13"
+      }
+    },
+    {
+      "id": "level/choose-level-13-next-up",
+      "op": "choose_level",
+      "note": "one ulp coarser than that still needs level 13, except at level 1, where anything coarser gives level 1 too",
+      "accuracy": "0x1.47ae147817198p-15",
+      "expect": {
+        "accuracy_level": "13"
+      }
+    },
+    {
+      "id": "level/choose-level-13-next-down",
+      "op": "choose_level",
+      "note": "one ulp finer than that needs level 14",
+      "accuracy": "0x1.47ae147817196p-15",
+      "expect": {
+        "accuracy_level": "14"
+      }
+    },
+    {
+      "id": "level/choose-level-14",
+      "op": "choose_level",
+      "note": "the accuracy level 14 itself reports gives level 14",
+      "accuracy": "0x1.47ae147a306e5p-16",
+      "expect": {
+        "accuracy_level": "14"
+      }
+    },
+    {
+      "id": "level/choose-level-14-next-up",
+      "op": "choose_level",
+      "note": "one ulp coarser than that still needs level 14, except at level 1, where anything coarser gives level 1 too",
+      "accuracy": "0x1.47ae147a306e6p-16",
+      "expect": {
+        "accuracy_level": "14"
+      }
+    },
+    {
+      "id": "level/choose-level-14-next-down",
+      "op": "choose_level",
+      "note": "one ulp finer than that needs level 15",
+      "accuracy": "0x1.47ae147a306e4p-16",
+      "expect": {
+        "accuracy_level": "15"
+      }
+    },
+    {
+      "id": "level/choose-level-15",
+      "op": "choose_level",
+      "note": "the accuracy level 15 itself reports gives level 15",
+      "accuracy": "0x1.47ae147ab26f5p-17",
+      "expect": {
+        "accuracy_level": "15"
+      }
+    },
+    {
+      "id": "level/choose-level-15-next-up",
+      "op": "choose_level",
+      "note": "one ulp coarser than that still needs level 15, except at level 1, where anything coarser gives level 1 too",
+      "accuracy": "0x1.47ae147ab26f6p-17",
+      "expect": {
+        "accuracy_level": "15"
+      }
+    },
+    {
+      "id": "level/choose-level-15-next-down",
+      "op": "choose_level",
+      "note": "one ulp finer than that needs level 16",
+      "accuracy": "0x1.47ae147ab26f4p-17",
+      "expect": {
+        "accuracy_level": "16"
+      }
+    },
+    {
+      "id": "level/choose-level-16",
+      "op": "choose_level",
+      "note": "the accuracy level 16 itself reports gives level 16",
+      "accuracy": "0x1.47ae147ad2c5ap-18",
+      "expect": {
+        "accuracy_level": "16"
+      }
+    },
+    {
+      "id": "level/choose-level-16-next-up",
+      "op": "choose_level",
+      "note": "one ulp coarser than that still needs level 16, except at level 1, where anything coarser gives level 1 too",
+      "accuracy": "0x1.47ae147ad2c5bp-18",
+      "expect": {
+        "accuracy_level": "16"
+      }
+    },
+    {
+      "id": "level/choose-level-16-next-down",
+      "op": "choose_level",
+      "note": "one ulp finer than level 16: no level is that accurate",
+      "accuracy": "0x1.47ae147ad2c59p-18",
+      "expect": {
+        "error": "invalid_accuracy"
+      }
+    },
+    {
+      "id": "level/choose-one-percent",
+      "op": "choose_level",
+      "note": "alpha = 0.01 is a little coarser than level 5 reports, so level 5",
+      "accuracy": "0x1.47ae147ae147bp-7",
+      "expect": {
+        "accuracy_level": "5"
+      }
+    },
+    {
+      "id": "level/choose-tenth-percent",
+      "op": "choose_level",
+      "note": "alpha = 0.001 needs m = 160, which rounds up to level 9 (m = 256)",
+      "accuracy": "0x1.0624dd2f1a9fcp-10",
+      "expect": {
+        "accuracy_level": "9"
+      }
+    },
+    {
+      "id": "level/choose-half",
+      "op": "choose_level",
+      "note": "alpha = 0.5 gives level 1",
+      "accuracy": "0x1.0p-1",
+      "expect": {
+        "accuracy_level": "1"
+      }
+    },
+    {
+      "id": "level/choose-error-zero",
+      "op": "choose_level",
+      "note": "alpha = 0",
+      "accuracy": "0x0.0p0",
+      "expect": {
+        "error": "invalid_accuracy"
+      }
+    },
+    {
+      "id": "level/choose-error-one",
+      "op": "choose_level",
+      "note": "alpha = 1",
+      "accuracy": "0x1.0p0",
+      "expect": {
+        "error": "invalid_accuracy"
+      }
+    },
+    {
+      "id": "level/choose-error-nan",
+      "op": "choose_level",
+      "note": "alpha = NaN",
+      "accuracy": "NaN",
+      "expect": {
+        "error": "invalid_accuracy"
+      }
+    },
+    {
+      "id": "level/choose-error-too-fine",
+      "op": "choose_level",
+      "note": "alpha = 1e-9",
+      "accuracy": "0x1.12e0be826d695p-30",
+      "expect": {
+        "error": "invalid_accuracy"
+      }
+    }
+  ]
+}

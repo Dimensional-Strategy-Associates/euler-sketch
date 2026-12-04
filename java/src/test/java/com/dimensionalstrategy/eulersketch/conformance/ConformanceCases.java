@@ -1,10 +1,14 @@
 package com.dimensionalstrategy.eulersketch.conformance;
 
 import com.dimensionalstrategy.eulersketch.EulerSketch;
+import com.dimensionalstrategy.eulersketch.LadderEulerSketch;
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 
 /**
  * The checked-in inputs of the conformance suite. {@link #files()} turns them into the case
@@ -32,6 +36,10 @@ final class ConformanceCases {
     c.queryCases();
     c.mergeCases();
     c.accuracyCases();
+    c.levelCases();
+    c.convertCases();
+    c.textCases();
+    c.mathCases();
     Map<String, String> out = new LinkedHashMap<>();
     for (Map.Entry<String, List<Map<String, Object>>> e : c.files.entrySet()) {
       Map<String, Object> envelope = new LinkedHashMap<>();
@@ -745,5 +753,298 @@ final class ConformanceCases {
     accuracy("error-subnormal", "alpha = 4.9e-324, the smallest positive double",
         "invalid_accuracy", Double.MIN_VALUE);
     accuracy("error-1e-17", "alpha = 1e-17", "invalid_accuracy", 1e-17);
+  }
+
+  // ------------------------------------------------------------------ level.json
+
+  private void levelCases() {
+    for (int level = 1; level <= 16; level++) {
+      int m = 1 << (level - 1);
+      add("level", "level-" + level, "level_to_m",
+          "accuracy level " + level + " is m = 2^" + (level - 1) + " = " + m, null,
+          "accuracy_level", Integer.toString(level));
+    }
+    for (String bad : new String[] {"0", "17", "-1", "32", "32768", "2147483647", "-2147483648",
+        "4294967301"}) {
+      add("level", "error-level-" + bad.replace("-", "minus-"), "level_to_m",
+          bad.equals("4294967301")
+              ? "2^32 + 5 must not wrap around to level 5"
+              : bad.equals("32") || bad.equals("32768")
+                  ? bad + " is a scaling factor, not a level: levels stop at 16"
+                  : "level " + bad + " is outside 1 to 16",
+          "invalid_accuracy_level", "accuracy_level", bad);
+    }
+
+    for (int level = 1; level <= 16; level++) {
+      int m = 1 << (level - 1);
+      add("level", "of-empty-m" + m, "level_of",
+          "an empty sketch with m = " + m + " reports level " + level, null, "sketch", sk(m));
+    }
+    add("level", "of-worked-example", "level_of", "the worked example is at m = 16: level 5", null,
+        "sketch", sk(16, boxed(WORKED)));
+    for (int m : new int[] {3, 24, 100, 160, 32767}) {
+      add("level", "of-off-ladder-m" + m, "level_of",
+          "m = " + m + " is not a power of two, so the sketch has no level", null,
+          "sketch", sk(m, 1.0));
+    }
+
+    for (int level = 1; level <= 16; level++) {
+      double a = LadderEulerSketch.accuracyOfLevel(level);
+      add("level", "choose-level-" + level, "choose_level",
+          "the accuracy level " + level + " itself reports gives level " + level, null,
+          "accuracy", d(a));
+      add("level", "choose-level-" + level + "-next-up", "choose_level",
+          "one ulp coarser than that still needs level " + level
+              + ", except at level 1, where anything coarser gives level 1 too",
+          null, "accuracy", d(Math.nextUp(a)));
+      add("level", "choose-level-" + level + "-next-down", "choose_level",
+          level < 16 ? "one ulp finer than that needs level " + (level + 1)
+              : "one ulp finer than level 16: no level is that accurate",
+          level < 16 ? null : "invalid_accuracy", "accuracy", d(Math.nextDown(a)));
+    }
+    add("level", "choose-one-percent", "choose_level",
+        "alpha = 0.01 is a little coarser than level 5 reports, so level 5", null, "accuracy", d(0.01));
+    add("level", "choose-tenth-percent", "choose_level",
+        "alpha = 0.001 needs m = 160, which rounds up to level 9 (m = 256)", null, "accuracy", d(0.001));
+    add("level", "choose-half", "choose_level", "alpha = 0.5 gives level 1", null, "accuracy", d(0.5));
+    add("level", "choose-error-zero", "choose_level", "alpha = 0", "invalid_accuracy", "accuracy", d(0.0));
+    add("level", "choose-error-one", "choose_level", "alpha = 1", "invalid_accuracy", "accuracy", d(1.0));
+    add("level", "choose-error-nan", "choose_level", "alpha = NaN", "invalid_accuracy", "accuracy", d(Double.NaN));
+    add("level", "choose-error-too-fine", "choose_level", "alpha = 1e-9", "invalid_accuracy",
+        "accuracy", d(1e-9));
+  }
+
+  // ------------------------------------------------------------------ convert.json
+
+  private void integer(String name, String note, long value) {
+    add("convert", name, "convert_integer", note, null, "integer", Long.toString(value));
+  }
+
+  private void decimal(String name, String note, String unscaled, int scale) {
+    add("convert", name, "convert_decimal", note, null,
+        "unscaled", unscaled, "scale", Integer.toString(scale));
+  }
+
+  private void convertCases() {
+    integer("integer-zero", "0", 0);
+    integer("integer-one", "1", 1);
+    integer("integer-minus-one", "-1", -1);
+    integer("integer-2-pow-53", "2^53, the last whole number before doubles skip", 1L << 53);
+    integer("integer-2-pow-53-plus-1", "2^53 + 1 is a tie: it goes to the even neighbour, 2^53",
+        (1L << 53) + 1);
+    integer("integer-2-pow-53-plus-2", "2^53 + 2 is exact", (1L << 53) + 2);
+    integer("integer-2-pow-53-plus-3", "2^53 + 3 is a tie: it goes up to the even neighbour, 2^53 + 4",
+        (1L << 53) + 3);
+    integer("integer-minus-2-pow-53-minus-1", "-(2^53 + 1): ties round the same way for negatives",
+        -((1L << 53) + 1));
+    integer("integer-max", "2^63 - 1 rounds up to 2^63", Long.MAX_VALUE);
+    integer("integer-min", "-2^63 is exact", Long.MIN_VALUE);
+    integer("integer-above-half", "2^62 + 2^9 + 1 is just above a tie and rounds up",
+        (1L << 62) + (1L << 9) + 1);
+    integer("integer-below-half", "2^62 + 2^9 - 1 is just below a tie and rounds down",
+        (1L << 62) + (1L << 9) - 1);
+    integer("integer-tie-to-even-down", "2^62 + 2^9 is a tie: down to the even 2^62", (1L << 62) + (1L << 9));
+    integer("integer-tie-to-even-up", "2^62 + 3 * 2^9 is a tie: up to the even 2^62 + 2^11",
+        (1L << 62) + 3 * (1L << 9));
+    Random random = new Random(20261204L);
+    for (int i = 0; i < 24; i++) {
+      long v = random.nextLong() >> random.nextInt(11);
+      integer("integer-spread-" + i, "a 54 to 64-bit whole number", v);
+    }
+
+    decimal("decimal-zero", "0", "0", 0);
+    decimal("decimal-zero-scaled", "0.000: zero at any scale is +0", "0", 3);
+    decimal("decimal-zero-huge-scale", "0 with scale -2147483648 is still 0", "0", Integer.MIN_VALUE);
+    decimal("decimal-one", "1", "1", 0);
+    decimal("decimal-1.01", "1.01", "101", 2);
+    decimal("decimal-minus-1.5", "-1.5", "-15", 1);
+    decimal("decimal-0.1", "0.1", "1", 1);
+    decimal("decimal-0.1-38-digits", "0.1 written with 38 digits", "10000000000000000000000000000000000000", 38);
+    decimal("decimal-trailing-zeros", "1.0100 equals 1.01", "10100", 4);
+    decimal("decimal-negative-scale", "12 with scale -3 is 12000", "12", -3);
+    decimal("decimal-1e22", "1e22, the largest power of ten a double holds exactly", "1", -22);
+    decimal("decimal-1e23", "1e23 is not exact", "1", -23);
+    decimal("decimal-123456.789", "123456.789", "123456789", 3);
+    decimal("decimal-38-nines", "the largest 38-digit whole number", "99999999999999999999999999999999999999", 0);
+    decimal("decimal-38-nines-scale-38", "0.99999999999999999999999999999999999999 rounds to 1",
+        "99999999999999999999999999999999999999", 38);
+    decimal("decimal-minus-38-nines", "the smallest 38-digit whole number", "-99999999999999999999999999999999999999", 0);
+    decimal("decimal-1e-38", "the smallest positive decimal(38, 38)", "1", 38);
+    decimal("decimal-tie-to-even", "2^53 + 1 exactly: a tie, down to the even 2^53", "9007199254740993", 0);
+    decimal("decimal-just-above-tie", "2^53 + 1 plus 1e-22: above the tie, so up",
+        "90071992547409930000000000000000000001", 22);
+    decimal("decimal-just-below-tie", "2^53 + 1 minus 1e-22: below the tie, so down",
+        "90071992547409929999999999999999999999", 22);
+    decimal("decimal-tie-fraction", "1 + 2^-53 exactly, a tie that goes down to the even 1.0",
+        new BigDecimal(1.0).add(new BigDecimal(0x1.0p-53)).unscaledValue().toString(), 53);
+    decimal("decimal-tie-fraction-up", "1 + 3 * 2^-53 exactly, a tie that goes up to the even 1 + 2^-51",
+        new BigDecimal(1.0).add(new BigDecimal(0x1.8p-52)).unscaledValue().toString(), 53);
+    decimal("decimal-largest-double", "the shortest spelling of the largest double", "17976931348623157", -292);
+    decimal("decimal-below-overflow-tie", "just below halfway from the largest double to 2^1024: finite",
+        "179769313486231580793", -288);
+    decimal("decimal-above-overflow-tie", "just above that halfway point: too large, so skipped",
+        "179769313486231580794", -288);
+    decimal("decimal-overflow-tie", "exactly halfway, 2^1024 - 2^970: the tie goes up, so skipped",
+        BigInteger.ONE.shiftLeft(1024).subtract(BigInteger.ONE.shiftLeft(970)).toString(), 0);
+    decimal("decimal-minus-above-overflow-tie", "the same, negative: skipped",
+        "-179769313486231580794", -288);
+    decimal("decimal-1e308", "1e308 is finite", "1", -308);
+    decimal("decimal-1e309", "1e309 is too large: skipped", "1", -309);
+    decimal("decimal-huge-negative-scale", "1 with scale -2147483648: skipped, without building the number",
+        "1", Integer.MIN_VALUE);
+    decimal("decimal-smallest-normal", "the smallest normal double", "22250738585072014", 324);
+    decimal("decimal-smallest-subnormal", "4.9e-324, the smallest subnormal double", "49", 325);
+    decimal("decimal-3e-324", "3e-324 rounds up to the smallest subnormal", "3", 324);
+    decimal("decimal-2e-324", "2e-324 rounds down to zero", "2", 324);
+    decimal("decimal-minus-2e-324", "-2e-324 rounds to negative zero", "-2", 324);
+    BigDecimal halfMin = new BigDecimal(Double.MIN_VALUE).divide(new BigDecimal(2));
+    decimal("decimal-half-smallest-subnormal", "2^-1075 exactly: a tie that goes to the even side, zero",
+        halfMin.unscaledValue().toString(), halfMin.scale());
+    BigDecimal threeHalves = halfMin.multiply(new BigDecimal(3));
+    decimal("decimal-three-halves-subnormal", "1.5 subnormals exactly: a tie that goes up to the even 2",
+        threeHalves.unscaledValue().toString(), threeHalves.scale());
+    decimal("decimal-huge-scale", "1 with scale 2147483647 is zero, without building the number",
+        "1", Integer.MAX_VALUE);
+    decimal("decimal-minus-huge-scale", "-1 with scale 2147483647 is negative zero", "-1", Integer.MAX_VALUE);
+    for (int i = 0; i < 40; i++) {
+      BigInteger unscaled = new BigInteger(1 + random.nextInt(126), random);
+      if (random.nextBoolean()) {
+        unscaled = unscaled.negate();
+      }
+      decimal("decimal-spread-" + i, "up to 38 digits at a spread of scales",
+          unscaled.toString(), random.nextInt(77) - 38);
+    }
+  }
+
+  // ------------------------------------------------------------------ text.json
+
+  private void toText(String name, String note, String sketch) {
+    add("text", name, "to_text", note, null, "sketch", sketch);
+  }
+
+  private void fromText(String name, String note, String error, String text) {
+    add("text", name, "from_text", note, error, "text", text);
+  }
+
+  private void textCases() {
+    toText("to-worked-example", "the 14 bytes of the worked example: one character of padding",
+        sk(16, boxed(WORKED)));
+    toText("to-empty", "the 3-byte empty sketch: no padding", sk(16));
+    toText("to-empty-m128", "a 4-byte sketch: two characters of padding", sk(128));
+    toText("to-empty-m16384", "a 5-byte sketch: one character of padding", sk(16384));
+    toText("to-one-value", "a 6-byte sketch: no padding", sk(16, 1.0));
+    toText("to-plus-and-slash", "bytes whose text uses both + and /, never - or _",
+        sk(16, rep(1.0, 0xFBFFL), rep(1.01, 0xFFFFL)));
+    toText("to-spread", "a longer sketch stays on one line", sk(16, spread()));
+
+    fromText("from-worked-example", "the worked example's text", null, "ASoQAQQABQB8AgcBKAA=");
+    fromText("from-empty", "the empty sketch", null, "AQAQ");
+    fromText("from-spaces", "spaces between and around groups are ignored", null,
+        " ASoQ AQQA BQB8 AgcB KAA= ");
+    fromText("from-line-breaks", "line feeds and carriage returns are ignored anywhere", null,
+        "ASoQAQQ\nABQB8Ag\r\ncBKAA=\n");
+    fromText("from-space-inside-padding", "a space between the padding characters is ignored too", null,
+        "AQQQAQADAQ= =");
+    fromText("from-non-canonical-bytes", "the bytes may be non-canonical, as with decode: a wide block",
+        null, "AQQQAQADAQ==");
+    fromText("error-missing-padding", "padding is required", "text", "ASoQAQQABQB8AgcBKAA");
+    fromText("error-one-padding-short", "one = where two are needed", "text", "AQQQAQADAQ=");
+    fromText("error-extra-padding", "three = where one is needed", "text", "ASoQAQQABQB8AgcBKAA===");
+    fromText("error-padding-only-group", "a group of four = after complete bytes", "text", "AQAQ====");
+    fromText("error-padding-in-middle", "= before the end", "text", "AQ==AQAQ");
+    fromText("error-unused-bits", "the last character carries bits that belong to no byte", "text",
+        "ASoQAQQABQB8AgcBKAB=");
+    fromText("error-unused-bits-two-padding", "the same with two = of padding", "text", "AQQQAQADAR==");
+    fromText("error-url-alphabet", "- and _ belong to the URL alphabet, not this one", "text", "AQ-_");
+    fromText("error-tab", "a tab is not a space or a line break", "text", "AQAQ\t");
+    fromText("error-other-character", "any character outside the alphabet", "text", "AQA*");
+    fromText("error-non-ascii", "a non-ASCII letter", "text", "éQAQ");
+    fromText("error-length", "five characters cannot be Base64", "text", "AQAQA");
+    fromText("error-empty", "no characters decode to no bytes, which end early", "truncated", "");
+    fromText("error-only-spaces", "the same after spaces are removed", "truncated", " \n ");
+    fromText("error-version", "good Base64 of bytes with version 2", "version", "AgAQ");
+    fromText("error-trailing-byte", "good Base64 of a sketch followed by one more byte", "trailing_bytes",
+        "AQAQAA==");
+  }
+
+  // ------------------------------------------------------------------ math.json
+
+  private void log(String name, String note, double x) {
+    add("math", "log-" + name, "log", note, null, "x", d(x));
+  }
+
+  private void exp(String name, String note, double x) {
+    add("math", "exp-" + name, "exp", note, null, "x", d(x));
+  }
+
+  private void mathCases() {
+    log("one", "log(1) is exactly 0", 1.0);
+    log("one-next-up", "one ulp above 1", Math.nextUp(1.0));
+    log("one-next-down", "one ulp below 1", Math.nextDown(1.0));
+    log("two", "log(2)", 2.0);
+    log("half", "log(0.5)", 0.5);
+    log("ten", "log(10)", 10.0);
+    log("e", "the double nearest e", Math.E);
+    log("largest", "the largest finite double", Double.MAX_VALUE);
+    log("smallest-normal", "the smallest normal double", Double.MIN_NORMAL);
+    log("largest-subnormal", "the largest subnormal double: fdlibm rescales it first",
+        Math.nextDown(Double.MIN_NORMAL));
+    log("smallest-subnormal", "the smallest subnormal double", Double.MIN_VALUE);
+    log("sqrt-half", "the double nearest sqrt(1/2), near where fdlibm changes the exponent it splits off",
+        0x1.6a09e667f3bcdp-1);
+    log("sqrt-half-next-up", "one ulp above it", Math.nextUp(0x1.6a09e667f3bcdp-1));
+    log("sqrt-two", "the double nearest sqrt(2)", 0x1.6a09e667f3bcdp0);
+    log("sqrt-two-next-down", "one ulp below it", Math.nextDown(0x1.6a09e667f3bcdp0));
+    log("near-one-small-f-above", "1 + 2^-21: inside fdlibm's branch for |f| below 2^-20", 1.0 + 0x1.0p-21);
+    log("near-one-small-f-below", "1 - 2^-21", 1.0 - 0x1.0p-21);
+    log("near-one-2-pow-minus-19", "1 + 2^-19: just outside that branch", 1.0 + 0x1.0p-19);
+    for (int m : LADDER) {
+      double g = gamma(m);
+      log("gamma-m" + m, "gamma at m = " + m, g);
+      log("gamma-m" + m + "-next-up", "one ulp above it", Math.nextUp(g));
+      log("zero-threshold-m" + m + "-next-up", "the smallest value m = " + m + " puts in a bucket",
+          Math.nextUp(zeroThreshold(m)));
+    }
+    Random random = new Random(1908_10693L);
+    for (int i = 0; i < 160; i++) {
+      // Any positive normal double: a random exponent and a random mantissa.
+      long bits = ((long) (1 + random.nextInt(2046)) << 52) | (random.nextLong() >>> 12);
+      log("spread-" + i, "a positive normal double", Double.longBitsToDouble(bits));
+    }
+    for (int i = 0; i < 40; i++) {
+      double x = 1.0 + (random.nextDouble() - 0.5) * 0x1.0p-4;
+      log("near-one-" + i, "within 3% of 1, where the result loses the most digits", x);
+    }
+
+    exp("zero", "exp(0) is exactly 1", 0.0);
+    exp("negative-zero", "exp(-0) is exactly 1", -0.0);
+    exp("one", "exp(1)", 1.0);
+    exp("minus-one", "exp(-1)", -1.0);
+    exp("tiny", "2^-29: below fdlibm's threshold of 2^-28, the result is 1 + x", 0x1.0p-29);
+    exp("tiny-threshold", "2^-28 itself", 0x1.0p-28);
+    exp("half-ln2", "the double nearest ln(2) / 2, where argument reduction starts", 0x1.62e42fefa39efp-2);
+    exp("half-ln2-next-up", "one ulp above it", Math.nextUp(0x1.62e42fefa39efp-2));
+    exp("three-halves-ln2", "the double nearest 1.5 ln(2), where reduction changes method",
+        0x1.0a2b23f3bab73p0);
+    exp("three-halves-ln2-next-up", "one ulp above it", Math.nextUp(0x1.0a2b23f3bab73p0));
+    exp("largest-finite", "about 709.78: the result is just below the largest finite double", 0x1.62e42fefa39efp9);
+    exp("smallest-normal-result", "about -708.4: the result is near the smallest normal double", -0x1.6232bdd7abcd2p9);
+    exp("subnormal-result", "-740: the result is subnormal", -740.0);
+    exp("smallest-nonzero-result", "about -745.13: the result is the smallest subnormal double", -0x1.74910d52d3051p9);
+    for (int m : LADDER) {
+      double s = scale(m);
+      exp("gamma-m" + m, "1 / s at m = " + m + ": gives gamma", 1.0 / s);
+      long hi = index(m, Double.MAX_VALUE);
+      long lo = index(m, Double.MIN_NORMAL);
+      exp("top-index-m" + m, "hi / s at m = " + m + ": the highest bucket", hi / s);
+      exp("bottom-index-m" + m, "lo / s at m = " + m + ": the lowest bucket", lo / s);
+    }
+    for (int i = 0; i < 160; i++) {
+      int m = LADDER[random.nextInt(LADDER.length)];
+      long hi = index(m, Double.MAX_VALUE);
+      long lo = index(m, Double.MIN_NORMAL);
+      long k = lo + (long) (random.nextDouble() * (hi - lo));
+      exp("spread-" + i, "i / s for bucket " + k + " at m = " + m, k / scale(m));
+    }
   }
 }
