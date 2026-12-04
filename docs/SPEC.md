@@ -1,6 +1,6 @@
 # EulerSketch v1 Product Specification
 
-2026-11-30, revised 2026-12-04 · Johnny
+2026-11-30, revised 2026-12-04 · John Souza
 
 ## Overview
 
@@ -289,4 +289,4 @@ Readers for a later version must still read v1. A v1 reader rejects any sketch w
 
 ## Open questions
 
-None remain. The last one, which ports ship with v1, is settled: Rust, pure Python and a high-performance Python package built on the Rust port, alongside the Java reference. C/C++ is not planned.
+None at this time.
