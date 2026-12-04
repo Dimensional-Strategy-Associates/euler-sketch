@@ -1,0 +1,511 @@
+{
+  "suite": "eulersketch-conformance",
+  "format": 1,
+  "sketch_version": 1,
+  "cases": [
+    {
+      "id": "reject/version-0",
+      "op": "decode",
+      "note": "version byte 0",
+      "sketch": "00 00 10",
+      "expect": {
+        "error": "version"
+      }
+    },
+    {
+      "id": "reject/version-2",
+      "op": "decode",
+      "note": "version byte is not 1",
+      "sketch": "02 00 10",
+      "expect": {
+        "error": "version"
+      }
+    },
+    {
+      "id": "reject/flag-bit-0",
+      "op": "decode",
+      "note": "double counts are reserved",
+      "sketch": "01 01 10",
+      "expect": {
+        "error": "reserved_flag"
+      }
+    },
+    {
+      "id": "reject/flag-bit-6",
+      "op": "decode",
+      "note": "reserved flag bit 6",
+      "sketch": "01 40 10",
+      "expect": {
+        "error": "reserved_flag"
+      }
+    },
+    {
+      "id": "reject/flag-bit-7",
+      "op": "decode",
+      "note": "reserved flag bit 7",
+      "sketch": "01 80 10",
+      "expect": {
+        "error": "reserved_flag"
+      }
+    },
+    {
+      "id": "reject/store-code-3",
+      "op": "decode",
+      "note": "positive store code 3",
+      "sketch": "01 06 10 01 00 00",
+      "expect": {
+        "error": "store_code"
+      }
+    },
+    {
+      "id": "reject/store-code-3-negative",
+      "op": "decode",
+      "note": "negative store code 3",
+      "sketch": "01 18 10 01 00 00",
+      "expect": {
+        "error": "store_code"
+      }
+    },
+    {
+      "id": "reject/m-zero",
+      "op": "decode",
+      "note": "scaling factor 0",
+      "sketch": "01 00 00",
+      "expect": {
+        "error": "factor_range"
+      }
+    },
+    {
+      "id": "reject/m-32769",
+      "op": "decode",
+      "note": "scaling factor above the cap",
+      "sketch": "01 00 81 80 02",
+      "expect": {
+        "error": "factor_range"
+      }
+    },
+    {
+      "id": "reject/m-2-pow-64-minus-1",
+      "op": "decode",
+      "note": "scaling factor 2^64 - 1",
+      "sketch": "01 00 ff ff ff ff ff ff ff ff ff 01",
+      "expect": {
+        "error": "factor_range"
+      }
+    },
+    {
+      "id": "reject/varint-11-bytes",
+      "op": "decode",
+      "note": "zero count varint runs past 10 bytes",
+      "sketch": "01 20 10 80 80 80 80 80 80 80 80 80 80 01",
+      "expect": {
+        "error": "varint"
+      }
+    },
+    {
+      "id": "reject/varint-11-bytes-m",
+      "op": "decode",
+      "note": "scaling factor varint runs past 10 bytes",
+      "sketch": "01 00 80 80 80 80 80 80 80 80 80 80 00",
+      "expect": {
+        "error": "varint"
+      }
+    },
+    {
+      "id": "reject/varint-overflows-64-bits",
+      "op": "decode",
+      "note": "tenth byte carries more than bit 63",
+      "sketch": "01 00 80 80 80 80 80 80 80 80 80 02",
+      "expect": {
+        "error": "varint"
+      }
+    },
+    {
+      "id": "reject/width-57",
+      "op": "decode",
+      "note": "dense block width above 56",
+      "sketch": "01 04 10 01 00 39 01 00 00 00 00 00 00 00",
+      "expect": {
+        "error": "width"
+      }
+    },
+    {
+      "id": "reject/width-255",
+      "op": "decode",
+      "note": "dense block width 255",
+      "sketch": "01 04 10 01 00 ff",
+      "expect": {
+        "error": "width"
+      }
+    },
+    {
+      "id": "reject/width-57-sparse-counts",
+      "op": "decode",
+      "note": "sparse count block width 57",
+      "sketch": "01 02 10 01 00 39 00 00 00 00 00 00 00 00",
+      "expect": {
+        "error": "width"
+      }
+    },
+    {
+      "id": "reject/width-57-sparse-gaps",
+      "op": "decode",
+      "note": "sparse gap block width 57",
+      "sketch": "01 02 10 02 00 39 00 00 00 00 00 00 00 00 00",
+      "expect": {
+        "error": "width"
+      }
+    },
+    {
+      "id": "reject/truncated-empty",
+      "op": "decode",
+      "note": "only the version byte",
+      "sketch": "01",
+      "expect": {
+        "error": "truncated"
+      }
+    },
+    {
+      "id": "reject/truncated-no-factor",
+      "op": "decode",
+      "note": "ends after the flags",
+      "sketch": "01 00",
+      "expect": {
+        "error": "truncated"
+      }
+    },
+    {
+      "id": "reject/truncated-varint",
+      "op": "decode",
+      "note": "scaling factor varint has no last byte",
+      "sketch": "01 00 80",
+      "expect": {
+        "error": "truncated"
+      }
+    },
+    {
+      "id": "reject/truncated-zero-count",
+      "op": "decode",
+      "note": "zero count flagged but absent",
+      "sketch": "01 20 10",
+      "expect": {
+        "error": "truncated"
+      }
+    },
+    {
+      "id": "reject/truncated-no-store",
+      "op": "decode",
+      "note": "sparse store flagged but absent",
+      "sketch": "01 02 10",
+      "expect": {
+        "error": "truncated"
+      }
+    },
+    {
+      "id": "reject/truncated-store",
+      "op": "decode",
+      "note": "sparse store ends after k",
+      "sketch": "01 02 10 01",
+      "expect": {
+        "error": "truncated"
+      }
+    },
+    {
+      "id": "reject/truncated-no-count-block",
+      "op": "decode",
+      "note": "sparse store ends after first",
+      "sketch": "01 02 10 01 00",
+      "expect": {
+        "error": "truncated"
+      }
+    },
+    {
+      "id": "reject/truncated-block-data",
+      "op": "decode",
+      "note": "dense block of width 8 has no data byte",
+      "sketch": "01 04 10 01 00 08",
+      "expect": {
+        "error": "truncated"
+      }
+    },
+    {
+      "id": "reject/truncated-gaps-only",
+      "op": "decode",
+      "note": "sparse k=2 has its gap block but no count block",
+      "sketch": "01 02 10 02 00 00",
+      "expect": {
+        "error": "truncated"
+      }
+    },
+    {
+      "id": "reject/truncated-negative-store",
+      "op": "decode",
+      "note": "positive store complete, negative store flagged but absent",
+      "sketch": "01 0a 10 01 00 00",
+      "expect": {
+        "error": "truncated"
+      }
+    },
+    {
+      "id": "reject/truncated-worked-example",
+      "op": "decode",
+      "note": "the SPEC worked example without its last byte",
+      "sketch": "01 2a 10 01 04 00 05 00 7c 02 07 01 28",
+      "expect": {
+        "error": "truncated"
+      }
+    },
+    {
+      "id": "reject/size-dense-33-of-2-bytes",
+      "op": "decode",
+      "note": "dense n = 33 with 2 bytes left: more than 16 times",
+      "sketch": "01 04 10 21 00 00",
+      "expect": {
+        "error": "truncated"
+      }
+    },
+    {
+      "id": "reject/size-dense-32-of-2-bytes",
+      "op": "decode",
+      "note": "dense n = 32 with 2 bytes left passes the size check, then ends early",
+      "sketch": "01 04 10 20 00 00",
+      "expect": {
+        "error": "truncated"
+      }
+    },
+    {
+      "id": "reject/size-sparse-17-of-1-byte",
+      "op": "decode",
+      "note": "sparse k = 17 with 1 byte left",
+      "sketch": "01 02 10 11 00",
+      "expect": {
+        "error": "truncated"
+      }
+    },
+    {
+      "id": "reject/size-dense-huge-n",
+      "op": "decode",
+      "note": "dense n = 2^64 - 1 must fail before anything is sized by n",
+      "sketch": "01 04 10 ff ff ff ff ff ff ff ff ff 01 00 00",
+      "expect": {
+        "error": "truncated"
+      }
+    },
+    {
+      "id": "reject/size-sparse-huge-k",
+      "op": "decode",
+      "note": "sparse k = 2^63 must fail before anything is sized by k",
+      "sketch": "01 02 10 80 80 80 80 80 80 80 80 80 01 00 00",
+      "expect": {
+        "error": "truncated"
+      }
+    },
+    {
+      "id": "reject/trailing-byte",
+      "op": "decode",
+      "note": "one byte after an empty sketch",
+      "sketch": "01 00 10 00",
+      "expect": {
+        "error": "trailing_bytes"
+      }
+    },
+    {
+      "id": "reject/trailing-byte-after-store",
+      "op": "decode",
+      "note": "one byte after the SPEC worked example",
+      "sketch": "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00 00",
+      "expect": {
+        "error": "trailing_bytes"
+      }
+    },
+    {
+      "id": "reject/zero-count-0",
+      "op": "decode",
+      "note": "zero count present but 0",
+      "sketch": "01 20 10 00",
+      "expect": {
+        "error": "empty_part"
+      }
+    },
+    {
+      "id": "reject/dense-n-0",
+      "op": "decode",
+      "note": "dense store with n = 0",
+      "sketch": "01 04 10 00 00",
+      "expect": {
+        "error": "empty_part"
+      }
+    },
+    {
+      "id": "reject/sparse-k-0",
+      "op": "decode",
+      "note": "sparse store with k = 0",
+      "sketch": "01 02 10 00 00",
+      "expect": {
+        "error": "empty_part"
+      }
+    },
+    {
+      "id": "reject/dense-all-zero",
+      "op": "decode",
+      "note": "dense n=1 at width 0",
+      "sketch": "01 04 10 01 00 00",
+      "expect": {
+        "error": "dense_all_zero"
+      }
+    },
+    {
+      "id": "reject/dense-all-zero-two-blocks",
+      "op": "decode",
+      "note": "dense n=17, both blocks width 0",
+      "sketch": "01 04 10 11 00 00 00",
+      "expect": {
+        "error": "dense_all_zero"
+      }
+    },
+    {
+      "id": "reject/dense-all-zero-wide-block",
+      "op": "decode",
+      "note": "dense n=2 at width 3 with zero data",
+      "sketch": "01 04 10 02 00 03 00",
+      "expect": {
+        "error": "dense_all_zero"
+      }
+    },
+    {
+      "id": "reject/zero-count-2-pow-56",
+      "op": "decode",
+      "note": "zero count of exactly 2^56",
+      "sketch": "01 20 10 80 80 80 80 80 80 80 80 01",
+      "expect": {
+        "error": "count_limit"
+      }
+    },
+    {
+      "id": "reject/zero-count-2-pow-63",
+      "op": "decode",
+      "note": "zero count of 2^63",
+      "sketch": "01 20 10 80 80 80 80 80 80 80 80 80 01",
+      "expect": {
+        "error": "count_limit"
+      }
+    },
+    {
+      "id": "reject/sparse-count-2-pow-56",
+      "op": "decode",
+      "note": "sparse count - 1 = 2^56 - 1, so the count is 2^56",
+      "sketch": "01 02 10 01 00 38 ff ff ff ff ff ff ff",
+      "expect": {
+        "error": "count_limit"
+      }
+    },
+    {
+      "id": "reject/index-first-below-lo",
+      "op": "decode",
+      "note": "sparse first index lo - 1 = -35421 at m=16",
+      "sketch": "01 02 10 01 b9 a9 04 00",
+      "expect": {
+        "error": "index_range"
+      }
+    },
+    {
+      "id": "reject/index-first-above-hi",
+      "op": "decode",
+      "note": "sparse first index hi + 1 = 35490 at m=16",
+      "sketch": "01 02 10 01 c4 aa 04 00",
+      "expect": {
+        "error": "index_range"
+      }
+    },
+    {
+      "id": "reject/index-first-above-hi-negative-dense",
+      "op": "decode",
+      "note": "negative dense store starting at hi + 1",
+      "sketch": "01 10 10 01 c4 aa 04 01 01",
+      "expect": {
+        "error": "index_range"
+      }
+    },
+    {
+      "id": "reject/index-2-pow-31",
+      "op": "decode",
+      "note": "sparse first index 2^31",
+      "sketch": "01 02 10 01 80 80 80 80 10 00",
+      "expect": {
+        "error": "index_range"
+      }
+    },
+    {
+      "id": "reject/index-first-int64-min",
+      "op": "decode",
+      "note": "sparse first index -2^63",
+      "sketch": "01 02 10 01 ff ff ff ff ff ff ff ff ff 01 00",
+      "expect": {
+        "error": "index_range"
+      }
+    },
+    {
+      "id": "reject/index-first-int64-max",
+      "op": "decode",
+      "note": "sparse first index 2^63 - 1",
+      "sketch": "01 02 10 01 fe ff ff ff ff ff ff ff ff 01 00",
+      "expect": {
+        "error": "index_range"
+      }
+    },
+    {
+      "id": "reject/index-dense-last-above-hi",
+      "op": "decode",
+      "note": "dense n = 2 starting at hi: the last index is hi + 1",
+      "sketch": "01 04 10 02 c2 aa 04 01 03",
+      "expect": {
+        "error": "index_range"
+      }
+    },
+    {
+      "id": "reject/index-sparse-gap-past-hi",
+      "op": "decode",
+      "note": "sparse first = hi, then a gap of 0 reaches hi + 1",
+      "sketch": "01 02 10 02 c2 aa 04 00 00",
+      "expect": {
+        "error": "index_range"
+      }
+    },
+    {
+      "id": "reject/index-sparse-gap-lo-to-hi-plus-1",
+      "op": "decode",
+      "note": "sparse first = lo, then a gap of 70,909 reaches hi + 1",
+      "sketch": "01 02 10 02 b7 a9 04 11 fd 14 01 00",
+      "expect": {
+        "error": "index_range"
+      }
+    },
+    {
+      "id": "reject/index-sparse-largest-gap",
+      "op": "decode",
+      "note": "a gap of 2^56 - 1 must not overflow the reader's arithmetic",
+      "sketch": "01 02 10 02 00 38 ff ff ff ff ff ff ff 00",
+      "expect": {
+        "error": "index_range"
+      }
+    },
+    {
+      "id": "reject/index-valid-at-m16-not-m1",
+      "op": "decode",
+      "note": "index 3000 is fine at m=16 but above hi = 2218 at m=1",
+      "sketch": "01 02 01 01 f0 2e 00",
+      "expect": {
+        "error": "index_range"
+      }
+    },
+    {
+      "id": "reject/total-above-2-pow-63-minus-1",
+      "op": "decode",
+      "note": "129 buckets of 2^56 - 1: the total passes 2^63 - 1",
+      "sketch": "01 02 10 81 01 00 00 00 00 00 00 00 00 00 38 fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff 38 fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff 38 fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff 38 fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff 38 fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff 38 fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff 38 fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff 38 fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff 38 fe ff ff ff ff ff ff",
+      "expect": {
+        "error": "total_overflow"
+      }
+    }
+  ]
+}

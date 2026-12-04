@@ -1,0 +1,1985 @@
+{
+  "suite": "eulersketch-conformance",
+  "format": 1,
+  "sketch_version": 1,
+  "cases": [
+    {
+      "id": "build/spec-worked-example",
+      "op": "build",
+      "note": "SPEC worked example: 1.0 x3, 1.01, 1.03 x2, 1.05, 2.0, 0, -1.5 at m=16",
+      "m": "16",
+      "values": [
+        "0x1.0p0", "0x1.0p0", "0x1.0p0", "0x1.028f5c28f5c29p0", "0x1.07ae147ae147bp0",
+        "0x1.07ae147ae147bp0", "0x1.0cccccccccccdp0", "0x1.0p1", "0x0.0p0", "-0x1.8p0"
+      ],
+      "expect": {
+        "sketch": "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00"
+      }
+    },
+    {
+      "id": "build/empty",
+      "op": "build",
+      "note": "no values: the bare 3-byte header",
+      "m": "16",
+      "values": [],
+      "expect": {
+        "sketch": "01 00 10"
+      }
+    },
+    {
+      "id": "build/only-skipped-values",
+      "op": "build",
+      "note": "NaN and both infinities are never counted",
+      "m": "16",
+      "values": [
+        "NaN", "Infinity", "-Infinity"
+      ],
+      "expect": {
+        "sketch": "01 00 10"
+      }
+    },
+    {
+      "id": "build/empty-m1",
+      "op": "build",
+      "note": "empty sketch: the scaling factor 1 as a shortest varint",
+      "m": "1",
+      "values": [],
+      "expect": {
+        "sketch": "01 00 01"
+      }
+    },
+    {
+      "id": "build/empty-m127",
+      "op": "build",
+      "note": "empty sketch: the scaling factor 127 as a shortest varint",
+      "m": "127",
+      "values": [],
+      "expect": {
+        "sketch": "01 00 7f"
+      }
+    },
+    {
+      "id": "build/empty-m128",
+      "op": "build",
+      "note": "empty sketch: the scaling factor 128 as a shortest varint",
+      "m": "128",
+      "values": [],
+      "expect": {
+        "sketch": "01 00 80 01"
+      }
+    },
+    {
+      "id": "build/empty-m16383",
+      "op": "build",
+      "note": "empty sketch: the scaling factor 16383 as a shortest varint",
+      "m": "16383",
+      "values": [],
+      "expect": {
+        "sketch": "01 00 ff 7f"
+      }
+    },
+    {
+      "id": "build/empty-m16384",
+      "op": "build",
+      "note": "empty sketch: the scaling factor 16384 as a shortest varint",
+      "m": "16384",
+      "values": [],
+      "expect": {
+        "sketch": "01 00 80 80 01"
+      }
+    },
+    {
+      "id": "build/empty-m32768",
+      "op": "build",
+      "note": "empty sketch: the scaling factor 32768 as a shortest varint",
+      "m": "32768",
+      "values": [],
+      "expect": {
+        "sketch": "01 00 80 80 02"
+      }
+    },
+    {
+      "id": "build/zero-positive",
+      "op": "build",
+      "note": "exact 0 goes to the zero count",
+      "m": "16",
+      "values": [
+        "0x0.0p0"
+      ],
+      "expect": {
+        "sketch": "01 20 10 01"
+      }
+    },
+    {
+      "id": "build/zero-negative",
+      "op": "build",
+      "note": "-0 goes to the zero count",
+      "m": "16",
+      "values": [
+        "-0x0.0p0"
+      ],
+      "expect": {
+        "sketch": "01 20 10 01"
+      }
+    },
+    {
+      "id": "build/zero-smallest-subnormal",
+      "op": "build",
+      "note": "4.9e-324 is below the zero threshold",
+      "m": "16",
+      "values": [
+        "0x0.0000000000001p-1022"
+      ],
+      "expect": {
+        "sketch": "01 20 10 01"
+      }
+    },
+    {
+      "id": "build/zero-min-normal",
+      "op": "build",
+      "note": "the smallest normal double, positive and negative, counts as zero",
+      "m": "16",
+      "values": [
+        "0x1.0p-1022", "-0x1.0p-1022"
+      ],
+      "expect": {
+        "sketch": "01 20 10 02"
+      }
+    },
+    {
+      "id": "build/zero-threshold-m1",
+      "op": "build",
+      "note": "t = gamma * 2.2250738585072014e-308 and -t count as zero",
+      "m": "1",
+      "values": [
+        "0x1.608b71f63c8d4p-1022", "-0x1.608b71f63c8d4p-1022"
+      ],
+      "expect": {
+        "sketch": "01 20 01 02"
+      }
+    },
+    {
+      "id": "build/zero-threshold-m1-next-up",
+      "op": "build",
+      "note": "one ulp above t: the lowest positive bucket a value can reach, -2213",
+      "m": "1",
+      "values": [
+        "0x1.608b71f63c8d5p-1022"
+      ],
+      "expect": {
+        "sketch": "01 02 01 01 c9 22 00"
+      }
+    },
+    {
+      "id": "build/zero-threshold-m1-next-up-negative",
+      "op": "build",
+      "note": "one ulp beyond -t: the same bucket of the negative store",
+      "m": "1",
+      "values": [
+        "-0x1.608b71f63c8d5p-1022"
+      ],
+      "expect": {
+        "sketch": "01 08 01 01 c9 22 00"
+      }
+    },
+    {
+      "id": "build/zero-threshold-m16",
+      "op": "build",
+      "note": "t = gamma * 2.2250738585072014e-308 and -t count as zero",
+      "m": "16",
+      "values": [
+        "0x1.052bea3ec0132p-1022", "-0x1.052bea3ec0132p-1022"
+      ],
+      "expect": {
+        "sketch": "01 20 10 02"
+      }
+    },
+    {
+      "id": "build/zero-threshold-m16-next-up",
+      "op": "build",
+      "note": "one ulp above t: the lowest positive bucket a value can reach, -35419",
+      "m": "16",
+      "values": [
+        "0x1.052bea3ec0133p-1022"
+      ],
+      "expect": {
+        "sketch": "01 02 10 01 b5 a9 04 00"
+      }
+    },
+    {
+      "id": "build/zero-threshold-m16-next-up-negative",
+      "op": "build",
+      "note": "one ulp beyond -t: the same bucket of the negative store",
+      "m": "16",
+      "values": [
+        "-0x1.052bea3ec0133p-1022"
+      ],
+      "expect": {
+        "sketch": "01 08 10 01 b5 a9 04 00"
+      }
+    },
+    {
+      "id": "build/zero-threshold-m1000",
+      "op": "build",
+      "note": "t = gamma * 2.2250738585072014e-308 and -t count as zero",
+      "m": "1000",
+      "values": [
+        "0x1.0014f99175e39p-1022", "-0x1.0014f99175e39p-1022"
+      ],
+      "expect": {
+        "sketch": "01 20 e8 07 02"
+      }
+    },
+    {
+      "id": "build/zero-threshold-m1000-next-up",
+      "op": "build",
+      "note": "one ulp above t: the lowest positive bucket a value can reach, -2213738",
+      "m": "1000",
+      "values": [
+        "0x1.0014f99175e3ap-1022"
+      ],
+      "expect": {
+        "sketch": "01 02 e8 07 01 d3 9d 8e 02 00"
+      }
+    },
+    {
+      "id": "build/zero-threshold-m1000-next-up-negative",
+      "op": "build",
+      "note": "one ulp beyond -t: the same bucket of the negative store",
+      "m": "1000",
+      "values": [
+        "-0x1.0014f99175e3ap-1022"
+      ],
+      "expect": {
+        "sketch": "01 08 e8 07 01 d3 9d 8e 02 00"
+      }
+    },
+    {
+      "id": "build/zero-threshold-m32768",
+      "op": "build",
+      "note": "t = gamma * 2.2250738585072014e-308 and -t count as zero",
+      "m": "32768",
+      "values": [
+        "0x1.0000a3d73eab4p-1022", "-0x1.0000a3d73eab4p-1022"
+      ],
+      "expect": {
+        "sketch": "01 20 80 80 02 02"
+      }
+    },
+    {
+      "id": "build/zero-threshold-m32768-next-up",
+      "op": "build",
+      "note": "one ulp above t: the lowest positive bucket a value can reach, -72539793",
+      "m": "32768",
+      "values": [
+        "0x1.0000a3d73eab5p-1022"
+      ],
+      "expect": {
+        "sketch": "01 02 80 80 02 01 a1 fa 96 45 00"
+      }
+    },
+    {
+      "id": "build/zero-threshold-m32768-next-up-negative",
+      "op": "build",
+      "note": "one ulp beyond -t: the same bucket of the negative store",
+      "m": "32768",
+      "values": [
+        "-0x1.0000a3d73eab5p-1022"
+      ],
+      "expect": {
+        "sketch": "01 08 80 80 02 01 a1 fa 96 45 00"
+      }
+    },
+    {
+      "id": "build/boundary-m1-k1",
+      "op": "build",
+      "note": "first double in bucket 1 (1.3771277643359572)",
+      "m": "1",
+      "values": [
+        "0x1.608b71f63c8d5p0"
+      ],
+      "expect": {
+        "sketch": "01 02 01 01 02 00"
+      }
+    },
+    {
+      "id": "build/boundary-m1-k1-next-down",
+      "op": "build",
+      "note": "one ulp below it: bucket 0",
+      "m": "1",
+      "values": [
+        "0x1.608b71f63c8d4p0"
+      ],
+      "expect": {
+        "sketch": "01 02 01 01 00 00"
+      }
+    },
+    {
+      "id": "build/boundary-m1-k7",
+      "op": "build",
+      "note": "first double in bucket 7 (9.393331287442782)",
+      "m": "1",
+      "values": [
+        "0x1.2c962b7f01ee3p3"
+      ],
+      "expect": {
+        "sketch": "01 02 01 01 0e 00"
+      }
+    },
+    {
+      "id": "build/boundary-m1-k7-next-down",
+      "op": "build",
+      "note": "one ulp below it: bucket 6",
+      "m": "1",
+      "values": [
+        "0x1.2c962b7f01ee2p3"
+      ],
+      "expect": {
+        "sketch": "01 02 01 01 0c 00"
+      }
+    },
+    {
+      "id": "build/boundary-m1-k-3",
+      "op": "build",
+      "note": "first double in bucket -3 (0.382892885975112)",
+      "m": "1",
+      "values": [
+        "0x1.8815129c89621p-2"
+      ],
+      "expect": {
+        "sketch": "01 02 01 01 05 00"
+      }
+    },
+    {
+      "id": "build/boundary-m1-k-3-next-down",
+      "op": "build",
+      "note": "one ulp below it: bucket -4",
+      "m": "1",
+      "values": [
+        "0x1.8815129c8962p-2"
+      ],
+      "expect": {
+        "sketch": "01 02 01 01 07 00"
+      }
+    },
+    {
+      "id": "build/boundary-m1-k100",
+      "op": "build",
+      "note": "first double in bucket 100 (7.896296018268056E13)",
+      "m": "1",
+      "values": [
+        "0x1.1f43fcc4b6624p46"
+      ],
+      "expect": {
+        "sketch": "01 02 01 01 c8 01 00"
+      }
+    },
+    {
+      "id": "build/boundary-m1-k100-next-down",
+      "op": "build",
+      "note": "one ulp below it: bucket 99",
+      "m": "1",
+      "values": [
+        "0x1.1f43fcc4b6623p46"
+      ],
+      "expect": {
+        "sketch": "01 02 01 01 c6 01 00"
+      }
+    },
+    {
+      "id": "build/boundary-m1-k-2000",
+      "op": "build",
+      "note": "first double in bucket -2000 (1.1259823474165384E-278)",
+      "m": "1",
+      "values": [
+        "0x1.98c72ca0cacaep-924"
+      ],
+      "expect": {
+        "sketch": "01 02 01 01 9f 1f 00"
+      }
+    },
+    {
+      "id": "build/boundary-m1-k-2000-next-down",
+      "op": "build",
+      "note": "one ulp below it: bucket -2001",
+      "m": "1",
+      "values": [
+        "0x1.98c72ca0cacadp-924"
+      ],
+      "expect": {
+        "sketch": "01 02 01 01 a1 1f 00"
+      }
+    },
+    {
+      "id": "build/boundary-m16-k1",
+      "op": "build",
+      "note": "first double in bucket 1 (1.020201340026756)",
+      "m": "16",
+      "values": [
+        "0x1.052bea3ec0133p0"
+      ],
+      "expect": {
+        "sketch": "01 02 10 01 02 00"
+      }
+    },
+    {
+      "id": "build/boundary-m16-k1-next-down",
+      "op": "build",
+      "note": "one ulp below it: bucket 0",
+      "m": "16",
+      "values": [
+        "0x1.052bea3ec0132p0"
+      ],
+      "expect": {
+        "sketch": "01 02 10 01 00 00"
+      }
+    },
+    {
+      "id": "build/boundary-m16-k7",
+      "op": "build",
+      "note": "first double in bucket 7 (1.1502737988572274)",
+      "m": "16",
+      "values": [
+        "0x1.267857fb8997ep0"
+      ],
+      "expect": {
+        "sketch": "01 02 10 01 0e 00"
+      }
+    },
+    {
+      "id": "build/boundary-m16-k7-next-down",
+      "op": "build",
+      "note": "one ulp below it: bucket 6",
+      "m": "16",
+      "values": [
+        "0x1.267857fb8997dp0"
+      ],
+      "expect": {
+        "sketch": "01 02 10 01 0c 00"
+      }
+    },
+    {
+      "id": "build/boundary-m16-k-3",
+      "op": "build",
+      "note": "first double in bucket -3 (0.9417645335842487)",
+      "m": "16",
+      "values": [
+        "0x1.e22ef6008dd87p-1"
+      ],
+      "expect": {
+        "sketch": "01 02 10 01 05 00"
+      }
+    },
+    {
+      "id": "build/boundary-m16-k-3-next-down",
+      "op": "build",
+      "note": "one ulp below it: bucket -4",
+      "m": "16",
+      "values": [
+        "0x1.e22ef6008dd86p-1"
+      ],
+      "expect": {
+        "sketch": "01 02 10 01 07 00"
+      }
+    },
+    {
+      "id": "build/boundary-m16-k100",
+      "op": "build",
+      "note": "first double in bucket 100 (7.3890560989306495)",
+      "m": "16",
+      "values": [
+        "0x1.d8e64b8d4ddadp2"
+      ],
+      "expect": {
+        "sketch": "01 02 10 01 c8 01 00"
+      }
+    },
+    {
+      "id": "build/boundary-m16-k100-next-down",
+      "op": "build",
+      "note": "one ulp below it: bucket 99",
+      "m": "16",
+      "values": [
+        "0x1.d8e64b8d4ddacp2"
+      ],
+      "expect": {
+        "sketch": "01 02 10 01 c6 01 00"
+      }
+    },
+    {
+      "id": "build/boundary-m16-k-2000",
+      "op": "build",
+      "note": "first double in bucket -2000 (4.248354255291574E-18)",
+      "m": "16",
+      "values": [
+        "0x1.39792499b1a11p-58"
+      ],
+      "expect": {
+        "sketch": "01 02 10 01 9f 1f 00"
+      }
+    },
+    {
+      "id": "build/boundary-m16-k-2000-next-down",
+      "op": "build",
+      "note": "one ulp below it: bucket -2001",
+      "m": "16",
+      "values": [
+        "0x1.39792499b1a1p-58"
+      ],
+      "expect": {
+        "sketch": "01 02 10 01 a1 1f 00"
+      }
+    },
+    {
+      "id": "build/boundary-m1024-k1",
+      "op": "build",
+      "note": "first double in bucket 1 (1.0003125488332119)",
+      "m": "1024",
+      "values": [
+        "0x1.00147bb3045d4p0"
+      ],
+      "expect": {
+        "sketch": "01 02 80 08 01 02 00"
+      }
+    },
+    {
+      "id": "build/boundary-m1024-k1-next-down",
+      "op": "build",
+      "note": "one ulp below it: bucket 0",
+      "m": "1024",
+      "values": [
+        "0x1.00147bb3045d3p0"
+      ],
+      "expect": {
+        "sketch": "01 02 80 08 01 00 00"
+      }
+    },
+    {
+      "id": "build/boundary-m1024-k7",
+      "op": "build",
+      "note": "first double in bucket 7 (1.0021898943236678)",
+      "m": "1024",
+      "values": [
+        "0x1.008f845480793p0"
+      ],
+      "expect": {
+        "sketch": "01 02 80 08 01 0e 00"
+      }
+    },
+    {
+      "id": "build/boundary-m1024-k7-next-down",
+      "op": "build",
+      "note": "one ulp below it: bucket 6",
+      "m": "1024",
+      "values": [
+        "0x1.008f845480792p0"
+      ],
+      "expect": {
+        "sketch": "01 02 80 08 01 0c 00"
+      }
+    },
+    {
+      "id": "build/boundary-m1024-k-3",
+      "op": "build",
+      "note": "first double in bucket -3 (0.9990629393158281)",
+      "m": "1024",
+      "values": [
+        "0x1.ff852d7603a48p-1"
+      ],
+      "expect": {
+        "sketch": "01 02 80 08 01 05 00"
+      }
+    },
+    {
+      "id": "build/boundary-m1024-k-3-next-down",
+      "op": "build",
+      "note": "one ulp below it: bucket -4",
+      "m": "1024",
+      "values": [
+        "0x1.ff852d7603a47p-1"
+      ],
+      "expect": {
+        "sketch": "01 02 80 08 01 07 00"
+      }
+    },
+    {
+      "id": "build/boundary-m1024-k100",
+      "op": "build",
+      "note": "first double in bucket 100 (1.0317434074991028)",
+      "m": "1024",
+      "values": [
+        "0x1.08205601127edp0"
+      ],
+      "expect": {
+        "sketch": "01 02 80 08 01 c8 01 00"
+      }
+    },
+    {
+      "id": "build/boundary-m1024-k100-next-down",
+      "op": "build",
+      "note": "one ulp below it: bucket 99",
+      "m": "1024",
+      "values": [
+        "0x1.08205601127ecp0"
+      ],
+      "expect": {
+        "sketch": "01 02 80 08 01 c6 01 00"
+      }
+    },
+    {
+      "id": "build/boundary-m1024-k-2000",
+      "op": "build",
+      "note": "first double in bucket -2000 (0.5352614285189903)",
+      "m": "1024",
+      "values": [
+        "0x1.120dc934993e8p-1"
+      ],
+      "expect": {
+        "sketch": "01 02 80 08 01 9f 1f 00"
+      }
+    },
+    {
+      "id": "build/boundary-m1024-k-2000-next-down",
+      "op": "build",
+      "note": "one ulp below it: bucket -2001",
+      "m": "1024",
+      "values": [
+        "0x1.120dc934993e7p-1"
+      ],
+      "expect": {
+        "sketch": "01 02 80 08 01 a1 1f 00"
+      }
+    },
+    {
+      "id": "build/boundary-m32768-k1",
+      "op": "build",
+      "note": "first double in bucket 1 (1.000009765672684)",
+      "m": "32768",
+      "values": [
+        "0x1.0000a3d73eab5p0"
+      ],
+      "expect": {
+        "sketch": "01 02 80 80 02 01 02 00"
+      }
+    },
+    {
+      "id": "build/boundary-m32768-k1-next-down",
+      "op": "build",
+      "note": "one ulp below it: bucket 0",
+      "m": "32768",
+      "values": [
+        "0x1.0000a3d73eab4p0"
+      ],
+      "expect": {
+        "sketch": "01 02 80 80 02 01 00 00"
+      }
+    },
+    {
+      "id": "build/boundary-m32768-k7",
+      "op": "build",
+      "note": "first double in bucket 7 (1.0000683617115553)",
+      "m": "32768",
+      "values": [
+        "0x1.00047aeb50bffp0"
+      ],
+      "expect": {
+        "sketch": "01 02 80 80 02 01 0e 00"
+      }
+    },
+    {
+      "id": "build/boundary-m32768-k7-next-down",
+      "op": "build",
+      "note": "one ulp below it: bucket 6",
+      "m": "32768",
+      "values": [
+        "0x1.00047aeb50bfep0"
+      ],
+      "expect": {
+        "sketch": "01 02 80 80 02 01 0c 00"
+      }
+    },
+    {
+      "id": "build/boundary-m32768-k-3",
+      "op": "build",
+      "note": "first double in bucket -3 (0.9999707035541493)",
+      "m": "32768",
+      "values": [
+        "0x1.fffc28f97244fp-1"
+      ],
+      "expect": {
+        "sketch": "01 02 80 80 02 01 05 00"
+      }
+    },
+    {
+      "id": "build/boundary-m32768-k-3-next-down",
+      "op": "build",
+      "note": "one ulp below it: bucket -4",
+      "m": "32768",
+      "values": [
+        "0x1.fffc28f97244ep-1"
+      ],
+      "expect": {
+        "sketch": "01 02 80 80 02 01 07 00"
+      }
+    },
+    {
+      "id": "build/boundary-m32768-k100",
+      "op": "build",
+      "note": "first double in bucket 100 (1.0009770394924167)",
+      "m": "32768",
+      "values": [
+        "0x1.00400800aab56p0"
+      ],
+      "expect": {
+        "sketch": "01 02 80 80 02 01 c8 01 00"
+      }
+    },
+    {
+      "id": "build/boundary-m32768-k100-next-down",
+      "op": "build",
+      "note": "one ulp below it: bucket 99",
+      "m": "32768",
+      "values": [
+        "0x1.00400800aab55p0"
+      ],
+      "expect": {
+        "sketch": "01 02 80 80 02 01 c6 01 00"
+      }
+    },
+    {
+      "id": "build/boundary-m32768-k-2000",
+      "op": "build",
+      "note": "first double in bucket -2000 (0.9806582491395386)",
+      "m": "32768",
+      "values": [
+        "0x1.f618d68936c0ap-1"
+      ],
+      "expect": {
+        "sketch": "01 02 80 80 02 01 9f 1f 00"
+      }
+    },
+    {
+      "id": "build/boundary-m32768-k-2000-next-down",
+      "op": "build",
+      "note": "one ulp below it: bucket -2001",
+      "m": "32768",
+      "values": [
+        "0x1.f618d68936c09p-1"
+      ],
+      "expect": {
+        "sketch": "01 02 80 80 02 01 a1 1f 00"
+      }
+    },
+    {
+      "id": "build/boundary-m16-gamma",
+      "op": "build",
+      "note": "gamma itself at m=16: log(v) * 50 floors to 0, not 1",
+      "m": "16",
+      "values": [
+        "0x1.052bea3ec0132p0"
+      ],
+      "expect": {
+        "sketch": "01 02 10 01 00 00"
+      }
+    },
+    {
+      "id": "build/boundary-m16-gamma-next-up",
+      "op": "build",
+      "note": "one ulp above gamma at m=16: bucket 1",
+      "m": "16",
+      "values": [
+        "0x1.052bea3ec0133p0"
+      ],
+      "expect": {
+        "sketch": "01 02 10 01 02 00"
+      }
+    },
+    {
+      "id": "build/boundary-one-next-down",
+      "op": "build",
+      "note": "one ulp below 1.0: bucket -1",
+      "m": "16",
+      "values": [
+        "0x1.fffffffffffffp-1"
+      ],
+      "expect": {
+        "sketch": "01 02 10 01 01 00"
+      }
+    },
+    {
+      "id": "build/boundary-negative-values",
+      "op": "build",
+      "note": "the same boundary pair in the negative store",
+      "m": "16",
+      "values": [
+        "-0x1.267857fb8997ep0", "-0x1.267857fb8997dp0"
+      ],
+      "expect": {
+        "sketch": "01 10 10 02 0c 01 03"
+      }
+    },
+    {
+      "id": "build/ladder-m1",
+      "op": "build",
+      "note": "a fixed spread of values, including the largest finite double",
+      "m": "1",
+      "values": [
+        "0x1.0p0", "0x1.0p1", "0x1.4p3", "0x1.0624dd2f1a9fcp-10", "-0x1.cp1",
+        "0x1.7e43c8800759cp996", "0x1.56e1fc2f8f359p-997", "0x1.fffffffffffffp1023",
+        "-0x1.fffffffffffffp1023", "0x1.0p-1020", "0x1.0p-1022", "0x0.0p0", "0x1.e240c9fbe76c9p16",
+        "-0x1.0p-1", "0x1.0p0", "0x1.0p0"
+      ],
+      "expect": {
+        "sketch": "01 2a 01 02 09 c3 22 0c 32 80 85 15 10 00 04 c0 01 49 b8 03 02 80 00 00 03 05 0c 05 60 8a 00"
+      }
+    },
+    {
+      "id": "build/ladder-m2",
+      "op": "build",
+      "note": "a fixed spread of values, including the largest finite double",
+      "m": "2",
+      "values": [
+        "0x1.0p0", "0x1.0p1", "0x1.4p3", "0x1.0624dd2f1a9fcp-10", "-0x1.cp1",
+        "0x1.7e43c8800759cp996", "0x1.56e1fc2f8f359p-997", "0x1.fffffffffffffp1023",
+        "-0x1.fffffffffffffp1023", "0x1.0p-1020", "0x1.0p-1022", "0x0.0p0", "0x1.e240c9fbe76c9p16",
+        "-0x1.0p-1", "0x1.0p0", "0x1.0p0"
+      ],
+      "expect": {
+        "sketch": "01 2a 02 02 09 85 45 0d 64 20 16 ae 80 01 90 00 74 c0 24 b4 03 02 80 00 00 03 09 0d 0b 80 29 02 00"
+      }
+    },
+    {
+      "id": "build/ladder-m4",
+      "op": "build",
+      "note": "a fixed spread of values, including the largest finite double",
+      "m": "4",
+      "values": [
+        "0x1.0p0", "0x1.0p1", "0x1.4p3", "0x1.0624dd2f1a9fcp-10", "-0x1.cp1",
+        "0x1.7e43c8800759cp996", "0x1.56e1fc2f8f359p-997", "0x1.fffffffffffffp1023",
+        "-0x1.fffffffffffffp1023", "0x1.0p-1020", "0x1.0p-1022", "0x0.0p0", "0x1.e240c9fbe76c9p16",
+        "-0x1.0p-1", "0x1.0p0", "0x1.0p0"
+      ],
+      "expect": {
+        "sketch": "01 2a 04 02 09 8b 8a 01 0e ca c0 58 68 05 1c 00 13 40 1d 70 12 b6 03 02 80 00 00 03 11 0e 17 00 a6 08 00"
+      }
+    },
+    {
+      "id": "build/ladder-m8",
+      "op": "build",
+      "note": "a fixed spread of values, including the largest finite double",
+      "m": "8",
+      "values": [
+        "0x1.0p0", "0x1.0p1", "0x1.4p3", "0x1.0624dd2f1a9fcp-10", "-0x1.cp1",
+        "0x1.7e43c8800759cp996", "0x1.56e1fc2f8f359p-997", "0x1.fffffffffffffp1023",
+        "-0x1.fffffffffffffp1023", "0x1.0p-1020", "0x1.0p-1022", "0x0.0p0", "0x1.e240c9fbe76c9p16",
+        "-0x1.0p-1", "0x1.0p0", "0x1.0p0"
+      ],
+      "expect": {
+        "sketch": "01 2a 08 02 09 97 94 02 0f 95 01 64 21 2b 00 02 70 02 58 07 3c 09 b5 03 02 80 00 00 03 23 0f 30 00 98 22 00"
+      }
+    },
+    {
+      "id": "build/ladder-m16",
+      "op": "build",
+      "note": "a fixed spread of values, including the largest finite double",
+      "m": "16",
+      "values": [
+        "0x1.0p0", "0x1.0p1", "0x1.4p3", "0x1.0624dd2f1a9fcp-10", "-0x1.cp1",
+        "0x1.7e43c8800759cp996", "0x1.56e1fc2f8f359p-997", "0x1.fffffffffffffp1023",
+        "-0x1.fffffffffffffp1023", "0x1.0p-1020", "0x1.0p-1022", "0x0.0p0", "0x1.e240c9fbe76c9p16",
+        "-0x1.0p-1", "0x1.0p0", "0x1.0p0"
+      ],
+      "expect": {
+        "sketch": "01 2a 10 02 09 ad a8 04 10 2b 03 90 85 59 01 21 00 50 00 d6 01 9f 84 b6 03 02 80 00 00 03 45 10 60 00 62 8a 00"
+      }
+    },
+    {
+      "id": "build/ladder-m32",
+      "op": "build",
+      "note": "a fixed spread of values, including the largest finite double",
+      "m": "32",
+      "values": [
+        "0x1.0p0", "0x1.0p1", "0x1.4p3", "0x1.0624dd2f1a9fcp-10", "-0x1.cp1",
+        "0x1.7e43c8800759cp996", "0x1.56e1fc2f8f359p-997", "0x1.fffffffffffffp1023",
+        "-0x1.fffffffffffffp1023", "0x1.0p-1020", "0x1.0p-1022", "0x0.0p0", "0x1.e240c9fbe76c9p16",
+        "-0x1.0p-1", "0x1.0p0", "0x1.0p0"
+      ],
+      "expect": {
+        "sketch": "01 2a 20 02 09 db d0 08 11 57 06 44 16 ca 0a 20 02 00 0a a0 75 00 50 42 b6 03 02 80 00 00 03 8b 01 11 c2 00 88 29 02 00"
+      }
+    },
+    {
+      "id": "build/ladder-m64",
+      "op": "build",
+      "note": "a fixed spread of values, including the largest finite double",
+      "m": "64",
+      "values": [
+        "0x1.0p0", "0x1.0p1", "0x1.4p3", "0x1.0624dd2f1a9fcp-10", "-0x1.cp1",
+        "0x1.7e43c8800759cp996", "0x1.56e1fc2f8f359p-997", "0x1.fffffffffffffp1023",
+        "-0x1.fffffffffffffp1023", "0x1.0p-1020", "0x1.0p-1022", "0x0.0p0", "0x1.e240c9fbe76c9p16",
+        "-0x1.0p-1", "0x1.0p0", "0x1.0p0"
+      ],
+      "expect": {
+        "sketch": "01 2a 40 02 09 b5 a1 11 12 ae 0c 14 59 58 56 40 22 00 41 01 6c 1d 20 28 21 b6 03 02 80 00 00 03 95 02 12 84 01 24 a6 08 00"
+      }
+    },
+    {
+      "id": "build/ladder-m128",
+      "op": "build",
+      "note": "a fixed spread of values, including the largest finite double",
+      "m": "128",
+      "values": [
+        "0x1.0p0", "0x1.0p1", "0x1.4p3", "0x1.0624dd2f1a9fcp-10", "-0x1.cp1",
+        "0x1.7e43c8800759cp996", "0x1.56e1fc2f8f359p-997", "0x1.fffffffffffffp1023",
+        "-0x1.fffffffffffffp1023", "0x1.0p-1020", "0x1.0p-1022", "0x0.0p0", "0x1.e240c9fbe76c9p16",
+        "-0x1.0p-1", "0x1.0p0", "0x1.0p0"
+      ],
+      "expect": {
+        "sketch": "01 2a 80 01 02 09 e9 c2 22 13 5d 19 50 64 e1 b2 02 28 02 30 28 80 5b 07 10 94 50 b6 03 02 80 00 00 03 ab 04 13 0a 03 98 98 22 00"
+      }
+    },
+    {
+      "id": "build/ladder-m256",
+      "op": "build",
+      "note": "a fixed spread of values, including the largest finite double",
+      "m": "256",
+      "values": [
+        "0x1.0p0", "0x1.0p1", "0x1.4p3", "0x1.0624dd2f1a9fcp-10", "-0x1.cp1",
+        "0x1.7e43c8800759cp996", "0x1.56e1fc2f8f359p-997", "0x1.fffffffffffffp1023",
+        "-0x1.fffffffffffffp1023", "0x1.0p-1020", "0x1.0p-1022", "0x0.0p0", "0x1.e240c9fbe76c9p16",
+        "-0x1.0p-1", "0x1.0p0", "0x1.0p0"
+      ],
+      "expect": {
+        "sketch": "01 2a 80 02 02 09 d1 85 45 14 bb 32 50 91 85 96 15 90 22 00 07 05 f0 d6 01 09 4a 58 b6 03 02 80 00 00 03 d5 08 14 14 06 70 62 8a 00"
+      }
+    },
+    {
+      "id": "build/ladder-m512",
+      "op": "build",
+      "note": "a fixed spread of values, including the largest finite double",
+      "m": "512",
+      "values": [
+        "0x1.0p0", "0x1.0p1", "0x1.4p3", "0x1.0624dd2f1a9fcp-10", "-0x1.cp1",
+        "0x1.7e43c8800759cp996", "0x1.56e1fc2f8f359p-997", "0x1.fffffffffffffp1023",
+        "-0x1.fffffffffffffp1023", "0x1.0p-1020", "0x1.0p-1022", "0x0.0p0", "0x1.e240c9fbe76c9p16",
+        "-0x1.0p-1", "0x1.0p0", "0x1.0p0"
+      ],
+      "expect": {
+        "sketch": "01 2a 80 04 02 09 a1 8b 8a 01 15 77 65 60 45 16 b2 ac 00 2a 02 e0 a0 00 c0 75 80 04 25 5c b6 03 02 80 00 00 03 ab 11 15 29 0c e0 89 29 02 00"
+      }
+    },
+    {
+      "id": "build/ladder-m1024",
+      "op": "build",
+      "note": "a fixed spread of values, including the largest finite double",
+      "m": "1024",
+      "values": [
+        "0x1.0p0", "0x1.0p1", "0x1.4p3", "0x1.0624dd2f1a9fcp-10", "-0x1.cp1",
+        "0x1.7e43c8800759cp996", "0x1.56e1fc2f8f359p-997", "0x1.fffffffffffffp1023",
+        "-0x1.fffffffffffffp1023", "0x1.0p-1020", "0x1.0p-1022", "0x0.0p0", "0x1.e240c9fbe76c9p16",
+        "-0x1.0p-1", "0x1.0p0", "0x1.0p0"
+      ],
+      "expect": {
+        "sketch": "01 2a 80 08 02 09 c1 96 94 02 16 ee ca 00 16 59 88 65 05 a4 22 00 1d 14 80 70 1d 50 82 12 5a b6 03 02 80 00 00 03 d5 22 16 52 18 c0 27 a6 08 00"
+      }
+    },
+    {
+      "id": "build/ladder-m2048",
+      "op": "build",
+      "note": "a fixed spread of values, including the largest finite double",
+      "m": "2048",
+      "values": [
+        "0x1.0p0", "0x1.0p1", "0x1.4p3", "0x1.0624dd2f1a9fcp-10", "-0x1.cp1",
+        "0x1.7e43c8800759cp996", "0x1.56e1fc2f8f359p-997", "0x1.fffffffffffffp1023",
+        "-0x1.fffffffffffffp1023", "0x1.0p-1020", "0x1.0p-1022", "0x0.0p0", "0x1.e240c9fbe76c9p16",
+        "-0x1.0p-1", "0x1.0p0", "0x1.0p0"
+      ],
+      "expect": {
+        "sketch": "01 2a 80 10 02 09 81 ad a8 04 17 dc 95 81 58 64 61 2c 2b 60 2a 02 b0 83 02 30 5c 07 2c 41 09 5b b6 03 02 80 00 00 03 a9 45 17 a5 30 80 9f 98 22 00"
+      }
+    },
+    {
+      "id": "build/ladder-m4096",
+      "op": "build",
+      "note": "a fixed spread of values, including the largest finite double",
+      "m": "4096",
+      "values": [
+        "0x1.0p0", "0x1.0p1", "0x1.4p3", "0x1.0624dd2f1a9fcp-10", "-0x1.cp1",
+        "0x1.7e43c8800759cp996", "0x1.56e1fc2f8f359p-997", "0x1.fffffffffffffp1023",
+        "-0x1.fffffffffffffp1023", "0x1.0p-1020", "0x1.0p-1022", "0x0.0p0", "0x1.e240c9fbe76c9p16",
+        "-0x1.0p-1", "0x1.0p0", "0x1.0p0"
+      ],
+      "expect": {
+        "sketch": "01 2a 80 20 02 09 83 da d0 08 18 ba 2b 03 62 91 85 63 59 01 a7 22 00 78 50 00 0c d7 01 97 a0 84 5b b6 03 02 80 00 00 03 d1 8a 01 18 4b 61 00 7e 62 8a 00"
+      }
+    },
+    {
+      "id": "build/ladder-m8192",
+      "op": "build",
+      "note": "a fixed spread of values, including the largest finite double",
+      "m": "8192",
+      "values": [
+        "0x1.0p0", "0x1.0p1", "0x1.4p3", "0x1.0624dd2f1a9fcp-10", "-0x1.cp1",
+        "0x1.7e43c8800759cp996", "0x1.56e1fc2f8f359p-997", "0x1.fffffffffffffp1023",
+        "-0x1.fffffffffffffp1023", "0x1.0p-1020", "0x1.0p-1022", "0x0.0p0", "0x1.e240c9fbe76c9p16",
+        "-0x1.0p-1", "0x1.0p0", "0x1.0p0"
+      ],
+      "expect": {
+        "sketch": "01 2a 80 40 02 09 87 b4 a1 11 19 75 57 06 8c 45 16 1a cb 0a 78 2a 02 10 0f 0a 40 c3 75 c0 4b 50 c2 5b b6 03 02 80 00 00 03 a1 95 02 19 96 c2 00 fc 89 29 02 00"
+      }
+    },
+    {
+      "id": "build/ladder-m16384",
+      "op": "build",
+      "note": "a fixed spread of values, including the largest finite double",
+      "m": "16384",
+      "values": [
+        "0x1.0p0", "0x1.0p1", "0x1.4p3", "0x1.0624dd2f1a9fcp-10", "-0x1.cp1",
+        "0x1.7e43c8800759cp996", "0x1.56e1fc2f8f359p-997", "0x1.fffffffffffffp1023",
+        "-0x1.fffffffffffffp1023", "0x1.0p-1020", "0x1.0p-1022", "0x0.0p0", "0x1.e240c9fbe76c9p16",
+        "-0x1.0p-1", "0x1.0p0", "0x1.0p0"
+      ],
+      "expect": {
+        "sketch": "01 2a 80 80 01 02 09 8d e8 c2 22 1a ea ae 0c 34 16 59 d8 58 56 00 a8 22 00 e2 41 01 d4 70 1d 00 26 28 a1 5b b6 03 02 80 00 00 03 c3 aa 04 1a 2e 85 01 f0 27 a6 08 00"
+      }
+    },
+    {
+      "id": "build/ladder-m32768",
+      "op": "build",
+      "note": "a fixed spread of values, including the largest finite double",
+      "m": "32768",
+      "values": [
+        "0x1.0p0", "0x1.0p1", "0x1.4p3", "0x1.0624dd2f1a9fcp-10", "-0x1.cp1",
+        "0x1.7e43c8800759cp996", "0x1.56e1fc2f8f359p-997", "0x1.fffffffffffffp1023",
+        "-0x1.fffffffffffffp1023", "0x1.0p-1020", "0x1.0p-1022", "0x0.0p0", "0x1.e240c9fbe76c9p16",
+        "-0x1.0p-1", "0x1.0p0", "0x1.0p0"
+      ],
+      "expect": {
+        "sketch": "01 2a 80 80 02 02 09 99 d0 85 45 1b d5 5d 19 d8 58 64 a1 c6 b2 02 82 2a 02 50 3c 28 00 36 5c 07 00 13 94 d0 5b b6 03 02 80 00 00 03 85 d5 08 1b 5c 0a 03 d0 9f 98 22 00"
+      }
+    },
+    {
+      "id": "build/general-m3",
+      "op": "build",
+      "note": "the same spread at a factor off the ladder",
+      "m": "3",
+      "values": [
+        "0x1.0p0", "0x1.0p1", "0x1.4p3", "0x1.0624dd2f1a9fcp-10", "-0x1.cp1",
+        "0x1.7e43c8800759cp996", "0x1.56e1fc2f8f359p-997", "0x1.fffffffffffffp1023",
+        "-0x1.fffffffffffffp1023", "0x1.0p-1020", "0x1.0p-1022", "0x0.0p0", "0x1.e240c9fbe76c9p16",
+        "-0x1.0p-1", "0x1.0p0", "0x1.0p0"
+      ],
+      "expect": {
+        "sketch": "01 2a 03 02 09 c9 67 0d 97 60 21 03 81 02 e0 00 ae 80 37 8e 05 02 80 00 00 03 0d 0d 11 40 3e 03 00"
+      }
+    },
+    {
+      "id": "build/general-m5",
+      "op": "build",
+      "note": "the same spread at a factor off the ladder",
+      "m": "5",
+      "values": [
+        "0x1.0p0", "0x1.0p1", "0x1.4p3", "0x1.0624dd2f1a9fcp-10", "-0x1.cp1",
+        "0x1.7e43c8800759cp996", "0x1.56e1fc2f8f359p-997", "0x1.fffffffffffffp1023",
+        "-0x1.fffffffffffffp1023", "0x1.0p-1020", "0x1.0p-1022", "0x0.0p0", "0x1.e240c9fbe76c9p16",
+        "-0x1.0p-1", "0x1.0p0", "0x1.0p0"
+      ],
+      "expect": {
+        "sketch": "01 2a 05 02 09 cf ac 01 0e fd 40 6f ba 06 24 00 18 c0 24 10 97 a2 04 02 80 00 00 03 15 0e 1d 80 cf 0a 00"
+      }
+    },
+    {
+      "id": "build/general-m24",
+      "op": "build",
+      "note": "the same spread at a factor off the ladder",
+      "m": "24",
+      "values": [
+        "0x1.0p0", "0x1.0p1", "0x1.4p3", "0x1.0624dd2f1a9fcp-10", "-0x1.cp1",
+        "0x1.7e43c8800759cp996", "0x1.56e1fc2f8f359p-997", "0x1.fffffffffffffp1023",
+        "-0x1.fffffffffffffp1023", "0x1.0p-1020", "0x1.0p-1022", "0x0.0p0", "0x1.e240c9fbe76c9p16",
+        "-0x1.0p-1", "0x1.0p0", "0x1.0p0"
+      ],
+      "expect": {
+        "sketch": "01 2a 18 02 09 c3 bc 06 10 c0 04 59 c8 06 02 32 00 78 00 c2 02 f0 c6 90 05 02 80 00 00 03 67 10 90 00 93 cf 00"
+      }
+    },
+    {
+      "id": "build/general-m100",
+      "op": "build",
+      "note": "the same spread at a factor off the ladder",
+      "m": "100",
+      "values": [
+        "0x1.0p0", "0x1.0p1", "0x1.4p3", "0x1.0624dd2f1a9fcp-10", "-0x1.cp1",
+        "0x1.7e43c8800759cp996", "0x1.56e1fc2f8f359p-997", "0x1.fffffffffffffp1023",
+        "-0x1.fffffffffffffp1023", "0x1.0p-1020", "0x1.0p-1022", "0x0.0p0", "0x1.e240c9fbe76c9p16",
+        "-0x1.0p-1", "0x1.0p0", "0x1.0p0"
+      ],
+      "expect": {
+        "sketch": "01 2a 64 02 09 99 fc 1a 12 d0 13 30 0b ed 86 c0 35 00 f6 01 fc 2d b0 ce f3 cc 05 02 80 00 00 03 b1 03 12 5f 02 9c 83 0d 00"
+      }
+    },
+    {
+      "id": "build/general-m1000",
+      "op": "build",
+      "note": "the same spread at a factor off the ladder",
+      "m": "1000",
+      "values": [
+        "0x1.0p0", "0x1.0p1", "0x1.4p3", "0x1.0624dd2f1a9fcp-10", "-0x1.cp1",
+        "0x1.7e43c8800759cp996", "0x1.56e1fc2f8f359p-997", "0x1.fffffffffffffp1023",
+        "-0x1.fffffffffffffp1023", "0x1.0p-1020", "0x1.0p-1022", "0x0.0p0", "0x1.e240c9fbe76c9p16",
+        "-0x1.0p-1", "0x1.0p0", "0x1.0p0"
+      ],
+      "expect": {
+        "sketch": "01 2a e8 07 02 09 fd d9 8d 02 16 2c c6 80 ff 26 28 45 05 d4 21 00 a4 13 00 c0 1c 40 13 06 12 a0 03 02 80 00 00 03 ed 21 16 c0 17 c0 42 72 08 00"
+      }
+    },
+    {
+      "id": "build/general-m12345",
+      "op": "build",
+      "note": "the same spread at a factor off the ladder",
+      "m": "12345",
+      "values": [
+        "0x1.0p0", "0x1.0p1", "0x1.4p3", "0x1.0624dd2f1a9fcp-10", "-0x1.cp1",
+        "0x1.7e43c8800759cp996", "0x1.56e1fc2f8f359p-997", "0x1.fffffffffffffp1023",
+        "-0x1.fffffffffffffp1023", "0x1.0p-1020", "0x1.0p-1022", "0x0.0p0", "0x1.e240c9fbe76c9p16",
+        "-0x1.0p-1", "0x1.0p0", "0x1.0p0"
+      ],
+      "expect": {
+        "sketch": "01 2a b9 60 02 09 e9 bd 81 1a 19 7b 8e 09 fe 1f 25 e3 43 10 98 43 03 80 28 0f c0 76 b1 c0 90 ee e3 26 98 05 02 80 00 00 03 e9 a1 03 19 3d 25 01 f8 28 42 03 00"
+      }
+    },
+    {
+      "id": "build/general-m32767",
+      "op": "build",
+      "note": "the same spread at a factor off the ladder",
+      "m": "32767",
+      "values": [
+        "0x1.0p0", "0x1.0p1", "0x1.4p3", "0x1.0624dd2f1a9fcp-10", "-0x1.cp1",
+        "0x1.7e43c8800759cp996", "0x1.56e1fc2f8f359p-997", "0x1.fffffffffffffp1023",
+        "-0x1.fffffffffffffp1023", "0x1.0p-1020", "0x1.0p-1022", "0x0.0p0", "0x1.e240c9fbe76c9p16",
+        "-0x1.0p-1", "0x1.0p0", "0x1.0p0"
+      ],
+      "expect": {
+        "sketch": "01 2a ff ff 01 02 09 d7 ad 85 45 1b a3 5d 19 10 16 64 21 c1 b2 02 7e 2a 02 00 3c 28 00 27 5c 07 d8 f1 93 70 54 b6 03 02 80 00 00 03 81 d5 08 1b 57 0a 03 98 5a 98 22 00"
+      }
+    },
+    {
+      "id": "build/max-double-m1",
+      "op": "build",
+      "note": "the largest finite double lands on hi = 2218",
+      "m": "1",
+      "values": [
+        "0x1.fffffffffffffp1023", "-0x1.fffffffffffffp1023"
+      ],
+      "expect": {
+        "sketch": "01 0a 01 01 d4 22 00 01 d4 22 00"
+      }
+    },
+    {
+      "id": "build/max-double-m16",
+      "op": "build",
+      "note": "the largest finite double lands on hi = 35489",
+      "m": "16",
+      "values": [
+        "0x1.fffffffffffffp1023", "-0x1.fffffffffffffp1023"
+      ],
+      "expect": {
+        "sketch": "01 0a 10 01 c2 aa 04 00 01 c2 aa 04 00"
+      }
+    },
+    {
+      "id": "build/max-double-m32768",
+      "op": "build",
+      "note": "the largest finite double lands on hi = 72681749",
+      "m": "32768",
+      "values": [
+        "0x1.fffffffffffffp1023", "-0x1.fffffffffffffp1023"
+      ],
+      "expect": {
+        "sketch": "01 0a 80 80 02 01 aa a4 a8 45 00 01 aa a4 a8 45 00"
+      }
+    },
+    {
+      "id": "build/layout-one-bucket-count-1",
+      "op": "build",
+      "note": "one bucket of 1: sparse is 3 bytes, dense 4",
+      "m": "16",
+      "values": [
+        "0x1.0p0"
+      ],
+      "expect": {
+        "sketch": "01 02 10 01 00 00"
+      }
+    },
+    {
+      "id": "build/layout-one-bucket-count-2",
+      "op": "build",
+      "note": "one bucket of 2: both layouts are 4 bytes, the tie goes to dense",
+      "m": "16",
+      "values": [
+        { "value": "0x1.0p0", "times": "2" }
+      ],
+      "expect": {
+        "sketch": "01 04 10 01 00 02 02"
+      }
+    },
+    {
+      "id": "build/layout-two-adjacent",
+      "op": "build",
+      "note": "buckets 0 and 1 with one value each: a tie, so dense",
+      "m": "16",
+      "values": [
+        "0x1.0p0", "0x1.052bea3ec0133p0"
+      ],
+      "expect": {
+        "sketch": "01 04 10 02 00 01 03"
+      }
+    },
+    {
+      "id": "build/layout-two-far-apart",
+      "op": "build",
+      "note": "buckets 0 and 34: sparse",
+      "m": "16",
+      "values": [
+        "0x1.0p0", "0x1.0p1"
+      ],
+      "expect": {
+        "sketch": "01 02 10 02 00 06 21 00"
+      }
+    },
+    {
+      "id": "build/layout-negative-store-only",
+      "op": "build",
+      "note": "only negative values: no positive store",
+      "m": "16",
+      "values": [
+        "-0x1.0p0", "-0x1.0p1", "-0x1.0p1"
+      ],
+      "expect": {
+        "sketch": "01 08 10 02 00 06 21 01 02"
+      }
+    },
+    {
+      "id": "build/blocks-dense-15",
+      "op": "build",
+      "note": "15 adjacent buckets with counts 1 to 5",
+      "m": "16",
+      "values": [
+        { "value": "0x1.052bea3ec0133p0", "times": "1" },
+        { "value": "0x1.0a72932c7b126p0", "times": "2" },
+        { "value": "0x1.0fd485191c228p0", "times": "3" },
+        { "value": "0x1.15524d1fd7fbdp0", "times": "4" },
+        { "value": "0x1.1aec7b35a00d4p0", "times": "5" },
+        { "value": "0x1.20a3a237e05acp0", "times": "1" },
+        { "value": "0x1.267857fb8997ep0", "times": "2" },
+        { "value": "0x1.2c6b355c69097p0", "times": "3" },
+        { "value": "0x1.327cd64ccfc08p0", "times": "4" },
+        { "value": "0x1.38add9e58ac8dp0", "times": "5" },
+        { "value": "0x1.3efee2762ded7p0", "times": "1" },
+        { "value": "0x1.45709595b2beap0", "times": "2" },
+        { "value": "0x1.4c039c336d8d3p0", "times": "3" },
+        { "value": "0x1.52b8a2a85a16cp0", "times": "4" },
+        { "value": "0x1.599058c8c1a96p0", "times": "5" }
+      ],
+      "expect": {
+        "sketch": "01 04 10 0f 02 03 d1 d8 68 6c 34 16"
+      }
+    },
+    {
+      "id": "build/blocks-sparse-15",
+      "op": "build",
+      "note": "15 buckets ten apart with one value each",
+      "m": "16",
+      "values": [
+        "0x1.052bea3ec0133p0", "0x1.3efee2762ded7p0", "0x1.859f45c326bccp0", "0x1.dbe2b54958ec8p0",
+        "0x1.229fbd19e3331p1", "0x1.62f80bc85521fp1", "0x1.b18f5e1ea8726p1", "0x1.08c694cf9f8aep2",
+        "0x1.4365d4ed5811fp2", "0x1.8affba9572a1bp2", "0x1.e273ea6c2cc1bp2", "0x1.26a274570d4cep3",
+        "0x1.67de145a9ab41p3", "0x1.b78b0c3019c72p3", "0x1.0c6dfaf86b763p4"
+      ],
+      "expect": {
+        "sketch": "01 02 10 0f 02 04 99 99 99 99 99 99 99 00"
+      }
+    },
+    {
+      "id": "build/blocks-dense-16",
+      "op": "build",
+      "note": "16 adjacent buckets with counts 1 to 5",
+      "m": "16",
+      "values": [
+        { "value": "0x1.052bea3ec0133p0", "times": "1" },
+        { "value": "0x1.0a72932c7b126p0", "times": "2" },
+        { "value": "0x1.0fd485191c228p0", "times": "3" },
+        { "value": "0x1.15524d1fd7fbdp0", "times": "4" },
+        { "value": "0x1.1aec7b35a00d4p0", "times": "5" },
+        { "value": "0x1.20a3a237e05acp0", "times": "1" },
+        { "value": "0x1.267857fb8997ep0", "times": "2" },
+        { "value": "0x1.2c6b355c69097p0", "times": "3" },
+        { "value": "0x1.327cd64ccfc08p0", "times": "4" },
+        { "value": "0x1.38add9e58ac8dp0", "times": "5" },
+        { "value": "0x1.3efee2762ded7p0", "times": "1" },
+        { "value": "0x1.45709595b2beap0", "times": "2" },
+        { "value": "0x1.4c039c336d8d3p0", "times": "3" },
+        { "value": "0x1.52b8a2a85a16cp0", "times": "4" },
+        { "value": "0x1.599058c8c1a96p0", "times": "5" },
+        { "value": "0x1.608b71f63c8d5p0", "times": "1" }
+      ],
+      "expect": {
+        "sketch": "01 04 10 10 02 03 d1 d8 68 6c 34 36"
+      }
+    },
+    {
+      "id": "build/blocks-sparse-16",
+      "op": "build",
+      "note": "16 buckets ten apart with one value each",
+      "m": "16",
+      "values": [
+        "0x1.052bea3ec0133p0", "0x1.3efee2762ded7p0", "0x1.859f45c326bccp0", "0x1.dbe2b54958ec8p0",
+        "0x1.229fbd19e3331p1", "0x1.62f80bc85521fp1", "0x1.b18f5e1ea8726p1", "0x1.08c694cf9f8aep2",
+        "0x1.4365d4ed5811fp2", "0x1.8affba9572a1bp2", "0x1.e273ea6c2cc1bp2", "0x1.26a274570d4cep3",
+        "0x1.67de145a9ab41p3", "0x1.b78b0c3019c72p3", "0x1.0c6dfaf86b763p4", "0x1.47dc54ab467cap4"
+      ],
+      "expect": {
+        "sketch": "01 02 10 10 02 04 99 99 99 99 99 99 99 09 00"
+      }
+    },
+    {
+      "id": "build/blocks-dense-17",
+      "op": "build",
+      "note": "17 adjacent buckets with counts 1 to 5",
+      "m": "16",
+      "values": [
+        { "value": "0x1.052bea3ec0133p0", "times": "1" },
+        { "value": "0x1.0a72932c7b126p0", "times": "2" },
+        { "value": "0x1.0fd485191c228p0", "times": "3" },
+        { "value": "0x1.15524d1fd7fbdp0", "times": "4" },
+        { "value": "0x1.1aec7b35a00d4p0", "times": "5" },
+        { "value": "0x1.20a3a237e05acp0", "times": "1" },
+        { "value": "0x1.267857fb8997ep0", "times": "2" },
+        { "value": "0x1.2c6b355c69097p0", "times": "3" },
+        { "value": "0x1.327cd64ccfc08p0", "times": "4" },
+        { "value": "0x1.38add9e58ac8dp0", "times": "5" },
+        { "value": "0x1.3efee2762ded7p0", "times": "1" },
+        { "value": "0x1.45709595b2beap0", "times": "2" },
+        { "value": "0x1.4c039c336d8d3p0", "times": "3" },
+        { "value": "0x1.52b8a2a85a16cp0", "times": "4" },
+        { "value": "0x1.599058c8c1a96p0", "times": "5" },
+        { "value": "0x1.608b71f63c8d5p0", "times": "1" },
+        { "value": "0x1.67aaa532108bdp0", "times": "2" }
+      ],
+      "expect": {
+        "sketch": "01 04 10 11 02 03 d1 d8 68 6c 34 36 02 02"
+      }
+    },
+    {
+      "id": "build/blocks-sparse-17",
+      "op": "build",
+      "note": "17 buckets ten apart with one value each",
+      "m": "16",
+      "values": [
+        "0x1.052bea3ec0133p0", "0x1.3efee2762ded7p0", "0x1.859f45c326bccp0", "0x1.dbe2b54958ec8p0",
+        "0x1.229fbd19e3331p1", "0x1.62f80bc85521fp1", "0x1.b18f5e1ea8726p1", "0x1.08c694cf9f8aep2",
+        "0x1.4365d4ed5811fp2", "0x1.8affba9572a1bp2", "0x1.e273ea6c2cc1bp2", "0x1.26a274570d4cep3",
+        "0x1.67de145a9ab41p3", "0x1.b78b0c3019c72p3", "0x1.0c6dfaf86b763p4", "0x1.47dc54ab467cap4",
+        "0x1.90732e25b3414p4"
+      ],
+      "expect": {
+        "sketch": "01 02 10 11 02 04 99 99 99 99 99 99 99 99 00 00"
+      }
+    },
+    {
+      "id": "build/blocks-dense-32",
+      "op": "build",
+      "note": "32 adjacent buckets with counts 1 to 5",
+      "m": "16",
+      "values": [
+        { "value": "0x1.052bea3ec0133p0", "times": "1" },
+        { "value": "0x1.0a72932c7b126p0", "times": "2" },
+        { "value": "0x1.0fd485191c228p0", "times": "3" },
+        { "value": "0x1.15524d1fd7fbdp0", "times": "4" },
+        { "value": "0x1.1aec7b35a00d4p0", "times": "5" },
+        { "value": "0x1.20a3a237e05acp0", "times": "1" },
+        { "value": "0x1.267857fb8997ep0", "times": "2" },
+        { "value": "0x1.2c6b355c69097p0", "times": "3" },
+        { "value": "0x1.327cd64ccfc08p0", "times": "4" },
+        { "value": "0x1.38add9e58ac8dp0", "times": "5" },
+        { "value": "0x1.3efee2762ded7p0", "times": "1" },
+        { "value": "0x1.45709595b2beap0", "times": "2" },
+        { "value": "0x1.4c039c336d8d3p0", "times": "3" },
+        { "value": "0x1.52b8a2a85a16cp0", "times": "4" },
+        { "value": "0x1.599058c8c1a96p0", "times": "5" },
+        { "value": "0x1.608b71f63c8d5p0", "times": "1" },
+        { "value": "0x1.67aaa532108bdp0", "times": "2" },
+        { "value": "0x1.6eeead2fee76p0", "times": "3" },
+        { "value": "0x1.7658486910959p0", "times": "4" },
+        { "value": "0x1.7de8392fbbfep0", "times": "5" },
+        { "value": "0x1.859f45c326bccp0", "times": "1" },
+        { "value": "0x1.8d7e3863c4f1dp0", "times": "2" },
+        { "value": "0x1.9585df67fee5dp0", "times": "3" },
+        { "value": "0x1.9db70d51523cp0", "times": "4" },
+        { "value": "0x1.a61298e1e069cp0", "times": "5" },
+        { "value": "0x1.ae995d326ca98p0", "times": "1" },
+        { "value": "0x1.b74c39c8cba8fp0", "times": "2" },
+        { "value": "0x1.c02c12aec73fp0", "times": "3" },
+        { "value": "0x1.c939d08978818p0", "times": "4" },
+        { "value": "0x1.d27660b11a9efp0", "times": "5" },
+        { "value": "0x1.dbe2b54958ec8p0", "times": "1" },
+        { "value": "0x1.e57fc55a1aa5ap0", "times": "2" }
+      ],
+      "expect": {
+        "sketch": "01 04 10 20 02 03 d1 d8 68 6c 34 36 03 1a 1b 8d 8d c6 46"
+      }
+    },
+    {
+      "id": "build/blocks-sparse-32",
+      "op": "build",
+      "note": "32 buckets ten apart with one value each",
+      "m": "16",
+      "values": [
+        "0x1.052bea3ec0133p0", "0x1.3efee2762ded7p0", "0x1.859f45c326bccp0", "0x1.dbe2b54958ec8p0",
+        "0x1.229fbd19e3331p1", "0x1.62f80bc85521fp1", "0x1.b18f5e1ea8726p1", "0x1.08c694cf9f8aep2",
+        "0x1.4365d4ed5811fp2", "0x1.8affba9572a1bp2", "0x1.e273ea6c2cc1bp2", "0x1.26a274570d4cep3",
+        "0x1.67de145a9ab41p3", "0x1.b78b0c3019c72p3", "0x1.0c6dfaf86b763p4", "0x1.47dc54ab467cap4",
+        "0x1.90732e25b3414p4", "0x1.e91c52ecd4304p4", "0x1.2ab356c21f381p5", "0x1.6cd56b2c10218p5",
+        "0x1.bd9bdd5f28fa5p5", "0x1.102249b49ff2dp6", "0x1.4c6298a104ae1p6", "0x1.95f9e38efe494p6",
+        "0x1.efdc40c1e40f2p6", "0x1.2ed29669305adp7", "0x1.71de4d5fe00eep7", "0x1.c3c21c5836d2p7",
+        "0x1.13e3ae9ea3002p8", "0x1.50f8d881b71d3p8", "0x1.9b941ed97ba21p8", "0x1.f6b40703806cdp8"
+      ],
+      "expect": {
+        "sketch": "01 02 10 20 02 04 99 99 99 99 99 99 99 99 04 99 99 99 99 99 99 99 09 00 00"
+      }
+    },
+    {
+      "id": "build/blocks-dense-33",
+      "op": "build",
+      "note": "33 adjacent buckets with counts 1 to 5",
+      "m": "16",
+      "values": [
+        { "value": "0x1.052bea3ec0133p0", "times": "1" },
+        { "value": "0x1.0a72932c7b126p0", "times": "2" },
+        { "value": "0x1.0fd485191c228p0", "times": "3" },
+        { "value": "0x1.15524d1fd7fbdp0", "times": "4" },
+        { "value": "0x1.1aec7b35a00d4p0", "times": "5" },
+        { "value": "0x1.20a3a237e05acp0", "times": "1" },
+        { "value": "0x1.267857fb8997ep0", "times": "2" },
+        { "value": "0x1.2c6b355c69097p0", "times": "3" },
+        { "value": "0x1.327cd64ccfc08p0", "times": "4" },
+        { "value": "0x1.38add9e58ac8dp0", "times": "5" },
+        { "value": "0x1.3efee2762ded7p0", "times": "1" },
+        { "value": "0x1.45709595b2beap0", "times": "2" },
+        { "value": "0x1.4c039c336d8d3p0", "times": "3" },
+        { "value": "0x1.52b8a2a85a16cp0", "times": "4" },
+        { "value": "0x1.599058c8c1a96p0", "times": "5" },
+        { "value": "0x1.608b71f63c8d5p0", "times": "1" },
+        { "value": "0x1.67aaa532108bdp0", "times": "2" },
+        { "value": "0x1.6eeead2fee76p0", "times": "3" },
+        { "value": "0x1.7658486910959p0", "times": "4" },
+        { "value": "0x1.7de8392fbbfep0", "times": "5" },
+        { "value": "0x1.859f45c326bccp0", "times": "1" },
+        { "value": "0x1.8d7e3863c4f1dp0", "times": "2" },
+        { "value": "0x1.9585df67fee5dp0", "times": "3" },
+        { "value": "0x1.9db70d51523cp0", "times": "4" },
+        { "value": "0x1.a61298e1e069cp0", "times": "5" },
+        { "value": "0x1.ae995d326ca98p0", "times": "1" },
+        { "value": "0x1.b74c39c8cba8fp0", "times": "2" },
+        { "value": "0x1.c02c12aec73fp0", "times": "3" },
+        { "value": "0x1.c939d08978818p0", "times": "4" },
+        { "value": "0x1.d27660b11a9efp0", "times": "5" },
+        { "value": "0x1.dbe2b54958ec8p0", "times": "1" },
+        { "value": "0x1.e57fc55a1aa5ap0", "times": "2" },
+        { "value": "0x1.ef4e8ce8cee7ap0", "times": "3" }
+      ],
+      "expect": {
+        "sketch": "01 04 10 21 02 03 d1 d8 68 6c 34 36 03 1a 1b 8d 8d c6 46 02 03"
+      }
+    },
+    {
+      "id": "build/blocks-sparse-33",
+      "op": "build",
+      "note": "33 buckets ten apart with one value each",
+      "m": "16",
+      "values": [
+        "0x1.052bea3ec0133p0", "0x1.3efee2762ded7p0", "0x1.859f45c326bccp0", "0x1.dbe2b54958ec8p0",
+        "0x1.229fbd19e3331p1", "0x1.62f80bc85521fp1", "0x1.b18f5e1ea8726p1", "0x1.08c694cf9f8aep2",
+        "0x1.4365d4ed5811fp2", "0x1.8affba9572a1bp2", "0x1.e273ea6c2cc1bp2", "0x1.26a274570d4cep3",
+        "0x1.67de145a9ab41p3", "0x1.b78b0c3019c72p3", "0x1.0c6dfaf86b763p4", "0x1.47dc54ab467cap4",
+        "0x1.90732e25b3414p4", "0x1.e91c52ecd4304p4", "0x1.2ab356c21f381p5", "0x1.6cd56b2c10218p5",
+        "0x1.bd9bdd5f28fa5p5", "0x1.102249b49ff2dp6", "0x1.4c6298a104ae1p6", "0x1.95f9e38efe494p6",
+        "0x1.efdc40c1e40f2p6", "0x1.2ed29669305adp7", "0x1.71de4d5fe00eep7", "0x1.c3c21c5836d2p7",
+        "0x1.13e3ae9ea3002p8", "0x1.50f8d881b71d3p8", "0x1.9b941ed97ba21p8", "0x1.f6b40703806cdp8",
+        "0x1.3300660b2db31p9"
+      ],
+      "expect": {
+        "sketch": "01 02 10 21 02 04 99 99 99 99 99 99 99 99 04 99 99 99 99 99 99 99 99 00 00 00"
+      }
+    },
+    {
+      "id": "build/blocks-dense-empty-middle",
+      "op": "build",
+      "note": "two clusters of large counts 40 buckets apart: a wholly empty block between them",
+      "m": "16",
+      "values": [
+        { "value": "0x1.052bea3ec0133p0", "times": "1000" },
+        { "value": "0x1.0a72932c7b126p0", "times": "1000" },
+        { "value": "0x1.229fbd19e3331p1", "times": "1000" },
+        { "value": "0x1.287eb68d67934p1", "times": "1000" }
+      ],
+      "expect": {
+        "sketch": "01 02 10 04 02 06 80 09 00 0a e7 9f 7f fe f9"
+      }
+    },
+    {
+      "id": "build/repeat-wide-count",
+      "op": "build",
+      "note": "dense store, width 20",
+      "m": "16",
+      "values": [
+        { "value": "0x1.0p0", "times": "1000000" }, { "value": "0x1.07ae147ae147bp0", "times": "3" }
+      ],
+      "expect": {
+        "sketch": "01 04 10 02 00 14 40 42 3f 00 00"
+      }
+    },
+    {
+      "id": "build/count-2-pow-1-minus-1",
+      "op": "build",
+      "note": "a count of 2^1 - 1 fits in 1 bits",
+      "m": "16",
+      "values": [
+        { "value": "0x1.0p0", "times": "1" }
+      ],
+      "expect": {
+        "sketch": "01 02 10 01 00 00"
+      }
+    },
+    {
+      "id": "build/count-2-pow-1",
+      "op": "build",
+      "note": "a count of 2^1 needs 2 bits",
+      "m": "16",
+      "values": [
+        { "value": "0x1.0p0", "times": "2" }
+      ],
+      "expect": {
+        "sketch": "01 04 10 01 00 02 02"
+      }
+    },
+    {
+      "id": "build/count-2-pow-7-minus-1",
+      "op": "build",
+      "note": "a count of 2^7 - 1 fits in 7 bits",
+      "m": "16",
+      "values": [
+        { "value": "0x1.0p0", "times": "127" }
+      ],
+      "expect": {
+        "sketch": "01 04 10 01 00 07 7f"
+      }
+    },
+    {
+      "id": "build/count-2-pow-7",
+      "op": "build",
+      "note": "a count of 2^7 needs 8 bits",
+      "m": "16",
+      "values": [
+        { "value": "0x1.0p0", "times": "128" }
+      ],
+      "expect": {
+        "sketch": "01 04 10 01 00 08 80"
+      }
+    },
+    {
+      "id": "build/count-2-pow-8-minus-1",
+      "op": "build",
+      "note": "a count of 2^8 - 1 fits in 8 bits",
+      "m": "16",
+      "values": [
+        { "value": "0x1.0p0", "times": "255" }
+      ],
+      "expect": {
+        "sketch": "01 04 10 01 00 08 ff"
+      }
+    },
+    {
+      "id": "build/count-2-pow-8",
+      "op": "build",
+      "note": "a count of 2^8 needs 9 bits",
+      "m": "16",
+      "values": [
+        { "value": "0x1.0p0", "times": "256" }
+      ],
+      "expect": {
+        "sketch": "01 02 10 01 00 08 ff"
+      }
+    },
+    {
+      "id": "build/count-2-pow-9-minus-1",
+      "op": "build",
+      "note": "a count of 2^9 - 1 fits in 9 bits",
+      "m": "16",
+      "values": [
+        { "value": "0x1.0p0", "times": "511" }
+      ],
+      "expect": {
+        "sketch": "01 04 10 01 00 09 ff 01"
+      }
+    },
+    {
+      "id": "build/count-2-pow-9",
+      "op": "build",
+      "note": "a count of 2^9 needs 10 bits",
+      "m": "16",
+      "values": [
+        { "value": "0x1.0p0", "times": "512" }
+      ],
+      "expect": {
+        "sketch": "01 04 10 01 00 0a 00 02"
+      }
+    },
+    {
+      "id": "build/count-2-pow-16-minus-1",
+      "op": "build",
+      "note": "a count of 2^16 - 1 fits in 16 bits",
+      "m": "16",
+      "values": [
+        { "value": "0x1.0p0", "times": "65535" }
+      ],
+      "expect": {
+        "sketch": "01 04 10 01 00 10 ff ff"
+      }
+    },
+    {
+      "id": "build/count-2-pow-16",
+      "op": "build",
+      "note": "a count of 2^16 needs 17 bits",
+      "m": "16",
+      "values": [
+        { "value": "0x1.0p0", "times": "65536" }
+      ],
+      "expect": {
+        "sketch": "01 02 10 01 00 10 ff ff"
+      }
+    },
+    {
+      "id": "build/count-2-pow-31-minus-1",
+      "op": "build",
+      "note": "a count of 2^31 - 1 fits in 31 bits",
+      "m": "16",
+      "values": [
+        { "value": "0x1.0p0", "times": "2147483647" }
+      ],
+      "expect": {
+        "sketch": "01 04 10 01 00 1f ff ff ff 7f"
+      }
+    },
+    {
+      "id": "build/count-2-pow-31",
+      "op": "build",
+      "note": "a count of 2^31 needs 32 bits",
+      "m": "16",
+      "values": [
+        { "value": "0x1.0p0", "times": "2147483648" }
+      ],
+      "expect": {
+        "sketch": "01 04 10 01 00 20 00 00 00 80"
+      }
+    },
+    {
+      "id": "build/count-2-pow-32-minus-1",
+      "op": "build",
+      "note": "a count of 2^32 - 1 fits in 32 bits",
+      "m": "16",
+      "values": [
+        { "value": "0x1.0p0", "times": "4294967295" }
+      ],
+      "expect": {
+        "sketch": "01 04 10 01 00 20 ff ff ff ff"
+      }
+    },
+    {
+      "id": "build/count-2-pow-32",
+      "op": "build",
+      "note": "a count of 2^32 needs 33 bits",
+      "m": "16",
+      "values": [
+        { "value": "0x1.0p0", "times": "4294967296" }
+      ],
+      "expect": {
+        "sketch": "01 02 10 01 00 20 ff ff ff ff"
+      }
+    },
+    {
+      "id": "build/count-2-pow-33-minus-1",
+      "op": "build",
+      "note": "a count of 2^33 - 1 fits in 33 bits",
+      "m": "16",
+      "values": [
+        { "value": "0x1.0p0", "times": "8589934591" }
+      ],
+      "expect": {
+        "sketch": "01 04 10 01 00 21 ff ff ff ff 01"
+      }
+    },
+    {
+      "id": "build/count-2-pow-33",
+      "op": "build",
+      "note": "a count of 2^33 needs 34 bits",
+      "m": "16",
+      "values": [
+        { "value": "0x1.0p0", "times": "8589934592" }
+      ],
+      "expect": {
+        "sketch": "01 04 10 01 00 22 00 00 00 00 02"
+      }
+    },
+    {
+      "id": "build/count-2-pow-55-minus-1",
+      "op": "build",
+      "note": "a count of 2^55 - 1 fits in 55 bits",
+      "m": "16",
+      "values": [
+        { "value": "0x1.0p0", "times": "36028797018963967" }
+      ],
+      "expect": {
+        "sketch": "01 04 10 01 00 37 ff ff ff ff ff ff 7f"
+      }
+    },
+    {
+      "id": "build/count-2-pow-55",
+      "op": "build",
+      "note": "a count of 2^55 needs 56 bits",
+      "m": "16",
+      "values": [
+        { "value": "0x1.0p0", "times": "36028797018963968" }
+      ],
+      "expect": {
+        "sketch": "01 04 10 01 00 38 00 00 00 00 00 00 80"
+      }
+    },
+    {
+      "id": "build/count-largest",
+      "op": "build",
+      "note": "the largest count, 2^56 - 1, in one bucket and in the zero count",
+      "m": "16",
+      "values": [
+        { "value": "0x1.0p0", "times": "72057594037927935" },
+        { "value": "0x0.0p0", "times": "72057594037927935" },
+        { "value": "-0x1.0p0", "times": "72057594037927935" }
+      ],
+      "expect": {
+        "sketch": "01 34 10 ff ff ff ff ff ff ff 7f 01 00 38 ff ff ff ff ff ff ff 01 00 38 ff ff ff ff ff ff ff"
+      }
+    },
+    {
+      "id": "build/zero-count-two-byte-varint",
+      "op": "build",
+      "note": "a zero count of 300",
+      "m": "16",
+      "values": [
+        { "value": "0x0.0p0", "times": "300" }
+      ],
+      "expect": {
+        "sketch": "01 20 10 ac 02"
+      }
+    },
+    {
+      "id": "build/integers-1-to-100",
+      "op": "build",
+      "note": "the integers 1 to 100 at 1%",
+      "m": "16",
+      "values": [
+        "0x1.0p0", "0x1.0p1", "0x1.8p1", "0x1.0p2", "0x1.4p2", "0x1.8p2", "0x1.cp2", "0x1.0p3",
+        "0x1.2p3", "0x1.4p3", "0x1.6p3", "0x1.8p3", "0x1.ap3", "0x1.cp3", "0x1.ep3", "0x1.0p4",
+        "0x1.1p4", "0x1.2p4", "0x1.3p4", "0x1.4p4", "0x1.5p4", "0x1.6p4", "0x1.7p4", "0x1.8p4",
+        "0x1.9p4", "0x1.ap4", "0x1.bp4", "0x1.cp4", "0x1.dp4", "0x1.ep4", "0x1.fp4", "0x1.0p5",
+        "0x1.08p5", "0x1.1p5", "0x1.18p5", "0x1.2p5", "0x1.28p5", "0x1.3p5", "0x1.38p5", "0x1.4p5",
+        "0x1.48p5", "0x1.5p5", "0x1.58p5", "0x1.6p5", "0x1.68p5", "0x1.7p5", "0x1.78p5", "0x1.8p5",
+        "0x1.88p5", "0x1.9p5", "0x1.98p5", "0x1.ap5", "0x1.a8p5", "0x1.bp5", "0x1.b8p5", "0x1.cp5",
+        "0x1.c8p5", "0x1.dp5", "0x1.d8p5", "0x1.ep5", "0x1.e8p5", "0x1.fp5", "0x1.f8p5", "0x1.0p6",
+        "0x1.04p6", "0x1.08p6", "0x1.0cp6", "0x1.1p6", "0x1.14p6", "0x1.18p6", "0x1.1cp6",
+        "0x1.2p6", "0x1.24p6", "0x1.28p6", "0x1.2cp6", "0x1.3p6", "0x1.34p6", "0x1.38p6",
+        "0x1.3cp6", "0x1.4p6", "0x1.44p6", "0x1.48p6", "0x1.4cp6", "0x1.5p6", "0x1.54p6",
+        "0x1.58p6", "0x1.5cp6", "0x1.6p6", "0x1.64p6", "0x1.68p6", "0x1.6cp6", "0x1.7p6",
+        "0x1.74p6", "0x1.78p6", "0x1.7cp6", "0x1.8p6", "0x1.84p6", "0x1.88p6", "0x1.8cp6", "0x1.9p6"
+      ],
+      "expect": {
+        "sketch": "01 02 10 55 00 06 e1 e4 28 c8 51 14 c5 40 0c c2 20 08 02 9a 55 55 11 01 25 02 00 00 00 00 00 00 01 00 22 01 a9 76 01 0f"
+      }
+    },
+    {
+      "id": "build/integers-1-to-100-m256",
+      "op": "build",
+      "note": "the integers 1 to 100 at m=256",
+      "m": "256",
+      "values": [
+        "0x1.0p0", "0x1.0p1", "0x1.8p1", "0x1.0p2", "0x1.4p2", "0x1.8p2", "0x1.cp2", "0x1.0p3",
+        "0x1.2p3", "0x1.4p3", "0x1.6p3", "0x1.8p3", "0x1.ap3", "0x1.cp3", "0x1.ep3", "0x1.0p4",
+        "0x1.1p4", "0x1.2p4", "0x1.3p4", "0x1.4p4", "0x1.5p4", "0x1.6p4", "0x1.7p4", "0x1.8p4",
+        "0x1.9p4", "0x1.ap4", "0x1.bp4", "0x1.cp4", "0x1.dp4", "0x1.ep4", "0x1.fp4", "0x1.0p5",
+        "0x1.08p5", "0x1.1p5", "0x1.18p5", "0x1.2p5", "0x1.28p5", "0x1.3p5", "0x1.38p5", "0x1.4p5",
+        "0x1.48p5", "0x1.5p5", "0x1.58p5", "0x1.6p5", "0x1.68p5", "0x1.7p5", "0x1.78p5", "0x1.8p5",
+        "0x1.88p5", "0x1.9p5", "0x1.98p5", "0x1.ap5", "0x1.a8p5", "0x1.bp5", "0x1.b8p5", "0x1.cp5",
+        "0x1.c8p5", "0x1.dp5", "0x1.d8p5", "0x1.ep5", "0x1.e8p5", "0x1.fp5", "0x1.f8p5", "0x1.0p6",
+        "0x1.04p6", "0x1.08p6", "0x1.0cp6", "0x1.1p6", "0x1.14p6", "0x1.18p6", "0x1.1cp6",
+        "0x1.2p6", "0x1.24p6", "0x1.28p6", "0x1.2cp6", "0x1.3p6", "0x1.34p6", "0x1.38p6",
+        "0x1.3cp6", "0x1.4p6", "0x1.44p6", "0x1.48p6", "0x1.4cp6", "0x1.5p6", "0x1.54p6",
+        "0x1.58p6", "0x1.5cp6", "0x1.6p6", "0x1.64p6", "0x1.68p6", "0x1.6cp6", "0x1.7p6",
+        "0x1.74p6", "0x1.78p6", "0x1.7cp6", "0x1.8p6", "0x1.84p6", "0x1.88p6", "0x1.8cp6", "0x1.9p6"
+      ],
+      "expect": {
+        "sketch": "01 02 80 02 64 00 0a 29 0e 65 4e 2c 91 e8 a1 46 17 54 2c 41 c4 0f 3b d8 30 c3 0b 06 ad 8a 9a e4 18 82 5e c7 6d 9a 86 61 05 d7 d6 5a 27 95 33 ca 08 e3 83 04 ff fe de de dd cc cc bc 04 bb bb ba aa 9a aa 99 99 04 99 98 88 88 88 88 87 77 04 87 07 00 00 00 00 00 00 00"
+      }
+    },
+    {
+      "id": "build/powers-of-two",
+      "op": "build",
+      "note": "powers of two across the whole double range, both signs",
+      "m": "16",
+      "values": [
+        "0x1.0p-1022", "-0x1.8p-1022", "0x1.0p-949", "-0x1.8p-949", "0x1.0p-876", "-0x1.8p-876",
+        "0x1.0p-803", "-0x1.8p-803", "0x1.0p-730", "-0x1.8p-730", "0x1.0p-657", "-0x1.8p-657",
+        "0x1.0p-584", "-0x1.8p-584", "0x1.0p-511", "-0x1.8p-511", "0x1.0p-438", "-0x1.8p-438",
+        "0x1.0p-365", "-0x1.8p-365", "0x1.0p-292", "-0x1.8p-292", "0x1.0p-219", "-0x1.8p-219",
+        "0x1.0p-146", "-0x1.8p-146", "0x1.0p-73", "-0x1.8p-73", "0x1.0p0", "-0x1.8p0", "0x1.0p73",
+        "-0x1.8p73", "0x1.0p146", "-0x1.8p146", "0x1.0p219", "-0x1.8p219", "0x1.0p292",
+        "-0x1.8p292", "0x1.0p365", "-0x1.8p365", "0x1.0p438", "-0x1.8p438", "0x1.0p511",
+        "-0x1.8p511", "0x1.0p584", "-0x1.8p584", "0x1.0p657", "-0x1.8p657", "0x1.0p730",
+        "-0x1.8p730", "0x1.0p803", "-0x1.8p803", "0x1.0p876", "-0x1.8p876", "0x1.0p949",
+        "-0x1.8p949", "0x1.0p1022", "-0x1.8p1022"
+      ],
+      "expect": {
+        "sketch": "01 2a 10 01 1c f3 81 04 0c e1 19 9e e1 19 9e e1 19 9e e1 19 9e e1 19 9e e1 19 9e e1 09 9e e1 19 9e 0c e1 19 9e e1 19 9e e1 19 9e e1 19 9e e1 19 9e e1 09 00 00 1d 8f a9 04 0c e1 19 9e e1 19 9e e1 19 9e e1 19 9e e1 19 9e e1 19 9e e1 19 9e e1 19 9e 0c e1 19 9e e1 19 9e e1 19 9e e1 19 9e e1 19 9e e1 19 9e 00 00"
+      }
+    },
+    {
+      "id": "build/powers-of-two-m1",
+      "op": "build",
+      "note": "the same at the coarsest level",
+      "m": "1",
+      "values": [
+        "0x1.0p-1022", "-0x1.8p-1022", "0x1.0p-949", "-0x1.8p-949", "0x1.0p-876", "-0x1.8p-876",
+        "0x1.0p-803", "-0x1.8p-803", "0x1.0p-730", "-0x1.8p-730", "0x1.0p-657", "-0x1.8p-657",
+        "0x1.0p-584", "-0x1.8p-584", "0x1.0p-511", "-0x1.8p-511", "0x1.0p-438", "-0x1.8p-438",
+        "0x1.0p-365", "-0x1.8p-365", "0x1.0p-292", "-0x1.8p-292", "0x1.0p-219", "-0x1.8p-219",
+        "0x1.0p-146", "-0x1.8p-146", "0x1.0p-73", "-0x1.8p-73", "0x1.0p0", "-0x1.8p0", "0x1.0p73",
+        "-0x1.8p73", "0x1.0p146", "-0x1.8p146", "0x1.0p219", "-0x1.8p219", "0x1.0p292",
+        "-0x1.8p292", "0x1.0p365", "-0x1.8p365", "0x1.0p438", "-0x1.8p438", "0x1.0p511",
+        "-0x1.8p511", "0x1.0p584", "-0x1.8p584", "0x1.0p657", "-0x1.8p657", "0x1.0p730",
+        "-0x1.8p730", "0x1.0p803", "-0x1.8p803", "0x1.0p876", "-0x1.8p876", "0x1.0p949",
+        "-0x1.8p949", "0x1.0p1022", "-0x1.8p1022"
+      ],
+      "expect": {
+        "sketch": "01 2a 01 01 1c 8f 20 08 9d 9d 9d 9d 9e 9d 9d 9d 9d 9d 9d 9d 9e 9d 9d 9d 08 9d 9d 9d 9d 9d 9e 9d 9d 9d 9d 9d 00 00 1d c9 22 08 9d 9d 9d 9e 9d 9d 9d 9d 9d 9d 9d 9e 9d 9d 9d 9d 08 9d 9d 9d 9e 9d 9d 9d 9d 9d 9d 9d 9e 00 00"
+      }
+    },
+    {
+      "id": "build/mixed-400",
+      "op": "build",
+      "note": "400 values 0.01 + 0.37 i, some negated and some zero",
+      "m": "16",
+      "values": [
+        "-0x1.47ae147ae147bp-7", "0x1.851eb851eb852p-2", "0x1.8p-1", "0x1.1eb851eb851ebp0",
+        "0x1.7d70a3d70a3d7p0", "0x1.dc28f5c28f5c3p0", "0x1.1d70a3d70a3d6p1", "-0x1.4ccccccccccccp1",
+        "0x1.7c28f5c28f5c2p1", "0x1.ab851eb851eb8p1", "0x1.dae147ae147aep1", "0x0.0p0",
+        "0x1.1ccccccccccccp2", "0x1.347ae147ae147p2", "-0x1.4c28f5c28f5c2p2", "0x1.63d70a3d70a3dp2",
+        "0x1.7b851eb851eb8p2", "0x1.9333333333333p2", "0x1.aae147ae147aep2", "0x1.c28f5c28f5c29p2",
+        "0x1.da3d70a3d70a4p2", "-0x1.f1eb851eb851ep2", "0x0.0p0", "0x1.10a3d70a3d70ap3",
+        "0x1.1c7ae147ae147p3", "0x1.2851eb851eb85p3", "0x1.3428f5c28f5c2p3", "0x1.4p3",
+        "-0x1.4bd70a3d70a3dp3", "0x1.57ae147ae147bp3", "0x1.63851eb851eb8p3", "0x1.6f5c28f5c28f6p3",
+        "0x1.7b33333333333p3", "0x0.0p0", "0x1.92e147ae147aep3", "-0x1.9eb851eb851ebp3",
+        "0x1.aa8f5c28f5c29p3", "0x1.b666666666666p3", "0x1.c23d70a3d70a4p3", "0x1.ce147ae147ae1p3",
+        "0x1.d9eb851eb851fp3", "0x1.e5c28f5c28f5cp3", "-0x1.f199999999999p3", "0x1.fd70a3d70a3d7p3",
+        "0x0.0p0", "0x1.0a8f5c28f5c29p4", "0x1.107ae147ae148p4", "0x1.1666666666667p4",
+        "0x1.1c51eb851eb85p4", "-0x1.223d70a3d70a4p4", "0x1.2828f5c28f5c3p4", "0x1.2e147ae147ae2p4",
+        "0x1.34p4", "0x1.39eb851eb851fp4", "0x1.3fd70a3d70a3ep4", "0x0.0p0", "-0x1.4bae147ae147bp4",
+        "0x1.519999999999ap4", "0x1.57851eb851eb9p4", "0x1.5d70a3d70a3d7p4", "0x1.635c28f5c28f6p4",
+        "0x1.6947ae147ae15p4", "0x1.6f33333333334p4", "-0x1.751eb851eb852p4", "0x1.7b0a3d70a3d71p4",
+        "0x1.80f5c28f5c29p4", "0x0.0p0", "0x1.8cccccccccccdp4", "0x1.92b851eb851ecp4",
+        "0x1.98a3d70a3d70bp4", "-0x1.9e8f5c28f5c29p4", "0x1.a47ae147ae148p4", "0x1.aa66666666667p4",
+        "0x1.b051eb851eb85p4", "0x1.b63d70a3d70a4p4", "0x1.bc28f5c28f5c3p4", "0x1.c2147ae147ae2p4",
+        "-0x1.c8p4", "0x1.cdeb851eb851fp4", "0x1.d3d70a3d70a3ep4", "0x1.d9c28f5c28f5dp4",
+        "0x1.dfae147ae147bp4", "0x1.e59999999999ap4", "0x1.eb851eb851eb9p4", "-0x1.f170a3d70a3d7p4",
+        "0x1.f75c28f5c28f6p4", "0x1.fd47ae147ae15p4", "0x1.0199999999999p5", "0x0.0p0",
+        "0x1.07851eb851eb8p5", "0x1.0a7ae147ae147p5", "-0x1.0d70a3d70a3d7p5", "0x1.1066666666666p5",
+        "0x1.135c28f5c28f5p5", "0x1.1651eb851eb85p5", "0x1.1947ae147ae14p5", "0x1.1c3d70a3d70a3p5",
+        "0x1.1f33333333333p5", "-0x1.2228f5c28f5c2p5", "0x0.0p0", "0x1.28147ae147ae1p5",
+        "0x1.2b0a3d70a3d7p5", "0x1.2ep5", "0x1.30f5c28f5c28fp5", "0x1.33eb851eb851ep5",
+        "-0x1.36e147ae147aep5", "0x1.39d70a3d70a3dp5", "0x1.3ccccccccccccp5", "0x1.3fc28f5c28f5cp5",
+        "0x1.42b851eb851ebp5", "0x0.0p0", "0x1.48a3d70a3d70ap5", "-0x1.4b99999999999p5",
+        "0x1.4e8f5c28f5c29p5", "0x1.51851eb851eb8p5", "0x1.547ae147ae147p5", "0x1.5770a3d70a3d7p5",
+        "0x1.5a66666666666p5", "0x1.5d5c28f5c28f5p5", "-0x1.6051eb851eb85p5", "0x1.6347ae147ae14p5",
+        "0x0.0p0", "0x1.6933333333333p5", "0x1.6c28f5c28f5c2p5", "0x1.6f1eb851eb852p5",
+        "0x1.72147ae147ae1p5", "-0x1.750a3d70a3d7p5", "0x1.78p5", "0x1.7af5c28f5c28fp5",
+        "0x1.7deb851eb851ep5", "0x1.80e147ae147aep5", "0x1.83d70a3d70a3dp5", "0x0.0p0",
+        "-0x1.89c28f5c28f5cp5", "0x1.8cb851eb851ebp5", "0x1.8fae147ae147bp5", "0x1.92a3d70a3d70ap5",
+        "0x1.9599999999999p5", "0x1.988f5c28f5c29p5", "0x1.9b851eb851eb8p5", "-0x1.9e7ae147ae147p5",
+        "0x1.a170a3d70a3d7p5", "0x1.a466666666666p5", "0x0.0p0", "0x1.aa51eb851eb85p5",
+        "0x1.ad47ae147ae14p5", "0x1.b03d70a3d70a3p5", "-0x1.b333333333333p5", "0x1.b628f5c28f5c2p5",
+        "0x1.b91eb851eb852p5", "0x1.bc147ae147ae1p5", "0x1.bf0a3d70a3d7p5", "0x1.c2p5",
+        "0x1.c4f5c28f5c28fp5", "-0x1.c7eb851eb851ep5", "0x1.cae147ae147aep5", "0x1.cdd70a3d70a3dp5",
+        "0x1.d0cccccccccccp5", "0x1.d3c28f5c28f5cp5", "0x1.d6b851eb851ebp5", "0x1.d9ae147ae147bp5",
+        "-0x1.dca3d70a3d70ap5", "0x1.df99999999999p5", "0x1.e28f5c28f5c29p5", "0x1.e5851eb851eb8p5",
+        "0x0.0p0", "0x1.eb70a3d70a3d7p5", "0x1.ee66666666666p5", "-0x1.f15c28f5c28f5p5",
+        "0x1.f451eb851eb85p5", "0x1.f747ae147ae14p5", "0x1.fa3d70a3d70a3p5", "0x1.fd33333333333p5",
+        "0x1.00147ae147ae2p6", "0x1.018f5c28f5c29p6", "-0x1.030a3d70a3d71p6", "0x0.0p0", "0x1.06p6",
+        "0x1.077ae147ae148p6", "0x1.08f5c28f5c29p6", "0x1.0a70a3d70a3d7p6", "0x1.0beb851eb851fp6",
+        "-0x1.0d66666666667p6", "0x1.0ee147ae147aep6", "0x1.105c28f5c28f6p6", "0x1.11d70a3d70a3ep6",
+        "0x1.1351eb851eb85p6", "0x0.0p0", "0x1.1647ae147ae15p6", "-0x1.17c28f5c28f5cp6",
+        "0x1.193d70a3d70a4p6", "0x1.1ab851eb851ecp6", "0x1.1c33333333333p6", "0x1.1dae147ae147bp6",
+        "0x1.1f28f5c28f5c3p6", "0x1.20a3d70a3d70bp6", "-0x1.221eb851eb852p6", "0x1.239999999999ap6",
+        "0x0.0p0", "0x1.268f5c28f5c29p6", "0x1.280a3d70a3d71p6", "0x1.29851eb851eb9p6", "0x1.2bp6",
+        "-0x1.2c7ae147ae148p6", "0x1.2df5c28f5c29p6", "0x1.2f70a3d70a3d7p6", "0x1.30eb851eb851fp6",
+        "0x1.3266666666667p6", "0x1.33e147ae147aep6", "0x0.0p0", "-0x1.36d70a3d70a3ep6",
+        "0x1.3851eb851eb85p6", "0x1.39ccccccccccdp6", "0x1.3b47ae147ae15p6", "0x1.3cc28f5c28f5cp6",
+        "0x1.3e3d70a3d70a4p6", "0x1.3fb851eb851ecp6", "-0x1.4133333333333p6", "0x1.42ae147ae147bp6",
+        "0x1.4428f5c28f5c3p6", "0x0.0p0", "0x1.471eb851eb852p6", "0x1.489999999999ap6",
+        "0x1.4a147ae147ae2p6", "-0x1.4b8f5c28f5c29p6", "0x1.4d0a3d70a3d71p6", "0x1.4e851eb851eb9p6",
+        "0x1.5p6", "0x1.517ae147ae148p6", "0x1.52f5c28f5c29p6", "0x1.5470a3d70a3d7p6",
+        "-0x1.55eb851eb851fp6", "0x1.5766666666667p6", "0x1.58e147ae147aep6", "0x1.5a5c28f5c28f6p6",
+        "0x1.5bd70a3d70a3ep6", "0x1.5d51eb851eb85p6", "0x1.5eccccccccccdp6", "-0x1.6047ae147ae15p6",
+        "0x1.61c28f5c28f5cp6", "0x1.633d70a3d70a4p6", "0x1.64b851eb851ecp6", "0x0.0p0",
+        "0x1.67ae147ae147bp6", "0x1.6928f5c28f5c3p6", "-0x1.6aa3d70a3d70bp6", "0x1.6c1eb851eb852p6",
+        "0x1.6d9999999999ap6", "0x1.6f147ae147ae2p6", "0x1.708f5c28f5c29p6", "0x1.720a3d70a3d71p6",
+        "0x1.73851eb851eb9p6", "-0x1.75p6", "0x0.0p0", "0x1.77f5c28f5c29p6", "0x1.7970a3d70a3d7p6",
+        "0x1.7aeb851eb851fp6", "0x1.7c66666666667p6", "0x1.7de147ae147aep6", "-0x1.7f5c28f5c28f6p6",
+        "0x1.80d70a3d70a3ep6", "0x1.8251eb851eb85p6", "0x1.83ccccccccccdp6", "0x1.8547ae147ae15p6",
+        "0x0.0p0", "0x1.883d70a3d70a4p6", "-0x1.89b851eb851ecp6", "0x1.8b33333333333p6",
+        "0x1.8cae147ae147bp6", "0x1.8e28f5c28f5c3p6", "0x1.8fa3d70a3d70bp6", "0x1.911eb851eb852p6",
+        "0x1.929999999999ap6", "-0x1.94147ae147ae2p6", "0x1.958f5c28f5c29p6", "0x0.0p0",
+        "0x1.98851eb851eb9p6", "0x1.9ap6", "0x1.9b7ae147ae148p6", "0x1.9cf5c28f5c29p6",
+        "-0x1.9e70a3d70a3d7p6", "0x1.9feb851eb851fp6", "0x1.a166666666667p6", "0x1.a2e147ae147aep6",
+        "0x1.a45c28f5c28f6p6", "0x1.a5d70a3d70a3ep6", "0x0.0p0", "-0x1.a8ccccccccccdp6",
+        "0x1.aa47ae147ae15p6", "0x1.abc28f5c28f5cp6", "0x1.ad3d70a3d70a4p6", "0x1.aeb851eb851ecp6",
+        "0x1.b033333333333p6", "0x1.b1ae147ae147bp6", "-0x1.b328f5c28f5c3p6", "0x1.b4a3d70a3d70bp6",
+        "0x1.b61eb851eb852p6", "0x0.0p0", "0x1.b9147ae147ae2p6", "0x1.ba8f5c28f5c29p6",
+        "0x1.bc0a3d70a3d71p6", "-0x1.bd851eb851eb9p6", "0x1.bfp6", "0x1.c07ae147ae148p6",
+        "0x1.c1f5c28f5c29p6", "0x1.c370a3d70a3d7p6", "0x1.c4eb851eb851fp6", "0x1.c666666666667p6",
+        "-0x1.c7e147ae147aep6", "0x1.c95c28f5c28f6p6", "0x1.cad70a3d70a3ep6", "0x1.cc51eb851eb85p6",
+        "0x1.cdccccccccccdp6", "0x1.cf47ae147ae15p6", "0x1.d0c28f5c28f5cp6", "-0x1.d23d70a3d70a4p6",
+        "0x1.d3b851eb851ecp6", "0x1.d533333333333p6", "0x1.d6ae147ae147bp6", "0x0.0p0",
+        "0x1.d9a3d70a3d70bp6", "0x1.db1eb851eb852p6", "-0x1.dc9999999999ap6", "0x1.de147ae147ae2p6",
+        "0x1.df8f5c28f5c29p6", "0x1.e10a3d70a3d71p6", "0x1.e2851eb851eb9p6", "0x1.e4p6",
+        "0x1.e57ae147ae148p6", "-0x1.e6f5c28f5c29p6", "0x0.0p0", "0x1.e9eb851eb851fp6",
+        "0x1.eb66666666667p6", "0x1.ece147ae147aep6", "0x1.ee5c28f5c28f6p6", "0x1.efd70a3d70a3ep6",
+        "-0x1.f151eb851eb85p6", "0x1.f2ccccccccccdp6", "0x1.f447ae147ae15p6", "0x1.f5c28f5c28f5cp6",
+        "0x1.f73d70a3d70a4p6", "0x0.0p0", "0x1.fa33333333333p6", "-0x1.fbae147ae147bp6",
+        "0x1.fd28f5c28f5c3p6", "0x1.fea3d70a3d70ap6", "0x1.000f5c28f5c29p7", "0x1.00cccccccccccp7",
+        "0x1.018a3d70a3d7p7", "0x1.0247ae147ae14p7", "-0x1.03051eb851eb8p7", "0x1.03c28f5c28f5cp7",
+        "0x0.0p0", "0x1.053d70a3d70a3p7", "0x1.05fae147ae147p7", "0x1.06b851eb851ebp7",
+        "0x1.0775c28f5c28fp7", "-0x1.0833333333333p7", "0x1.08f0a3d70a3d7p7", "0x1.09ae147ae147bp7",
+        "0x1.0a6b851eb851ep7", "0x1.0b28f5c28f5c2p7", "0x1.0be6666666666p7", "0x0.0p0",
+        "-0x1.0d6147ae147aep7", "0x1.0e1eb851eb852p7", "0x1.0edc28f5c28f5p7", "0x1.0f99999999999p7",
+        "0x1.10570a3d70a3dp7", "0x1.11147ae147ae1p7", "0x1.11d1eb851eb85p7", "-0x1.128f5c28f5c29p7",
+        "0x1.134ccccccccccp7", "0x1.140a3d70a3d7p7", "0x0.0p0", "0x1.15851eb851eb8p7",
+        "0x1.16428f5c28f5cp7", "0x1.17p7", "-0x1.17bd70a3d70a3p7", "0x1.187ae147ae147p7",
+        "0x1.193851eb851ebp7", "0x1.19f5c28f5c28fp7", "0x1.1ab3333333333p7", "0x1.1b70a3d70a3d7p7",
+        "0x1.1c2e147ae147ap7", "-0x1.1ceb851eb851ep7", "0x1.1da8f5c28f5c2p7", "0x1.1e66666666666p7",
+        "0x1.1f23d70a3d70ap7", "0x1.1fe147ae147aep7", "0x1.209eb851eb852p7", "0x1.215c28f5c28f5p7",
+        "-0x1.2219999999999p7", "0x1.22d70a3d70a3dp7", "0x1.23947ae147ae1p7", "0x1.2451eb851eb85p7",
+        "0x0.0p0", "0x1.25cccccccccccp7", "0x1.268a3d70a3d7p7", "-0x1.2747ae147ae14p7"
+      ],
+      "expect": {
+        "sketch": "01 2a 10 1f 8b 01 61 06 e1 d4 2c 48 53 10 c8 60 0c 42 20 08 03 4e 12 25 90 10 00 02 06 04 20 40 01 00 01 00 00 00 00 00 00 00 01 00 40 01 40 4b 02 14 50 05 46 02 15 56 69 5a 03 c3 22 2d 5a 26 51 03 db c4 89 e3 46 92 03 e5 ca 96 f5 00 39 cd 03 09 15 45 4c 68 b0 00 81 01 03 05 08 10 18 30 60 80 80 01 02 9a 59 55 14 01 95 20 00 00 00 00 01 40 00"
+      }
+    }
+  ]
+}

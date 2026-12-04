@@ -15,6 +15,19 @@ mvn test
 | `Store` | In-memory bucket counts for one sign (a hash map from index to count). |
 | `MalformedSketchException` | Thrown by `decode` for bytes a reader must reject. |
 
+## Conformance suite
+
+`mvn test` also runs every case in `../conformance/v1/` and checks that those files are exactly
+what this library generates. The cases are defined in
+`src/test/java/com/dimensionalstrategy/eulersketch/conformance/ConformanceCases.java`. After
+adding one, regenerate the files with:
+
+```
+mvn test -Dconformance.regenerate=true
+```
+
+See `docs/CONFORMANCE.md` for the file format and the runner contract.
+
 ## Conventions
 
 - Package `com.dimensionalstrategy.eulersketch`, Maven coordinates `com.dimensionalstrategy:eulersketch-core`.

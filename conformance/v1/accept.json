@@ -1,0 +1,178 @@
+{
+  "suite": "eulersketch-conformance",
+  "format": 1,
+  "sketch_version": 1,
+  "cases": [
+    {
+      "id": "accept/dense-when-sparse-is-smaller",
+      "op": "decode",
+      "note": "layout choice is not the smaller one",
+      "sketch": "01 04 10 01 00 01 01",
+      "expect": {
+        "canonical": "01 02 10 01 00 00"
+      }
+    },
+    {
+      "id": "accept/wide-block",
+      "op": "decode",
+      "note": "width 3 for a largest value of 1",
+      "sketch": "01 04 10 01 00 03 01",
+      "expect": {
+        "canonical": "01 02 10 01 00 00"
+      }
+    },
+    {
+      "id": "accept/padding-bits-set",
+      "op": "decode",
+      "note": "width 1, one value, the 7 unused bits are set and ignored",
+      "sketch": "01 04 10 01 00 01 ff",
+      "expect": {
+        "canonical": "01 02 10 01 00 00"
+      }
+    },
+    {
+      "id": "accept/dense-empty-end-buckets",
+      "op": "decode",
+      "note": "dense n=3 from index -1 with counts 0, 1, 0",
+      "sketch": "01 04 10 03 01 01 02",
+      "expect": {
+        "canonical": "01 02 10 01 00 00"
+      }
+    },
+    {
+      "id": "accept/long-varint-m",
+      "op": "decode",
+      "note": "m = 16 written in two bytes",
+      "sketch": "01 02 90 00 01 00 00",
+      "expect": {
+        "canonical": "01 02 10 01 00 00"
+      }
+    },
+    {
+      "id": "accept/long-varint-k",
+      "op": "decode",
+      "note": "k = 1 written in three bytes",
+      "sketch": "01 02 10 81 80 00 00 00",
+      "expect": {
+        "canonical": "01 02 10 01 00 00"
+      }
+    },
+    {
+      "id": "accept/long-varint-first",
+      "op": "decode",
+      "note": "first = 0 written in ten bytes",
+      "sketch": "01 02 10 01 80 80 80 80 80 80 80 80 80 00 00",
+      "expect": {
+        "canonical": "01 02 10 01 00 00"
+      }
+    },
+    {
+      "id": "accept/long-varint-n",
+      "op": "decode",
+      "note": "dense n = 1 written in two bytes",
+      "sketch": "01 04 10 81 00 00 01 01",
+      "expect": {
+        "canonical": "01 02 10 01 00 00"
+      }
+    },
+    {
+      "id": "accept/wide-sparse-count-block",
+      "op": "decode",
+      "note": "sparse count - 1 = 0 written at width 8",
+      "sketch": "01 02 10 01 00 08 00",
+      "expect": {
+        "canonical": "01 02 10 01 00 00"
+      }
+    },
+    {
+      "id": "accept/widest-block",
+      "op": "decode",
+      "note": "sparse count - 1 = 0 written at width 56",
+      "sketch": "01 02 10 01 00 38 00 00 00 00 00 00 00",
+      "expect": {
+        "canonical": "01 02 10 01 00 00"
+      }
+    },
+    {
+      "id": "accept/long-varint-zero-count",
+      "op": "decode",
+      "note": "zero count 1 written in two bytes",
+      "sketch": "01 20 10 81 00",
+      "expect": {
+        "canonical": "01 20 10 01"
+      }
+    },
+    {
+      "id": "accept/long-varint-zero-count-ten-bytes",
+      "op": "decode",
+      "note": "zero count 1 written in ten bytes",
+      "sketch": "01 20 10 81 80 80 80 80 80 80 80 80 00",
+      "expect": {
+        "canonical": "01 20 10 01"
+      }
+    },
+    {
+      "id": "accept/sparse-on-a-tie",
+      "op": "decode",
+      "note": "buckets 0 and 1, one value each, written sparse although dense ties",
+      "sketch": "01 02 10 02 00 00 00",
+      "expect": {
+        "canonical": "01 04 10 02 00 01 03"
+      }
+    },
+    {
+      "id": "accept/wide-gap-block",
+      "op": "decode",
+      "note": "buckets 0 and 34 with the gap of 33 written at width 8, not 6",
+      "sketch": "01 02 10 02 00 08 21 00",
+      "expect": {
+        "canonical": "01 02 10 02 00 06 21 00"
+      }
+    },
+    {
+      "id": "accept/dense-leading-and-trailing-zeros",
+      "op": "decode",
+      "note": "dense n=20 from index -5: only index 0 holds a count, of 3; the second block has width 0",
+      "sketch": "01 04 10 14 09 02 00 0c 00 00 00",
+      "expect": {
+        "canonical": "01 04 10 01 00 02 03"
+      }
+    },
+    {
+      "id": "accept/dense-width-0-block-then-count",
+      "op": "decode",
+      "note": "dense n=17: a width-0 block of 16 zeros, then one bucket of 1 at index 16",
+      "sketch": "01 04 10 11 00 00 01 01",
+      "expect": {
+        "canonical": "01 02 10 01 20 00"
+      }
+    },
+    {
+      "id": "accept/padding-bits-in-shared-byte",
+      "op": "decode",
+      "note": "dense n=3 at width 2, counts 1, 2, 3; the top two bits are padding",
+      "sketch": "01 04 10 03 00 02 f9",
+      "expect": {
+        "canonical": "01 04 10 03 00 02 39"
+      }
+    },
+    {
+      "id": "accept/negative-store-dense",
+      "op": "decode",
+      "note": "the negative store in the dense layout, one bucket of 1",
+      "sketch": "01 10 10 01 00 01 01",
+      "expect": {
+        "canonical": "01 08 10 01 00 00"
+      }
+    },
+    {
+      "id": "accept/worked-example-dense",
+      "op": "decode",
+      "note": "the SPEC worked example with both stores written dense",
+      "sketch": "01 34 10 01 23 00 03 54 00 00 00 00 00 00 01 04 01 28 01 01",
+      "expect": {
+        "canonical": "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00"
+      }
+    }
+  ]
+}
