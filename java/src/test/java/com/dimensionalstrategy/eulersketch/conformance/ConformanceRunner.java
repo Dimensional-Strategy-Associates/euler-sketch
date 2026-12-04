@@ -33,19 +33,24 @@ final class ConformanceRunner {
   private static final Map<String, Set<String>> RESULT_KEYS = new LinkedHashMap<>();
 
   static {
-    INPUT_KEYS.put("build", Set.of("m", "values"));
-    INPUT_KEYS.put("decode", Set.of("sketch"));
-    INPUT_KEYS.put("query", Set.of("sketch", "quantiles"));
-    INPUT_KEYS.put("merge", Set.of("a", "b"));
-    INPUT_KEYS.put("choose_m", Set.of("accuracy"));
-    RESULT_KEYS.put("build", Set.of("sketch"));
-    RESULT_KEYS.put("decode", Set.of("canonical"));
-    RESULT_KEYS.put("query", Set.of("count", "accuracy", "values"));
-    RESULT_KEYS.put("merge", Set.of("sketch"));
-    RESULT_KEYS.put("choose_m", Set.of("m"));
+    INPUT_KEYS.put("build", setOf("m", "values"));
+    INPUT_KEYS.put("decode", setOf("sketch"));
+    INPUT_KEYS.put("query", setOf("sketch", "quantiles"));
+    INPUT_KEYS.put("merge", setOf("a", "b"));
+    INPUT_KEYS.put("choose_m", setOf("accuracy"));
+    RESULT_KEYS.put("build", setOf("sketch"));
+    RESULT_KEYS.put("decode", setOf("canonical"));
+    RESULT_KEYS.put("query", setOf("count", "accuracy", "values"));
+    RESULT_KEYS.put("merge", setOf("sketch"));
+    RESULT_KEYS.put("choose_m", setOf("m"));
   }
 
   private ConformanceRunner() {}
+
+  /** Java 8 has no {@code Set.of}. */
+  private static Set<String> setOf(String... items) {
+    return new HashSet<>(Arrays.asList(items));
+  }
 
   // ------------------------------------------------------------------ value encodings
 
@@ -144,7 +149,7 @@ final class ConformanceRunner {
             sketch.add(parseDouble((String) v));
           } else {
             Map<?, ?> repeat = (Map<?, ?>) v;
-            if (!repeat.keySet().equals(Set.of("value", "times"))) {
+            if (!repeat.keySet().equals(setOf("value", "times"))) {
               throw new IllegalArgumentException(c.get("id") + ": bad repeat object " + repeat);
             }
             sketch.add(
@@ -238,7 +243,7 @@ final class ConformanceRunner {
     }
     @SuppressWarnings("unchecked")
     Map<String, Object> expect = (Map<String, Object>) c.get("expect");
-    if (!expect.keySet().equals(Set.of("error")) && !expect.keySet().equals(RESULT_KEYS.get(op))) {
+    if (!expect.keySet().equals(setOf("error")) && !expect.keySet().equals(RESULT_KEYS.get(op))) {
       throw new AssertionError(id + ": unexpected \"expect\" keys " + expect.keySet());
     }
 
@@ -287,7 +292,7 @@ final class ConformanceRunner {
       @SuppressWarnings("unchecked")
       Map<String, Object> envelope =
           (Map<String, Object>) Json.parse(new String(Files.readAllBytes(file), StandardCharsets.UTF_8));
-      if (!envelope.keySet().equals(Set.of("suite", "format", "sketch_version", "cases"))
+      if (!envelope.keySet().equals(setOf("suite", "format", "sketch_version", "cases"))
           || !SUITE.equals(envelope.get("suite"))
           || !Long.valueOf(FORMAT).equals(envelope.get("format"))
           || !Long.valueOf(SKETCH_VERSION).equals(envelope.get("sketch_version"))) {
