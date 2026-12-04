@@ -42,7 +42,7 @@ The suite is a flat directory of UTF-8 JSON files, one per operation, and a runn
 | `reject.json` | `decode` | Every rule in the reader reject list |
 | `query.json` | `query` | Quantile walk, count and accuracy, bit for bit |
 | `merge.json` | `merge` | Equal-factor merges, folding across factors, merge errors |
-| `accuracy.json` | `choose_m` | m = ceil(0.32 / ln((1 + α) / (1 − α))) with fdlibm's log |
+| `accuracy.json` | `choose_m` | The smallest m whose own accuracy is at most the requested α, and the requests that are errors |
 
 Every file has the same envelope:
 
@@ -229,7 +229,7 @@ Decode `sketch`, then check the total count, the reported accuracy and each quan
 }
 ```
 
-An empty sketch returns NULL for every quantile, written as JSON `null`. An invalid q is an error for the whole case, so such cases carry a single quantile:
+An empty sketch returns NULL for every quantile, written as JSON `null`. An invalid q is an error for the whole case, even on an empty sketch, so such cases carry a single quantile:
 
 ```json
 { "id": "query/empty", "op": "query", "note": "no values: every quantile is NULL",
@@ -261,7 +261,7 @@ Merge error codes: `incompatible_factors`, `count_limit` (a bucket or the zero c
 
 ### choose_m
 
-Check the accuracy-to-factor formula. 0.01 gives 16 and 0.001 gives 160:
+Check the accuracy-to-factor rule. 0.01 gives 16 and 0.001 gives 160:
 
 ```json
 { "id": "accuracy/one-percent", "op": "choose_m", "note": "alpha = 0.01",
@@ -270,7 +270,7 @@ Check the accuracy-to-factor formula. 0.01 gives 16 and 0.001 gives 160:
   "accuracy": "0x1.0624dd2f1a9fcp-10", "expect": { "m": "160" } }
 ```
 
-A request the spec makes an error (NaN, 0 or less, 1 or more, or so small that m would be above 32,768 or not finite) expects `{ "error": "invalid_accuracy" }`.
+A request the spec makes an error (NaN, 0 or less, 1 or more, or below the accuracy of m = 32,768) expects `{ "error": "invalid_accuracy" }`.
 
 ## Runner contract
 

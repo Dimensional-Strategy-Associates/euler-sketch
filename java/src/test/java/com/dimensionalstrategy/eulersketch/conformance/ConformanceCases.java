@@ -509,6 +509,14 @@ final class ConformanceCases {
     query("q-below-0", "q = the smallest negative double", "invalid_quantile", sk(16, 1.0), -Double.MIN_VALUE);
     query("q-nan", "q = NaN", "invalid_quantile", sk(16, 1.0), Double.NaN);
     query("q-infinity", "q = Infinity", "invalid_quantile", sk(16, 1.0), Double.POSITIVE_INFINITY);
+    query("empty-q-above-1", "an invalid q is an error even on an empty sketch", "invalid_quantile",
+        sk(16), Math.nextUp(1.0));
+    query("empty-q-nan", "q = NaN on an empty sketch is an error, not NULL", "invalid_quantile",
+        sk(16), Double.NaN);
+    query("empty-q-negative", "q = -0.5 on an empty sketch is an error, not NULL", "invalid_quantile",
+        sk(16), -0.5);
+    query("empty-q-negative-zero", "q = -0 is a valid 0, so an empty sketch returns NULL", null,
+        sk(16), -0.0);
     query("q-negative-zero", "q = -0 is 0", null, worked, -0.0);
     query("q-tiny-and-nearly-1", "q one ulp above 0 and one ulp below 1", null, worked,
         Double.MIN_VALUE, Math.nextDown(1.0));
@@ -700,11 +708,11 @@ final class ConformanceCases {
     // The accuracy each ladder level itself reports, and its neighbours one ulp either side.
     for (int m : LADDER) {
       double a = new EulerSketch(m).relativeAccuracy();
-      // Rounding in the formula means a level's own reported accuracy can ask for m + 1, which
-      // at the cap is an error. Whatever the reference computes is the expectation.
+      // A level's own accuracy maps back to that level; one ulp finer needs the next m, which
+      // past the cap is an error.
       for (double alpha : new double[] {a, Math.nextUp(a), Math.nextDown(a)}) {
         String suffix = alpha == a ? "" : alpha > a ? "-next-up" : "-next-down";
-        String note = alpha == a ? "the accuracy that m=" + m + " itself reports"
+        String note = alpha == a ? "the accuracy that m=" + m + " itself reports gives m=" + m
             : alpha > a ? "one ulp coarser than that" : "one ulp finer than that";
         accuracy("ladder-m" + m + suffix, note, wouldFail(alpha) ? "invalid_accuracy" : null, alpha);
       }
@@ -722,8 +730,8 @@ final class ConformanceCases {
         lo = mid;
       }
     }
-    accuracy("finest-allowed", "the smallest alpha whose m is still 32,768", null, Double.longBitsToDouble(hi));
-    accuracy("finest-allowed-next-down", "one ulp finer needs m = 32,769", "invalid_accuracy",
+    accuracy("finest-allowed", "the smallest alpha whose m is still 32,768: the accuracy m=32,768 reports", null, Double.longBitsToDouble(hi));
+    accuracy("finest-allowed-next-down", "one ulp finer: no allowed m is that accurate", "invalid_accuracy",
         Double.longBitsToDouble(lo));
 
     accuracy("error-zero", "alpha = 0", "invalid_accuracy", 0.0);
@@ -734,8 +742,8 @@ final class ConformanceCases {
     accuracy("error-nan", "alpha = NaN", "invalid_accuracy", Double.NaN);
     accuracy("error-infinity", "alpha = Infinity", "invalid_accuracy", Double.POSITIVE_INFINITY);
     accuracy("error-too-fine", "alpha = 1e-9 needs m far above 32,768", "invalid_accuracy", 1e-9);
-    accuracy("error-subnormal", "alpha = 4.9e-324: (1 + a) / (1 - a) is exactly 1, so m is not finite",
+    accuracy("error-subnormal", "alpha = 4.9e-324, the smallest positive double",
         "invalid_accuracy", Double.MIN_VALUE);
-    accuracy("error-1e-17", "alpha = 1e-17: also rounds to a ratio of exactly 1", "invalid_accuracy", 1e-17);
+    accuracy("error-1e-17", "alpha = 1e-17", "invalid_accuracy", 1e-17);
   }
 }

@@ -101,6 +101,58 @@
       }
     },
     {
+      "id": "query/empty-q-above-1",
+      "op": "query",
+      "note": "an invalid q is an error even on an empty sketch",
+      "sketch": "01 00 10",
+      "quantiles": [
+        "0x1.0000000000001p0"
+      ],
+      "expect": {
+        "error": "invalid_quantile"
+      }
+    },
+    {
+      "id": "query/empty-q-nan",
+      "op": "query",
+      "note": "q = NaN on an empty sketch is an error, not NULL",
+      "sketch": "01 00 10",
+      "quantiles": [
+        "NaN"
+      ],
+      "expect": {
+        "error": "invalid_quantile"
+      }
+    },
+    {
+      "id": "query/empty-q-negative",
+      "op": "query",
+      "note": "q = -0.5 on an empty sketch is an error, not NULL",
+      "sketch": "01 00 10",
+      "quantiles": [
+        "-0x1.0p-1"
+      ],
+      "expect": {
+        "error": "invalid_quantile"
+      }
+    },
+    {
+      "id": "query/empty-q-negative-zero",
+      "op": "query",
+      "note": "q = -0 is a valid 0, so an empty sketch returns NULL",
+      "sketch": "01 00 10",
+      "quantiles": [
+        "-0x0.0p0"
+      ],
+      "expect": {
+        "count": "0",
+        "accuracy": "0x1.47ab48ae45954p-7",
+        "values": [
+          null
+        ]
+      }
+    },
+    {
       "id": "query/q-negative-zero",
       "op": "query",
       "note": "q = -0 is 0",
