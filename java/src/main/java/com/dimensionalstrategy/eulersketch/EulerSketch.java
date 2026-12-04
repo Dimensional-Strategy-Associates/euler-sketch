@@ -248,6 +248,10 @@ public class EulerSketch {
   /**
    * The value at quantile q, or empty for a sketch with no values.
    *
+   * <p>The spec defines the answer by a walk from the most negative bucket upward. For q above
+   * 0.5 this walks from the most positive bucket downward instead, which usually reaches the
+   * answer sooner; both walks always select the same bucket (see {@link #walkDown}).
+   *
    * @throws IllegalArgumentException if q is NaN or outside 0 to 1
    */
   public OptionalDouble quantile(double q) {
@@ -258,36 +262,82 @@ public class EulerSketch {
       return OptionalDouble.empty();
     }
     double rank = q * (double) (total - 1);
-    long running = 0;
+    return OptionalDouble.of(q > 0.5 ? walkDown(rank) : walkUp(rank));
+  }
 
+  /**
+   * The spec's walk: negative store from its highest index down, the zero count, then the
+   * positive store from its lowest index up, stopping at the first bucket whose running total,
+   * as a double, exceeds the rank. The sketch must not be empty.
+   */
+  double walkUp(double rank) {
+    long running = 0;
     int[] neg = negative.sortedKeys();
     for (int j = neg.length - 1; j >= 0; j--) {
       running += negative.get(neg[j]);
       if ((double) running > rank) {
-        return OptionalDouble.of(-value(neg[j]));
+        return -value(neg[j]);
       }
     }
     if (zeroCount > 0) {
       running += zeroCount;
       if ((double) running > rank) {
-        return OptionalDouble.of(0.0);
+        return 0.0;
       }
     }
     int[] pos = positive.sortedKeys();
     for (int j = 0; j < pos.length; j++) {
       running += positive.get(pos[j]);
       if ((double) running > rank) {
-        return OptionalDouble.of(value(pos[j]));
+        return value(pos[j]);
       }
     }
     // Only reachable when the total is above 2^53: use the last bucket of the walk.
     if (pos.length > 0) {
-      return OptionalDouble.of(value(pos[pos.length - 1]));
+      return value(pos[pos.length - 1]);
     }
     if (zeroCount > 0) {
-      return OptionalDouble.of(0.0);
+      return 0.0;
     }
-    return OptionalDouble.of(-value(neg[0]));
+    return -value(neg[0]);
+  }
+
+  /**
+   * The same walk in reverse, selecting exactly the bucket {@link #walkUp} selects.
+   *
+   * <p>Number the buckets 1 to n in the spec's order and let C(j) be the running total through
+   * bucket j, with C(0) = 0. The spec picks the first j whose C(j), as a double, exceeds the
+   * rank, or bucket n if none does. Converting to a double never reorders totals, so that test
+   * is false up to some bucket and true from there on. The answer is therefore the highest j
+   * whose predecessor fails the test: walking down from n, stop at the first bucket where
+   * C(j − 1), as a double, does not exceed the rank. C(j − 1) is the exact total minus the counts
+   * of bucket j and everything above it, in whole numbers, so no rounding differs from the
+   * upward walk. If no bucket passes the test at all, C(n − 1) fails it and bucket n is returned,
+   * which is the spec's fallback; C(0) = 0 never exceeds a rank, so the walk always stops.
+   */
+  double walkDown(double rank) {
+    long below = total; // C(j − 1) once bucket j's count has been taken off
+    int[] pos = positive.sortedKeys();
+    for (int j = pos.length - 1; j >= 0; j--) {
+      below -= positive.get(pos[j]);
+      if (!((double) below > rank)) {
+        return value(pos[j]);
+      }
+    }
+    if (zeroCount > 0) {
+      below -= zeroCount;
+      if (!((double) below > rank)) {
+        return 0.0;
+      }
+    }
+    int[] neg = negative.sortedKeys();
+    for (int j = 0; j < neg.length; j++) {
+      below -= negative.get(neg[j]);
+      if (!((double) below > rank)) {
+        return -value(neg[j]);
+      }
+    }
+    throw new IllegalStateException("bucket counts do not add up to the total");
   }
 
   /**

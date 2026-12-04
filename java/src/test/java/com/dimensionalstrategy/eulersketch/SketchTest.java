@@ -244,6 +244,147 @@ class SketchTest {
     assertEquals(s.value(s.index(1000.0)), s.quantile(1.0).getAsDouble());
   }
 
+  /** Both walks, compared bit for bit at one rank. */
+  private static void assertWalksAgree(EulerSketch s, double rank) {
+    double up = s.walkUp(rank);
+    double down = s.walkDown(rank);
+    assertEquals(
+        Double.doubleToRawLongBits(up),
+        Double.doubleToRawLongBits(down),
+        () -> "rank " + rank + " of " + s.count() + ": up " + up + ", down " + down);
+  }
+
+  /** Every rank that could matter for a sketch: each running total and its neighbours. */
+  private static void assertWalksAgreeEverywhere(EulerSketch s) {
+    long n = s.count();
+    java.util.List<Long> totals = new java.util.ArrayList<>();
+    long running = 0;
+    int[] neg = s.negative.sortedKeys();
+    for (int j = neg.length - 1; j >= 0; j--) {
+      totals.add(running += s.negative.get(neg[j]));
+    }
+    if (s.zeroCount > 0) {
+      totals.add(running += s.zeroCount);
+    }
+    for (int k : s.positive.sortedKeys()) {
+      totals.add(running += s.positive.get(k));
+    }
+    assertEquals(n, running);
+    double top = (double) (n - 1);
+    for (long c : totals) {
+      for (long delta = -2; delta <= 2; delta++) {
+        double r = (double) (c + delta);
+        for (double rank : new double[] {Math.nextDown(r), r, Math.nextUp(r), r - 0.5, r + 0.5}) {
+          if (rank >= 0 && rank <= top) {
+            assertWalksAgree(s, rank);
+          }
+        }
+      }
+    }
+    for (double q : new double[] {0, Double.MIN_VALUE, 0.001, 0.25, 0.5, Math.nextUp(0.5), 0.75,
+        0.9, 0.99, 0.999, Math.nextDown(1.0), 1}) {
+      assertWalksAgree(s, q * top);
+      // The public method must match the spec's upward walk whichever way it goes.
+      assertEquals(
+          Double.doubleToRawLongBits(s.walkUp(q * top)),
+          Double.doubleToRawLongBits(s.quantile(q).getAsDouble()));
+    }
+    assertWalksAgree(s, -0.0);
+  }
+
+  @Test
+  void topDownWalkSelectsTheSameBucketOnRandomSketches() {
+    Random rnd = new Random(11);
+    for (int round = 0; round < 400; round++) {
+      EulerSketch s = new EulerSketch(1 << rnd.nextInt(8));
+      int n = 1 + rnd.nextInt(60);
+      int shape = rnd.nextInt(5); // all signs, positive only, negative only, zero-heavy, ties
+      for (int i = 0; i < n; i++) {
+        double v = Math.exp(rnd.nextGaussian() * (shape == 4 ? 0.02 : 2));
+        long times = rnd.nextInt(4) == 0 ? 1 + rnd.nextInt(1000) : 1;
+        switch (shape) {
+          case 1: s.add(v, times); break;
+          case 2: s.add(-v, times); break;
+          case 3: s.add(rnd.nextInt(3) == 0 ? v : 0.0, times); break;
+          default: s.add(rnd.nextInt(3) == 0 ? -v : rnd.nextInt(8) == 0 ? 0.0 : v, times);
+        }
+      }
+      assertWalksAgreeEverywhere(s);
+    }
+  }
+
+  @Test
+  void topDownWalkSelectsTheSameBucketOnSmallShapes() {
+    EulerSketch one = new EulerSketch();
+    one.add(42.0);
+    assertWalksAgreeEverywhere(one);
+    EulerSketch zeros = new EulerSketch();
+    zeros.add(0.0, 5);
+    assertWalksAgreeEverywhere(zeros);
+    EulerSketch negatives = new EulerSketch();
+    negatives.add(-1.0);
+    negatives.add(-100.0, 3);
+    assertWalksAgreeEverywhere(negatives);
+    EulerSketch mixed = new EulerSketch();
+    for (double v : new double[] {-100, -1, 0, 1, 100}) {
+      mixed.add(v);
+    }
+    assertWalksAgreeEverywhere(mixed);
+    assertWalksAgreeEverywhere(WorkedExampleTest.build());
+  }
+
+  @Test
+  void topDownWalkSelectsTheSameBucketWhenTotalsExceedDoublePrecision() {
+    // Above 2^53 neighbouring totals round to the same double, and at the far end no bucket
+    // exceeds the rank at all, so the upward walk falls back to its last bucket.
+    long[][] shapes = {
+      {(1L << 54) + 2, 1},
+      {1, (1L << 54) + 2},
+      {(1L << 53) + 1, 1, 1, 1},
+      {1, 1, (1L << 53), 1, 1},
+      {(1L << 55) - 1, (1L << 55) + 1, 3},
+      {(1L << 56) - 1, (1L << 56) - 1, (1L << 56) - 1, 1, 2, 3},
+    };
+    for (long[] counts : shapes) {
+      for (int layout = 0; layout < 3; layout++) {
+        EulerSketch s = new EulerSketch();
+        for (int i = 0; i < counts.length; i++) {
+          double v = Math.scalb(1.0, i);
+          // layout 0: all positive; 1: all negative; 2: negative, then zero, then positive
+          if (layout == 0) {
+            s.add(v, counts[i]);
+          } else if (layout == 1) {
+            s.add(-v, counts[i]);
+          } else {
+            s.add(i == 0 ? -v : i == 1 ? 0.0 : v, counts[i]);
+          }
+        }
+        assertWalksAgreeEverywhere(s);
+      }
+    }
+    // The largest total, 2^63 − 1.
+    EulerSketch full = new EulerSketch();
+    for (int i = 0; i < 128; i++) {
+      full.add(i % 2 == 0 ? Math.scalb(1.0, i) : -Math.scalb(1.0, i), (1L << 56) - 1);
+    }
+    full.add(0.0, 127);
+    assertEquals(Long.MAX_VALUE, full.count());
+    assertWalksAgreeEverywhere(full);
+  }
+
+  @Test
+  void highQuantilesStopWithoutTouchingTheNegativeStore() {
+    // q above 0.5 walks from the top; q of 0.5 or less walks from the bottom.
+    EulerSketch s = new EulerSketch();
+    for (int i = 1; i <= 100; i++) {
+      s.add(i);
+      s.add(-i);
+    }
+    assertEquals(s.value(s.index(100)), s.quantile(1.0).getAsDouble());
+    assertEquals(-s.value(s.index(100)), s.quantile(0.0).getAsDouble());
+    assertEquals(s.walkUp(0.9 * 199), s.quantile(0.9).getAsDouble());
+  }
+
   // ------------------------------------------------------------ merging
 
   private static double[] randomValues(Random rnd, int n) {
