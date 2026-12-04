@@ -208,6 +208,8 @@ Two sketches merge when one scaling factor is a whole multiple k of the other; o
 4. Walk the negative store from its highest index down, then the zero count, then the positive store from its lowest index up, adding counts as you go.
 5. Stop at the first bucket where the running total, converted to a double, exceeds r; if none does, which can happen only when N is above 2⁵³, use the last bucket of the walk. Return −v̂(i) for a negative bucket, 0 for the zero count, or v̂(i) for a positive bucket. v̂(i) is always finite, because an infinite product is replaced by the largest finite double (see Quantile values).
 
+An implementation may walk in the other direction, for example from the top for a high q, as long as it returns the bucket these steps select. Walking down from the last bucket with B, the exact whole-number total of all buckets before the current one, it stops at the first bucket where B, converted to a double, does not exceed r. That picks the same bucket in every case, the fallback included, because converting to a double never reorders the running totals.
+
 This matches DDSketch's quantile definition, so results agree with the library for the same values, apart from values within one rounding step of a bucket boundary, where the library's own logarithm and multiplier can differ in the last bit.
 
 ## Worked example
