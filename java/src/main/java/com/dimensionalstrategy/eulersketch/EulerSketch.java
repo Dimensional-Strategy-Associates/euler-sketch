@@ -61,11 +61,11 @@ public class EulerSketch {
   }
 
   /**
-   * The smallest scaling factor at least as accurate as {@code relativeAccuracy}:
-   * m = ceil(0.32 / ln((1 + α) / (1 − α))).
+   * The smallest scaling factor m from 1 to 32,768 whose own accuracy α(m) is at most
+   * {@code relativeAccuracy}, so the accuracy a sketch reports maps back to its own factor.
    *
-   * @throws IllegalArgumentException if α is NaN, 0 or less, or 1 or more, or so small that m
-   *     would be above 32,768 or not finite; the request is never clamped
+   * @throws IllegalArgumentException if α is NaN, 0 or less, or 1 or more, or below α(32,768);
+   *     the request is never clamped
    */
   public static int scalingFactorFor(double relativeAccuracy) {
     double a = relativeAccuracy;
@@ -73,12 +73,28 @@ public class EulerSketch {
       throw new IllegalArgumentException(
           "relative accuracy must be strictly between 0 and 1, got " + a);
     }
-    double m = Math.ceil(0.32 / StrictMath.log((1.0 + a) / (1.0 - a)));
-    if (m > MAX_SCALING_FACTOR) {
+    if (!(accuracyOf(MAX_SCALING_FACTOR) <= a)) {
       throw new IllegalArgumentException(
           "relative accuracy " + a + " needs a scaling factor above " + MAX_SCALING_FACTOR);
     }
-    return Math.max(MIN_SCALING_FACTOR, (int) m);
+    // α(m) falls strictly as m grows, so binary search finds the smallest m with α(m) <= a.
+    int lo = MIN_SCALING_FACTOR; // the answer is in lo..hi
+    int hi = MAX_SCALING_FACTOR;
+    while (lo < hi) {
+      int mid = (lo + hi) >>> 1;
+      if (accuracyOf(mid) <= a) {
+        hi = mid;
+      } else {
+        lo = mid + 1;
+      }
+    }
+    return lo;
+  }
+
+  /** α(m): the accuracy a sketch with scaling factor m reports, by the spec's exact steps. */
+  static double accuracyOf(int scalingFactor) {
+    double gamma = StrictMath.exp(1.0 / (scalingFactor * 3.125));
+    return (gamma - 1.0) / (gamma + 1.0);
   }
 
   private void setScalingFactor(int scalingFactor) {

@@ -1,0 +1,610 @@
+{
+  "suite": "eulersketch-conformance",
+  "format": 1,
+  "sketch_version": 1,
+  "cases": [
+    {
+      "id": "accuracy/one-percent",
+      "op": "choose_m",
+      "note": "alpha = 0.01",
+      "accuracy": "0x1.47ae147ae147bp-7",
+      "expect": {
+        "m": "16"
+      }
+    },
+    {
+      "id": "accuracy/tenth-percent",
+      "op": "choose_m",
+      "note": "alpha = 0.001",
+      "accuracy": "0x1.0624dd2f1a9fcp-10",
+      "expect": {
+        "m": "160"
+      }
+    },
+    {
+      "id": "accuracy/five-percent",
+      "op": "choose_m",
+      "note": "alpha = 0.05",
+      "accuracy": "0x1.999999999999ap-5",
+      "expect": {
+        "m": "4"
+      }
+    },
+    {
+      "id": "accuracy/sixteen-percent",
+      "op": "choose_m",
+      "note": "alpha = 0.16 is just coarser than m = 1 needs",
+      "accuracy": "0x1.47ae147ae147bp-3",
+      "expect": {
+        "m": "1"
+      }
+    },
+    {
+      "id": "accuracy/fifteen-percent",
+      "op": "choose_m",
+      "note": "alpha = 0.15",
+      "accuracy": "0x1.3333333333333p-3",
+      "expect": {
+        "m": "2"
+      }
+    },
+    {
+      "id": "accuracy/half",
+      "op": "choose_m",
+      "note": "alpha = 0.5: anything this coarse gives m = 1",
+      "accuracy": "0x1.0p-1",
+      "expect": {
+        "m": "1"
+      }
+    },
+    {
+      "id": "accuracy/nearly-one",
+      "op": "choose_m",
+      "note": "alpha one ulp below 1",
+      "accuracy": "0x1.fffffffffffffp-1",
+      "expect": {
+        "m": "1"
+      }
+    },
+    {
+      "id": "accuracy/ladder-m1",
+      "op": "choose_m",
+      "note": "the accuracy that m=1 itself reports gives m=1",
+      "accuracy": "0x1.44e981cc22f74p-3",
+      "expect": {
+        "m": "1"
+      }
+    },
+    {
+      "id": "accuracy/ladder-m1-next-up",
+      "op": "choose_m",
+      "note": "one ulp coarser than that",
+      "accuracy": "0x1.44e981cc22f75p-3",
+      "expect": {
+        "m": "1"
+      }
+    },
+    {
+      "id": "accuracy/ladder-m1-next-down",
+      "op": "choose_m",
+      "note": "one ulp finer than that",
+      "accuracy": "0x1.44e981cc22f73p-3",
+      "expect": {
+        "m": "2"
+      }
+    },
+    {
+      "id": "accuracy/ladder-m2",
+      "op": "choose_m",
+      "note": "the accuracy that m=2 itself reports gives m=2",
+      "accuracy": "0x1.46fb947945ccp-4",
+      "expect": {
+        "m": "2"
+      }
+    },
+    {
+      "id": "accuracy/ladder-m2-next-up",
+      "op": "choose_m",
+      "note": "one ulp coarser than that",
+      "accuracy": "0x1.46fb947945cc1p-4",
+      "expect": {
+        "m": "2"
+      }
+    },
+    {
+      "id": "accuracy/ladder-m2-next-down",
+      "op": "choose_m",
+      "note": "one ulp finer than that",
+      "accuracy": "0x1.46fb947945cbfp-4",
+      "expect": {
+        "m": "3"
+      }
+    },
+    {
+      "id": "accuracy/ladder-m4",
+      "op": "choose_m",
+      "note": "the accuracy that m=4 itself reports gives m=4",
+      "accuracy": "0x1.47815e8f28714p-5",
+      "expect": {
+        "m": "4"
+      }
+    },
+    {
+      "id": "accuracy/ladder-m4-next-up",
+      "op": "choose_m",
+      "note": "one ulp coarser than that",
+      "accuracy": "0x1.47815e8f28715p-5",
+      "expect": {
+        "m": "4"
+      }
+    },
+    {
+      "id": "accuracy/ladder-m4-next-down",
+      "op": "choose_m",
+      "note": "one ulp finer than that",
+      "accuracy": "0x1.47815e8f28713p-5",
+      "expect": {
+        "m": "5"
+      }
+    },
+    {
+      "id": "accuracy/ladder-m8",
+      "op": "choose_m",
+      "note": "the accuracy that m=8 itself reports gives m=8",
+      "accuracy": "0x1.47a2e5a063f17p-6",
+      "expect": {
+        "m": "8"
+      }
+    },
+    {
+      "id": "accuracy/ladder-m8-next-up",
+      "op": "choose_m",
+      "note": "one ulp coarser than that",
+      "accuracy": "0x1.47a2e5a063f18p-6",
+      "expect": {
+        "m": "8"
+      }
+    },
+    {
+      "id": "accuracy/ladder-m8-next-down",
+      "op": "choose_m",
+      "note": "one ulp finer than that",
+      "accuracy": "0x1.47a2e5a063f16p-6",
+      "expect": {
+        "m": "9"
+      }
+    },
+    {
+      "id": "accuracy/ladder-m16",
+      "op": "choose_m",
+      "note": "the accuracy that m=16 itself reports gives m=16",
+      "accuracy": "0x1.47ab48ae45954p-7",
+      "expect": {
+        "m": "16"
+      }
+    },
+    {
+      "id": "accuracy/ladder-m16-next-up",
+      "op": "choose_m",
+      "note": "one ulp coarser than that",
+      "accuracy": "0x1.47ab48ae45955p-7",
+      "expect": {
+        "m": "16"
+      }
+    },
+    {
+      "id": "accuracy/ladder-m16-next-down",
+      "op": "choose_m",
+      "note": "one ulp finer than that",
+      "accuracy": "0x1.47ab48ae45953p-7",
+      "expect": {
+        "m": "17"
+      }
+    },
+    {
+      "id": "accuracy/ladder-m32",
+      "op": "choose_m",
+      "note": "the accuracy that m=32 itself reports gives m=32",
+      "accuracy": "0x1.47ad61865a83fp-8",
+      "expect": {
+        "m": "32"
+      }
+    },
+    {
+      "id": "accuracy/ladder-m32-next-up",
+      "op": "choose_m",
+      "note": "one ulp coarser than that",
+      "accuracy": "0x1.47ad61865a84p-8",
+      "expect": {
+        "m": "32"
+      }
+    },
+    {
+      "id": "accuracy/ladder-m32-next-down",
+      "op": "choose_m",
+      "note": "one ulp finer than that",
+      "accuracy": "0x1.47ad61865a83ep-8",
+      "expect": {
+        "m": "33"
+      }
+    },
+    {
+      "id": "accuracy/ladder-m64",
+      "op": "choose_m",
+      "note": "the accuracy that m=64 itself reports gives m=64",
+      "accuracy": "0x1.47ade7bda992ep-9",
+      "expect": {
+        "m": "64"
+      }
+    },
+    {
+      "id": "accuracy/ladder-m64-next-up",
+      "op": "choose_m",
+      "note": "one ulp coarser than that",
+      "accuracy": "0x1.47ade7bda992fp-9",
+      "expect": {
+        "m": "64"
+      }
+    },
+    {
+      "id": "accuracy/ladder-m64-next-down",
+      "op": "choose_m",
+      "note": "one ulp finer than that",
+      "accuracy": "0x1.47ade7bda992dp-9",
+      "expect": {
+        "m": "65"
+      }
+    },
+    {
+      "id": "accuracy/ladder-m128",
+      "op": "choose_m",
+      "note": "the accuracy that m=128 itself reports gives m=128",
+      "accuracy": "0x1.47ae094b920afp-10",
+      "expect": {
+        "m": "128"
+      }
+    },
+    {
+      "id": "accuracy/ladder-m128-next-up",
+      "op": "choose_m",
+      "note": "one ulp coarser than that",
+      "accuracy": "0x1.47ae094b920bp-10",
+      "expect": {
+        "m": "128"
+      }
+    },
+    {
+      "id": "accuracy/ladder-m128-next-down",
+      "op": "choose_m",
+      "note": "one ulp finer than that",
+      "accuracy": "0x1.47ae094b920aep-10",
+      "expect": {
+        "m": "129"
+      }
+    },
+    {
+      "id": "accuracy/ladder-m256",
+      "op": "choose_m",
+      "note": "the accuracy that m=256 itself reports gives m=256",
+      "accuracy": "0x1.47ae11af0d6edp-11",
+      "expect": {
+        "m": "256"
+      }
+    },
+    {
+      "id": "accuracy/ladder-m256-next-up",
+      "op": "choose_m",
+      "note": "one ulp coarser than that",
+      "accuracy": "0x1.47ae11af0d6eep-11",
+      "expect": {
+        "m": "256"
+      }
+    },
+    {
+      "id": "accuracy/ladder-m256-next-down",
+      "op": "choose_m",
+      "note": "one ulp finer than that",
+      "accuracy": "0x1.47ae11af0d6ecp-11",
+      "expect": {
+        "m": "257"
+      }
+    },
+    {
+      "id": "accuracy/ladder-m512",
+      "op": "choose_m",
+      "note": "the accuracy that m=512 itself reports gives m=512",
+      "accuracy": "0x1.47ae13c7ec1ebp-12",
+      "expect": {
+        "m": "512"
+      }
+    },
+    {
+      "id": "accuracy/ladder-m512-next-up",
+      "op": "choose_m",
+      "note": "one ulp coarser than that",
+      "accuracy": "0x1.47ae13c7ec1ecp-12",
+      "expect": {
+        "m": "512"
+      }
+    },
+    {
+      "id": "accuracy/ladder-m512-next-down",
+      "op": "choose_m",
+      "note": "one ulp finer than that",
+      "accuracy": "0x1.47ae13c7ec1eap-12",
+      "expect": {
+        "m": "513"
+      }
+    },
+    {
+      "id": "accuracy/ladder-m1024",
+      "op": "choose_m",
+      "note": "the accuracy that m=1024 itself reports gives m=1024",
+      "accuracy": "0x1.47ae144e23eabp-13",
+      "expect": {
+        "m": "1024"
+      }
+    },
+    {
+      "id": "accuracy/ladder-m1024-next-up",
+      "op": "choose_m",
+      "note": "one ulp coarser than that",
+      "accuracy": "0x1.47ae144e23eacp-13",
+      "expect": {
+        "m": "1024"
+      }
+    },
+    {
+      "id": "accuracy/ladder-m1024-next-down",
+      "op": "choose_m",
+      "note": "one ulp finer than that",
+      "accuracy": "0x1.47ae144e23eaap-13",
+      "expect": {
+        "m": "1025"
+      }
+    },
+    {
+      "id": "accuracy/ladder-m2048",
+      "op": "choose_m",
+      "note": "the accuracy that m=2048 itself reports gives m=2048",
+      "accuracy": "0x1.47ae146fb1108p-14",
+      "expect": {
+        "m": "2048"
+      }
+    },
+    {
+      "id": "accuracy/ladder-m2048-next-up",
+      "op": "choose_m",
+      "note": "one ulp coarser than that",
+      "accuracy": "0x1.47ae146fb1109p-14",
+      "expect": {
+        "m": "2048"
+      }
+    },
+    {
+      "id": "accuracy/ladder-m2048-next-down",
+      "op": "choose_m",
+      "note": "one ulp finer than that",
+      "accuracy": "0x1.47ae146fb1107p-14",
+      "expect": {
+        "m": "2049"
+      }
+    },
+    {
+      "id": "accuracy/ladder-m4096",
+      "op": "choose_m",
+      "note": "the accuracy that m=4096 itself reports gives m=4096",
+      "accuracy": "0x1.47ae147817197p-15",
+      "expect": {
+        "m": "4096"
+      }
+    },
+    {
+      "id": "accuracy/ladder-m4096-next-up",
+      "op": "choose_m",
+      "note": "one ulp coarser than that",
+      "accuracy": "0x1.47ae147817198p-15",
+      "expect": {
+        "m": "4096"
+      }
+    },
+    {
+      "id": "accuracy/ladder-m4096-next-down",
+      "op": "choose_m",
+      "note": "one ulp finer than that",
+      "accuracy": "0x1.47ae147817196p-15",
+      "expect": {
+        "m": "4097"
+      }
+    },
+    {
+      "id": "accuracy/ladder-m8192",
+      "op": "choose_m",
+      "note": "the accuracy that m=8192 itself reports gives m=8192",
+      "accuracy": "0x1.47ae147a306e5p-16",
+      "expect": {
+        "m": "8192"
+      }
+    },
+    {
+      "id": "accuracy/ladder-m8192-next-up",
+      "op": "choose_m",
+      "note": "one ulp coarser than that",
+      "accuracy": "0x1.47ae147a306e6p-16",
+      "expect": {
+        "m": "8192"
+      }
+    },
+    {
+      "id": "accuracy/ladder-m8192-next-down",
+      "op": "choose_m",
+      "note": "one ulp finer than that",
+      "accuracy": "0x1.47ae147a306e4p-16",
+      "expect": {
+        "m": "8193"
+      }
+    },
+    {
+      "id": "accuracy/ladder-m16384",
+      "op": "choose_m",
+      "note": "the accuracy that m=16384 itself reports gives m=16384",
+      "accuracy": "0x1.47ae147ab26f5p-17",
+      "expect": {
+        "m": "16384"
+      }
+    },
+    {
+      "id": "accuracy/ladder-m16384-next-up",
+      "op": "choose_m",
+      "note": "one ulp coarser than that",
+      "accuracy": "0x1.47ae147ab26f6p-17",
+      "expect": {
+        "m": "16384"
+      }
+    },
+    {
+      "id": "accuracy/ladder-m16384-next-down",
+      "op": "choose_m",
+      "note": "one ulp finer than that",
+      "accuracy": "0x1.47ae147ab26f4p-17",
+      "expect": {
+        "m": "16385"
+      }
+    },
+    {
+      "id": "accuracy/ladder-m32768",
+      "op": "choose_m",
+      "note": "the accuracy that m=32768 itself reports gives m=32768",
+      "accuracy": "0x1.47ae147ad2c5ap-18",
+      "expect": {
+        "m": "32768"
+      }
+    },
+    {
+      "id": "accuracy/ladder-m32768-next-up",
+      "op": "choose_m",
+      "note": "one ulp coarser than that",
+      "accuracy": "0x1.47ae147ad2c5bp-18",
+      "expect": {
+        "m": "32768"
+      }
+    },
+    {
+      "id": "accuracy/ladder-m32768-next-down",
+      "op": "choose_m",
+      "note": "one ulp finer than that",
+      "accuracy": "0x1.47ae147ad2c59p-18",
+      "expect": {
+        "error": "invalid_accuracy"
+      }
+    },
+    {
+      "id": "accuracy/finest-allowed",
+      "op": "choose_m",
+      "note": "the smallest alpha whose m is still 32,768: the accuracy m=32,768 reports",
+      "accuracy": "0x1.47ae147ad2c5ap-18",
+      "expect": {
+        "m": "32768"
+      }
+    },
+    {
+      "id": "accuracy/finest-allowed-next-down",
+      "op": "choose_m",
+      "note": "one ulp finer: no allowed m is that accurate",
+      "accuracy": "0x1.47ae147ad2c59p-18",
+      "expect": {
+        "error": "invalid_accuracy"
+      }
+    },
+    {
+      "id": "accuracy/error-zero",
+      "op": "choose_m",
+      "note": "alpha = 0",
+      "accuracy": "0x0.0p0",
+      "expect": {
+        "error": "invalid_accuracy"
+      }
+    },
+    {
+      "id": "accuracy/error-negative-zero",
+      "op": "choose_m",
+      "note": "alpha = -0",
+      "accuracy": "-0x0.0p0",
+      "expect": {
+        "error": "invalid_accuracy"
+      }
+    },
+    {
+      "id": "accuracy/error-negative",
+      "op": "choose_m",
+      "note": "alpha = -0.01",
+      "accuracy": "-0x1.47ae147ae147bp-7",
+      "expect": {
+        "error": "invalid_accuracy"
+      }
+    },
+    {
+      "id": "accuracy/error-one",
+      "op": "choose_m",
+      "note": "alpha = 1",
+      "accuracy": "0x1.0p0",
+      "expect": {
+        "error": "invalid_accuracy"
+      }
+    },
+    {
+      "id": "accuracy/error-above-one",
+      "op": "choose_m",
+      "note": "alpha = 2",
+      "accuracy": "0x1.0p1",
+      "expect": {
+        "error": "invalid_accuracy"
+      }
+    },
+    {
+      "id": "accuracy/error-nan",
+      "op": "choose_m",
+      "note": "alpha = NaN",
+      "accuracy": "NaN",
+      "expect": {
+        "error": "invalid_accuracy"
+      }
+    },
+    {
+      "id": "accuracy/error-infinity",
+      "op": "choose_m",
+      "note": "alpha = Infinity",
+      "accuracy": "Infinity",
+      "expect": {
+        "error": "invalid_accuracy"
+      }
+    },
+    {
+      "id": "accuracy/error-too-fine",
+      "op": "choose_m",
+      "note": "alpha = 1e-9 needs m far above 32,768",
+      "accuracy": "0x1.12e0be826d695p-30",
+      "expect": {
+        "error": "invalid_accuracy"
+      }
+    },
+    {
+      "id": "accuracy/error-subnormal",
+      "op": "choose_m",
+      "note": "alpha = 4.9e-324, the smallest positive double",
+      "accuracy": "0x0.0000000000001p-1022",
+      "expect": {
+        "error": "invalid_accuracy"
+      }
+    },
+    {
+      "id": "accuracy/error-1e-17",
+      "op": "choose_m",
+      "note": "alpha = 1e-17",
+      "accuracy": "0x1.70ef54646d497p-57",
+      "expect": {
+        "error": "invalid_accuracy"
+      }
+    }
+  ]
+}

@@ -1,0 +1,963 @@
+{
+  "suite": "eulersketch-conformance",
+  "format": 1,
+  "sketch_version": 1,
+  "cases": [
+    {
+      "id": "query/spec-worked-example",
+      "op": "query",
+      "note": "q = 0, 0.25, 0.5, 0.9, 1 -> -1.5067, 1.0100, 1.0100, 1.0512, 1.9936",
+      "sketch": "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.0p-2", "0x1.0p-1", "0x1.ccccccccccccdp-1", "0x1.0p0"
+      ],
+      "expect": {
+        "count": "10",
+        "accuracy": "0x1.47ab48ae45954p-7",
+        "values": [
+          "-0x1.81b9df7eeaed8p0", "0x1.028f56915c8b3p0", "0x1.028f56915c8b3p0",
+          "0x1.0d1ca86cd2899p0", "0x1.fe5d9bc37e8dp0"
+        ]
+      }
+    },
+    {
+      "id": "query/empty",
+      "op": "query",
+      "note": "no values: every quantile is NULL",
+      "sketch": "01 00 10",
+      "quantiles": [
+        "0x0.0p0", "0x1.0p-1", "0x1.0p0"
+      ],
+      "expect": {
+        "count": "0",
+        "accuracy": "0x1.47ab48ae45954p-7",
+        "values": [
+          null, null, null
+        ]
+      }
+    },
+    {
+      "id": "query/empty-m1",
+      "op": "query",
+      "note": "an empty sketch still reports its accuracy, about 16% at m=1",
+      "sketch": "01 00 01",
+      "quantiles": [
+        "0x1.0p-1"
+      ],
+      "expect": {
+        "count": "0",
+        "accuracy": "0x1.44e981cc22f74p-3",
+        "values": [
+          null
+        ]
+      }
+    },
+    {
+      "id": "query/q-above-1",
+      "op": "query",
+      "note": "q = 1 + one ulp",
+      "sketch": "01 02 10 01 00 00",
+      "quantiles": [
+        "0x1.0000000000001p0"
+      ],
+      "expect": {
+        "error": "invalid_quantile"
+      }
+    },
+    {
+      "id": "query/q-below-0",
+      "op": "query",
+      "note": "q = the smallest negative double",
+      "sketch": "01 02 10 01 00 00",
+      "quantiles": [
+        "-0x0.0000000000001p-1022"
+      ],
+      "expect": {
+        "error": "invalid_quantile"
+      }
+    },
+    {
+      "id": "query/q-nan",
+      "op": "query",
+      "note": "q = NaN",
+      "sketch": "01 02 10 01 00 00",
+      "quantiles": [
+        "NaN"
+      ],
+      "expect": {
+        "error": "invalid_quantile"
+      }
+    },
+    {
+      "id": "query/q-infinity",
+      "op": "query",
+      "note": "q = Infinity",
+      "sketch": "01 02 10 01 00 00",
+      "quantiles": [
+        "Infinity"
+      ],
+      "expect": {
+        "error": "invalid_quantile"
+      }
+    },
+    {
+      "id": "query/empty-q-above-1",
+      "op": "query",
+      "note": "an invalid q is an error even on an empty sketch",
+      "sketch": "01 00 10",
+      "quantiles": [
+        "0x1.0000000000001p0"
+      ],
+      "expect": {
+        "error": "invalid_quantile"
+      }
+    },
+    {
+      "id": "query/empty-q-nan",
+      "op": "query",
+      "note": "q = NaN on an empty sketch is an error, not NULL",
+      "sketch": "01 00 10",
+      "quantiles": [
+        "NaN"
+      ],
+      "expect": {
+        "error": "invalid_quantile"
+      }
+    },
+    {
+      "id": "query/empty-q-negative",
+      "op": "query",
+      "note": "q = -0.5 on an empty sketch is an error, not NULL",
+      "sketch": "01 00 10",
+      "quantiles": [
+        "-0x1.0p-1"
+      ],
+      "expect": {
+        "error": "invalid_quantile"
+      }
+    },
+    {
+      "id": "query/empty-q-negative-zero",
+      "op": "query",
+      "note": "q = -0 is a valid 0, so an empty sketch returns NULL",
+      "sketch": "01 00 10",
+      "quantiles": [
+        "-0x0.0p0"
+      ],
+      "expect": {
+        "count": "0",
+        "accuracy": "0x1.47ab48ae45954p-7",
+        "values": [
+          null
+        ]
+      }
+    },
+    {
+      "id": "query/q-negative-zero",
+      "op": "query",
+      "note": "q = -0 is 0",
+      "sketch": "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00",
+      "quantiles": [
+        "-0x0.0p0"
+      ],
+      "expect": {
+        "count": "10",
+        "accuracy": "0x1.47ab48ae45954p-7",
+        "values": [
+          "-0x1.81b9df7eeaed8p0"
+        ]
+      }
+    },
+    {
+      "id": "query/q-tiny-and-nearly-1",
+      "op": "query",
+      "note": "q one ulp above 0 and one ulp below 1",
+      "sketch": "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00",
+      "quantiles": [
+        "0x0.0000000000001p-1022", "0x1.fffffffffffffp-1"
+      ],
+      "expect": {
+        "count": "10",
+        "accuracy": "0x1.47ab48ae45954p-7",
+        "values": [
+          "-0x1.81b9df7eeaed8p0", "0x1.0d1ca86cd2899p0"
+        ]
+      }
+    },
+    {
+      "id": "query/single-value",
+      "op": "query",
+      "note": "one value: every q returns its bucket",
+      "sketch": "01 02 10 01 f4 02 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.999999999999ap-4", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1",
+        "0x1.ccccccccccccdp-1", "0x1.0p0"
+      ],
+      "expect": {
+        "count": "1",
+        "accuracy": "0x1.47ab48ae45954p-7",
+        "values": [
+          "0x1.4d6a8bb6bc68ap5", "0x1.4d6a8bb6bc68ap5", "0x1.4d6a8bb6bc68ap5",
+          "0x1.4d6a8bb6bc68ap5", "0x1.4d6a8bb6bc68ap5", "0x1.4d6a8bb6bc68ap5", "0x1.4d6a8bb6bc68ap5"
+        ]
+      }
+    },
+    {
+      "id": "query/zero-only",
+      "op": "query",
+      "note": "only zeros: every q returns +0",
+      "sketch": "01 20 10 05",
+      "quantiles": [
+        "0x0.0p0", "0x1.999999999999ap-4", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1",
+        "0x1.ccccccccccccdp-1", "0x1.0p0"
+      ],
+      "expect": {
+        "count": "5",
+        "accuracy": "0x1.47ab48ae45954p-7",
+        "values": [
+          "0x0.0p0", "0x0.0p0", "0x0.0p0", "0x0.0p0", "0x0.0p0", "0x0.0p0", "0x0.0p0"
+        ]
+      }
+    },
+    {
+      "id": "query/negative-only",
+      "op": "query",
+      "note": "only negative values: the walk starts at the highest index",
+      "sketch": "01 08 10 04 00 07 72 b9 1c 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.999999999999ap-4", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1",
+        "0x1.ccccccccccccdp-1", "0x1.0p0"
+      ],
+      "expect": {
+        "count": "4",
+        "accuracy": "0x1.47ab48ae45954p-7",
+        "values": [
+          "-0x1.f5193b9f3500cp9", "-0x1.f5193b9f3500cp9", "-0x1.f5193b9f3500cp9",
+          "-0x1.91ea9fe94bae3p6", "-0x1.425d8f7a6703ep3", "-0x1.425d8f7a6703ep3",
+          "-0x1.028f56915c8b3p0"
+        ]
+      }
+    },
+    {
+      "id": "query/walk-order",
+      "op": "query",
+      "note": "-100, -1, 0, 1, 100: negative store from the top, zero, positive store from the bottom",
+      "sketch": "01 2a 10 01 02 00 08 e5 00 02 00 08 e5 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1", "0x1.0p0"
+      ],
+      "expect": {
+        "count": "5",
+        "accuracy": "0x1.47ab48ae45954p-7",
+        "values": [
+          "-0x1.91ea9fe94bae3p6", "-0x1.028f56915c8b3p0", "0x0.0p0", "0x1.028f56915c8b3p0",
+          "0x1.91ea9fe94bae3p6"
+        ]
+      }
+    },
+    {
+      "id": "query/two-values-median",
+      "op": "query",
+      "note": "N = 2, q = 0.5: rank 0.5 stops at the first bucket",
+      "sketch": "01 02 10 02 00 08 e5 00",
+      "quantiles": [
+        "0x1.0p-1", "0x1.0000000000001p-1", "0x1.0p0"
+      ],
+      "expect": {
+        "count": "2",
+        "accuracy": "0x1.47ab48ae45954p-7",
+        "values": [
+          "0x1.028f56915c8b3p0", "0x1.028f56915c8b3p0", "0x1.91ea9fe94bae3p6"
+        ]
+      }
+    },
+    {
+      "id": "query/rank-exactly-on-a-boundary",
+      "op": "query",
+      "note": "N = 5 with counts 2, 3: q = 0.25 gives rank 1.0, still the first bucket; q = 0.5 gives rank 2.0, the second",
+      "sketch": "01 02 10 02 00 08 e5 02 09",
+      "quantiles": [
+        "0x1.0p-2", "0x1.0p-1"
+      ],
+      "expect": {
+        "count": "5",
+        "accuracy": "0x1.47ab48ae45954p-7",
+        "values": [
+          "0x1.028f56915c8b3p0", "0x1.91ea9fe94bae3p6"
+        ]
+      }
+    },
+    {
+      "id": "query/ladder-m1",
+      "op": "query",
+      "note": "the fixed spread of values at m=1",
+      "sketch": "01 2a 01 02 09 c3 22 0c 32 80 85 15 10 00 04 c0 01 49 b8 03 02 80 00 00 03 05 0c 05 60 8a 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.999999999999ap-4", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1",
+        "0x1.ccccccccccccdp-1", "0x1.0p0"
+      ],
+      "expect": {
+        "count": "16",
+        "accuracy": "0x1.44e981cc22f74p-3",
+        "values": [
+          "-0x1.fffffffffffffp1023", "-0x1.8355385bce02bp1", "0x0.0p0", "0x1.0a1bbbb92278ap-10",
+          "0x1.1942eb80a047cp1", "0x1.c7cf7259f2c47p16", "0x1.fffffffffffffp1023"
+        ]
+      }
+    },
+    {
+      "id": "query/ladder-m2",
+      "op": "query",
+      "note": "the fixed spread of values at m=2",
+      "sketch": "01 2a 02 02 09 85 45 0d 64 20 16 ae 80 01 90 00 74 c0 24 b4 03 02 80 00 00 03 09 0d 0b 80 29 02 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.999999999999ap-4", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1",
+        "0x1.ccccccccccccdp-1", "0x1.0p0"
+      ],
+      "expect": {
+        "count": "16",
+        "accuracy": "0x1.46fb947945ccp-4",
+        "values": [
+          "-0x1.fffffffffffffp1023", "-0x1.a79e60b71b44bp1", "0x0.0p0", "0x1.f003094559993p-11",
+          "0x1.0620d146661bep1", "0x1.f282daf2b8091p16", "0x1.fffffffffffffp1023"
+        ]
+      }
+    },
+    {
+      "id": "query/ladder-m4",
+      "op": "query",
+      "note": "the fixed spread of values at m=4",
+      "sketch": "01 2a 04 02 09 8b 8a 01 0e ca c0 58 68 05 1c 00 13 40 1d 70 12 b6 03 02 80 00 00 03 11 0e 17 00 a6 08 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.999999999999ap-4", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1",
+        "0x1.ccccccccccccdp-1", "0x1.0p0"
+      ],
+      "expect": {
+        "count": "16",
+        "accuracy": "0x1.47815e8f28714p-5",
+        "values": [
+          "-0x1.fffffffffffffp1023", "-0x1.b9f703f9e2737p1", "0x0.0p0", "0x1.02bf2591786a9p-10",
+          "0x1.f8e8a1c882458p0", "0x1.e01d15b6bd7b8p16", "0x1.fffffffffffffp1023"
+        ]
+      }
+    },
+    {
+      "id": "query/ladder-m8",
+      "op": "query",
+      "note": "the fixed spread of values at m=8",
+      "sketch": "01 2a 08 02 09 97 94 02 0f 95 01 64 21 2b 00 02 70 02 58 07 3c 09 b5 03 02 80 00 00 03 23 0f 30 00 98 22 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.999999999999ap-4", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1",
+        "0x1.ccccccccccccdp-1", "0x1.0p0"
+      ],
+      "expect": {
+        "count": "16",
+        "accuracy": "0x1.47a2e5a063f17p-6",
+        "values": [
+          "-0x1.fe82c22dc28d8p1023", "-0x1.c329e933be81dp1", "0x0.0p0", "0x1.0821cfb072f7ep-10",
+          "0x1.01b5741e5545p1", "0x1.ea1b3ee87f9c5p16", "0x1.fe82c22dc28d8p1023"
+        ]
+      }
+    },
+    {
+      "id": "query/ladder-m16",
+      "op": "query",
+      "note": "the fixed spread of values at m=16",
+      "sketch": "01 2a 10 02 09 ad a8 04 10 2b 03 90 85 59 01 21 00 50 00 d6 01 9f 84 b6 03 02 80 00 00 03 45 10 60 00 62 8a 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.999999999999ap-4", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1",
+        "0x1.ccccccccccccdp-1", "0x1.0p0"
+      ],
+      "expect": {
+        "count": "16",
+        "accuracy": "0x1.47ab48ae45954p-7",
+        "values": [
+          "-0x1.fffffffffffffp1023", "-0x1.bebdd6f5f46e3p1", "0x0.0p0", "0x1.058b0b63a2f41p-10",
+          "0x1.fe5d9bc37e8dp0", "0x1.e54d755cf4d22p16", "0x1.fffffffffffffp1023"
+        ]
+      }
+    },
+    {
+      "id": "query/ladder-m32",
+      "op": "query",
+      "note": "the fixed spread of values at m=32",
+      "sketch": "01 2a 20 02 09 db d0 08 11 57 06 44 16 ca 0a 20 02 00 0a a0 75 00 50 42 b6 03 02 80 00 00 03 8b 01 11 c2 00 88 29 02 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.999999999999ap-4", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1",
+        "0x1.ccccccccccccdp-1", "0x1.0p0"
+      ],
+      "expect": {
+        "count": "16",
+        "accuracy": "0x1.47ad61865a83fp-8",
+        "values": [
+          "-0x1.fffffffffffffp1023", "-0x1.c0ff693ae39b8p1", "0x0.0p0", "0x1.06dd2e72e4e9fp-10",
+          "0x1.0078b7dd8ad26p1", "0x1.e2e6750b0253ep16", "0x1.fffffffffffffp1023"
+        ]
+      }
+    },
+    {
+      "id": "query/ladder-m64",
+      "op": "query",
+      "note": "the fixed spread of values at m=64",
+      "sketch": "01 2a 40 02 09 b5 a1 11 12 ae 0c 14 59 58 56 40 22 00 41 01 6c 1d 20 28 21 b6 03 02 80 00 00 03 95 02 12 84 01 24 a6 08 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.999999999999ap-4", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1",
+        "0x1.ccccccccccccdp-1", "0x1.0p0"
+      ],
+      "expect": {
+        "count": "16",
+        "accuracy": "0x1.47ade7bda992ep-9",
+        "values": [
+          "-0x1.ffe3b068a4e9fp1023", "-0x1.bfe17c801716bp1", "0x0.0p0", "0x1.0635c9b3e392ap-10",
+          "0x1.ffaaca75bd5d5p0", "0x1.e1b2f1705df79p16", "0x1.ffe3b068a4e9fp1023"
+        ]
+      }
+    },
+    {
+      "id": "query/ladder-m128",
+      "op": "query",
+      "note": "the fixed spread of values at m=128",
+      "sketch": "01 2a 80 01 02 09 e9 c2 22 13 5d 19 50 64 e1 b2 02 28 02 30 28 80 5b 07 10 94 50 b6 03 02 80 00 00 03 ab 04 13 0a 03 98 98 22 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.999999999999ap-4", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1",
+        "0x1.ccccccccccccdp-1", "0x1.0p0"
+      ],
+      "expect": {
+        "count": "16",
+        "accuracy": "0x1.47ae094b920afp-10",
+        "values": [
+          "-0x1.fffffffffffffp1023", "-0x1.c0712ab7b22dp1", "0x0.0p0", "0x1.05e2171864777p-10",
+          "0x1.00277790d9885p1", "0x1.e24d78f9ba6bfp16", "0x1.fffffffffffffp1023"
+        ]
+      }
+    },
+    {
+      "id": "query/ladder-m256",
+      "op": "query",
+      "note": "the fixed spread of values at m=256",
+      "sketch": "01 2a 80 02 02 09 d1 85 45 14 bb 32 50 91 85 96 15 90 22 00 07 05 f0 d6 01 09 4a 58 b6 03 02 80 00 00 03 d5 08 14 14 06 70 62 8a 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.999999999999ap-4", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1",
+        "0x1.ccccccccccccdp-1", "0x1.0p0"
+      ],
+      "expect": {
+        "count": "16",
+        "accuracy": "0x1.47ae11af0d6edp-11",
+        "values": [
+          "-0x1.fffffffffffffp1023", "-0x1.c029817aa90bap1", "0x0.0p0", "0x1.060c0b3ec03ep-10",
+          "0x1.fffd1132dea82p0", "0x1.e200668a7a38cp16", "0x1.fffffffffffffp1023"
+        ]
+      }
+    },
+    {
+      "id": "query/ladder-m512",
+      "op": "query",
+      "note": "the fixed spread of values at m=512",
+      "sketch": "01 2a 80 04 02 09 a1 8b 8a 01 15 77 65 60 45 16 b2 ac 00 2a 02 e0 a0 00 c0 75 80 04 25 5c b6 03 02 80 00 00 03 ab 11 15 29 0c e0 89 29 02 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.999999999999ap-4", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1",
+        "0x1.ccccccccccccdp-1", "0x1.0p0"
+      ],
+      "expect": {
+        "count": "16",
+        "accuracy": "0x1.47ae13c7ec1ebp-12",
+        "values": [
+          "-0x1.fffffffffffffp1023", "-0x1.c005acda898c1p1", "0x0.0p0", "0x1.06210552deb5dp-10",
+          "0x1.001306a3be4afp1", "0x1.e226fc1aacbecp16", "0x1.fffffffffffffp1023"
+        ]
+      }
+    },
+    {
+      "id": "query/ladder-m1024",
+      "op": "query",
+      "note": "the fixed spread of values at m=1024",
+      "sketch": "01 2a 80 08 02 09 c1 96 94 02 16 ee ca 00 16 59 88 65 05 a4 22 00 1d 14 80 70 1d 50 82 12 5a b6 03 02 80 00 00 03 d5 22 16 52 18 c0 27 a6 08 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.999999999999ap-4", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1",
+        "0x1.ccccccccccccdp-1", "0x1.0p0"
+      ],
+      "expect": {
+        "count": "16",
+        "accuracy": "0x1.47ae144e23eabp-13",
+        "values": [
+          "-0x1.fff89301f70ap1023", "-0x1.bff3c28a466e3p1", "0x0.0p0", "0x1.062b825d0c03fp-10",
+          "0x1.0008c94206c9ap1", "0x1.e23a46e2fd52p16", "0x1.fff89301f70ap1023"
+        ]
+      }
+    },
+    {
+      "id": "query/ladder-m2048",
+      "op": "query",
+      "note": "the fixed spread of values at m=2048",
+      "sketch": "01 2a 80 10 02 09 81 ad a8 04 17 dc 95 81 58 64 61 2c 2b 60 2a 02 b0 83 02 30 5c 07 2c 41 09 5b b6 03 02 80 00 00 03 a9 45 17 a5 30 80 9f 98 22 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.999999999999ap-4", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1",
+        "0x1.ccccccccccccdp-1", "0x1.0p0"
+      ],
+      "expect": {
+        "count": "16",
+        "accuracy": "0x1.47ae146fb1108p-14",
+        "values": [
+          "-0x1.fffffffffffffp1023", "-0x1.bffcb869e999fp1", "0x0.0p0", "0x1.06264443541ddp-10",
+          "0x1.0003aa91275dap1", "0x1.e243ec472c85fp16", "0x1.fffffffffffffp1023"
+        ]
+      }
+    },
+    {
+      "id": "query/ladder-m4096",
+      "op": "query",
+      "note": "the fixed spread of values at m=4096",
+      "sketch": "01 2a 80 20 02 09 83 da d0 08 18 ba 2b 03 62 91 85 63 59 01 a7 22 00 78 50 00 0c d7 01 97 a0 84 5b b6 03 02 80 00 00 03 d1 8a 01 18 4b 61 00 7e 62 8a 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.999999999999ap-4", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1",
+        "0x1.ccccccccccccdp-1", "0x1.0p0"
+      ],
+      "expect": {
+        "count": "16",
+        "accuracy": "0x1.47ae147817197p-15",
+        "values": [
+          "-0x1.fffdb2102144ep1023", "-0x1.c0013359bbfd4p1", "0x0.0p0", "0x1.0623a53677b26p-10",
+          "0x1.00011b38b7322p1", "0x1.e23f19c6765a9p16", "0x1.fffdb2102144ep1023"
+        ]
+      }
+    },
+    {
+      "id": "query/ladder-m8192",
+      "op": "query",
+      "note": "the fixed spread of values at m=8192",
+      "sketch": "01 2a 80 40 02 09 87 b4 a1 11 19 75 57 06 8c 45 16 1a cb 0a 78 2a 02 10 0f 0a 40 c3 75 c0 4b 50 c2 5b b6 03 02 80 00 00 03 a1 95 02 19 96 c2 00 fc 89 29 02 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.999999999999ap-4", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1",
+        "0x1.ccccccccccccdp-1", "0x1.0p0"
+      ],
+      "expect": {
+        "count": "16",
+        "accuracy": "0x1.47ae147a306e5p-16",
+        "values": [
+          "-0x1.fffffffffffffp1023", "-0x1.bffef5ed4abdp1", "0x0.0p0", "0x1.0624f4c39bebcp-10",
+          "0x1.ffffa718fe1b7p0", "0x1.e241831329ffap16", "0x1.fffffffffffffp1023"
+        ]
+      }
+    },
+    {
+      "id": "query/ladder-m16384",
+      "op": "query",
+      "note": "the fixed spread of values at m=16384",
+      "sketch": "01 2a 80 80 01 02 09 8d e8 c2 22 1a ea ae 0c 34 16 59 d8 58 56 00 a8 22 00 e2 41 01 d4 70 1d 00 26 28 a1 5b b6 03 02 80 00 00 03 c3 aa 04 1a 2e 85 01 f0 27 a6 08 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.999999999999ap-4", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1",
+        "0x1.ccccccccccccdp-1", "0x1.0p0"
+      ],
+      "expect": {
+        "count": "16",
+        "accuracy": "0x1.47ae147ab26f5p-17",
+        "values": [
+          "-0x1.fffef9c349fa3p1023", "-0x1.c00014a6615f7p1", "0x0.0p0", "0x1.06244cfeb74c8p-10",
+          "0x1.000077643e8fbp1", "0x1.e2404e6fe64abp16", "0x1.fffef9c349fa3p1023"
+        ]
+      }
+    },
+    {
+      "id": "query/ladder-m32768",
+      "op": "query",
+      "note": "the fixed spread of values at m=32768",
+      "sketch": "01 2a 80 80 02 02 09 99 d0 85 45 1b d5 5d 19 d8 58 64 a1 c6 b2 02 82 2a 02 50 3c 28 00 36 5c 07 00 13 94 d0 5b b6 03 02 80 00 00 03 85 d5 08 1b 5c 0a 03 d0 9f 98 22 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.999999999999ap-4", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1",
+        "0x1.ccccccccccccdp-1", "0x1.0p0"
+      ],
+      "expect": {
+        "count": "16",
+        "accuracy": "0x1.47ae147ad2c5ap-18",
+        "values": [
+          "-0x1.ffff9d9a692dap1023", "-0x1.bfff854a8d8dfp1", "0x0.0p0", "0x1.0624a0e194fcp-10",
+          "0x1.00002578c7aa3p1", "0x1.e240e8c24dad5p16", "0x1.ffff9d9a692dap1023"
+        ]
+      }
+    },
+    {
+      "id": "query/general-m3",
+      "op": "query",
+      "note": "the fixed spread at a factor off the ladder",
+      "sketch": "01 2a 03 02 09 c9 67 0d 97 60 21 03 81 02 e0 00 ae 80 37 8e 05 02 80 00 00 03 0d 0d 11 40 3e 03 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.999999999999ap-4", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1",
+        "0x1.ccccccccccccdp-1", "0x1.0p0"
+      ],
+      "expect": {
+        "count": "16",
+        "accuracy": "0x1.b47e2db98afe9p-5",
+        "values": [
+          "-0x1.fffffffffffffp1023", "-0x1.b3d70f572e6b7p1", "0x0.0p0", "0x1.0d2390af7d715p-10",
+          "0x1.ff5e2c97da187p0", "0x1.cd00598cb7247p16", "0x1.fffffffffffffp1023"
+        ]
+      }
+    },
+    {
+      "id": "query/general-m100",
+      "op": "query",
+      "note": "the fixed spread at a factor off the ladder",
+      "sketch": "01 2a 64 02 09 99 fc 1a 12 d0 13 30 0b ed 86 c0 35 00 f6 01 fc 2d b0 ce f3 cc 05 02 80 00 00 03 b1 03 12 5f 02 9c 83 0d 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.999999999999ap-4", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1",
+        "0x1.ccccccccccccdp-1", "0x1.0p0"
+      ],
+      "expect": {
+        "count": "16",
+        "accuracy": "0x1.a36e173cf925dp-10",
+        "values": [
+          "-0x1.fffffffffffffp1023", "-0x1.c00419b0021a1p1", "0x0.0p0", "0x1.064a0d736f3dep-10",
+          "0x1.ffd255a40aab8p0", "0x1.e209857f6b023p16", "0x1.fffffffffffffp1023"
+        ]
+      }
+    },
+    {
+      "id": "query/general-m12345",
+      "op": "query",
+      "note": "the fixed spread at a factor off the ladder",
+      "sketch": "01 2a b9 60 02 09 e9 bd 81 1a 19 7b 8e 09 fe 1f 25 e3 43 10 98 43 03 80 28 0f c0 76 b1 c0 90 ee e3 26 98 05 02 80 00 00 03 e9 a1 03 19 3d 25 01 f8 28 42 03 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.999999999999ap-4", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1",
+        "0x1.ccccccccccccdp-1", "0x1.0p0"
+      ],
+      "expect": {
+        "count": "16",
+        "accuracy": "0x1.b2e3acf0b5ce8p-17",
+        "values": [
+          "-0x1.fffffffffffffp1023", "-0x1.c000c101b358p1", "0x0.0p0", "0x1.06246c58d074cp-10",
+          "0x1.00004ee608197p1", "0x1.e2416e2080cddp16", "0x1.fffffffffffffp1023"
+        ]
+      }
+    },
+    {
+      "id": "query/general-m32767",
+      "op": "query",
+      "note": "the fixed spread at a factor off the ladder",
+      "sketch": "01 2a ff ff 01 02 09 d7 ad 85 45 1b a3 5d 19 10 16 64 21 c1 b2 02 7e 2a 02 00 3c 28 00 27 5c 07 d8 f1 93 70 54 b6 03 02 80 00 00 03 81 d5 08 1b 57 0a 03 98 5a 98 22 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.999999999999ap-4", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1",
+        "0x1.ccccccccccccdp-1", "0x1.0p0"
+      ],
+      "expect": {
+        "count": "16",
+        "accuracy": "0x1.47b0a3dc0f51cp-18",
+        "values": [
+          "-0x1.ffffb4dbdb6cfp1023", "-0x1.c0008b9c762e6p1", "0x0.0p0", "0x1.0624e6373648p-10",
+          "0x1.000040af69ebap1", "0x1.e24078886d8eap16", "0x1.ffffb4dbdb6cfp1023"
+        ]
+      }
+    },
+    {
+      "id": "query/top-bucket-m1",
+      "op": "query",
+      "note": "the largest finite double, both signs: the reported value must be finite",
+      "sketch": "01 0a 01 01 d4 22 00 01 d4 22 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.0p0"
+      ],
+      "expect": {
+        "count": "2",
+        "accuracy": "0x1.44e981cc22f74p-3",
+        "values": [
+          "-0x1.fffffffffffffp1023", "0x1.fffffffffffffp1023"
+        ]
+      }
+    },
+    {
+      "id": "query/top-bucket-m2",
+      "op": "query",
+      "note": "the largest finite double, both signs: the reported value must be finite",
+      "sketch": "01 0a 02 01 a8 45 00 01 a8 45 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.0p0"
+      ],
+      "expect": {
+        "count": "2",
+        "accuracy": "0x1.46fb947945ccp-4",
+        "values": [
+          "-0x1.fffffffffffffp1023", "0x1.fffffffffffffp1023"
+        ]
+      }
+    },
+    {
+      "id": "query/top-bucket-m4",
+      "op": "query",
+      "note": "the largest finite double, both signs: the reported value must be finite",
+      "sketch": "01 0a 04 01 d0 8a 01 00 01 d0 8a 01 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.0p0"
+      ],
+      "expect": {
+        "count": "2",
+        "accuracy": "0x1.47815e8f28714p-5",
+        "values": [
+          "-0x1.fffffffffffffp1023", "0x1.fffffffffffffp1023"
+        ]
+      }
+    },
+    {
+      "id": "query/top-bucket-m8",
+      "op": "query",
+      "note": "the largest finite double, both signs: the reported value must be finite",
+      "sketch": "01 0a 08 01 a0 95 02 00 01 a0 95 02 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.0p0"
+      ],
+      "expect": {
+        "count": "2",
+        "accuracy": "0x1.47a2e5a063f17p-6",
+        "values": [
+          "-0x1.fe82c22dc28d8p1023", "0x1.fe82c22dc28d8p1023"
+        ]
+      }
+    },
+    {
+      "id": "query/top-bucket-m16",
+      "op": "query",
+      "note": "the largest finite double, both signs: the reported value must be finite",
+      "sketch": "01 0a 10 01 c2 aa 04 00 01 c2 aa 04 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.0p0"
+      ],
+      "expect": {
+        "count": "2",
+        "accuracy": "0x1.47ab48ae45954p-7",
+        "values": [
+          "-0x1.fffffffffffffp1023", "0x1.fffffffffffffp1023"
+        ]
+      }
+    },
+    {
+      "id": "query/top-bucket-m32",
+      "op": "query",
+      "note": "the largest finite double, both signs: the reported value must be finite",
+      "sketch": "01 0a 20 01 84 d5 08 00 01 84 d5 08 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.0p0"
+      ],
+      "expect": {
+        "count": "2",
+        "accuracy": "0x1.47ad61865a83fp-8",
+        "values": [
+          "-0x1.fffffffffffffp1023", "0x1.fffffffffffffp1023"
+        ]
+      }
+    },
+    {
+      "id": "query/top-bucket-m64",
+      "op": "query",
+      "note": "the largest finite double, both signs: the reported value must be finite",
+      "sketch": "01 0a 40 01 88 aa 11 00 01 88 aa 11 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.0p0"
+      ],
+      "expect": {
+        "count": "2",
+        "accuracy": "0x1.47ade7bda992ep-9",
+        "values": [
+          "-0x1.ffe3b068a4e9fp1023", "0x1.ffe3b068a4e9fp1023"
+        ]
+      }
+    },
+    {
+      "id": "query/top-bucket-m3",
+      "op": "query",
+      "note": "the largest finite double, both signs: the reported value must be finite",
+      "sketch": "01 0a 03 01 fc 67 00 01 fc 67 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.0p0"
+      ],
+      "expect": {
+        "count": "2",
+        "accuracy": "0x1.b47e2db98afe9p-5",
+        "values": [
+          "-0x1.fffffffffffffp1023", "0x1.fffffffffffffp1023"
+        ]
+      }
+    },
+    {
+      "id": "query/top-bucket-m1000",
+      "op": "query",
+      "note": "the largest finite double, both signs: the reported value must be finite",
+      "sketch": "01 0a e8 07 01 ac e1 8e 02 00 01 ac e1 8e 02 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.0p0"
+      ],
+      "expect": {
+        "count": "2",
+        "accuracy": "0x1.4f8b585e2c9f8p-13",
+        "values": [
+          "-0x1.ffebf5b64b311p1023", "0x1.ffebf5b64b311p1023"
+        ]
+      }
+    },
+    {
+      "id": "query/top-bucket-m32768",
+      "op": "query",
+      "note": "the largest finite double, both signs: the reported value must be finite",
+      "sketch": "01 0a 80 80 02 01 aa a4 a8 45 00 01 aa a4 a8 45 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.0p0"
+      ],
+      "expect": {
+        "count": "2",
+        "accuracy": "0x1.47ae147ad2c5ap-18",
+        "values": [
+          "-0x1.ffff9d9a692dap1023", "0x1.ffff9d9a692dap1023"
+        ]
+      }
+    },
+    {
+      "id": "query/bottom-bucket-m1",
+      "op": "query",
+      "note": "the smallest value above the zero threshold, both signs",
+      "sketch": "01 0a 01 01 c9 22 00 01 c9 22 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.0p0"
+      ],
+      "expect": {
+        "count": "2",
+        "accuracy": "0x1.44e981cc22f74p-3",
+        "values": [
+          "-0x1.77b8e685746e8p-1022", "0x1.77b8e685746e8p-1022"
+        ]
+      }
+    },
+    {
+      "id": "query/bottom-bucket-m16",
+      "op": "query",
+      "note": "the smallest value above the zero threshold, both signs",
+      "sketch": "01 0a 10 01 b5 a9 04 00 01 b5 a9 04 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.0p0"
+      ],
+      "expect": {
+        "count": "2",
+        "accuracy": "0x1.47ab48ae45954p-7",
+        "values": [
+          "-0x1.06d712c6aacbap-1022", "0x1.06d712c6aacbap-1022"
+        ]
+      }
+    },
+    {
+      "id": "query/bottom-bucket-m32768",
+      "op": "query",
+      "note": "the smallest value above the zero threshold, both signs",
+      "sketch": "01 0a 80 80 02 01 a1 fa 96 45 00 01 a1 fa 96 45 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.0p0"
+      ],
+      "expect": {
+        "count": "2",
+        "accuracy": "0x1.47ae147ad2c5ap-18",
+        "values": [
+          "-0x1.00007c247804ap-1022", "0x1.00007c247804ap-1022"
+        ]
+      }
+    },
+    {
+      "id": "query/total-above-2-pow-53-last-bucket",
+      "op": "query",
+      "note": "N - 1 = 2^54 + 2 is exact, but the final running total 2^54 + 3 rounds down to it, so at q = 1 no bucket exceeds the rank and the walk falls back to its last bucket",
+      "sketch": "01 02 10 02 00 09 58 01 37 01 00 00 00 00 00 40 00 00 00 00 00 00 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.0p-1", "0x1.0p0"
+      ],
+      "expect": {
+        "count": "18014398509481987",
+        "accuracy": "0x1.47ab48ae45954p-7",
+        "values": [
+          "0x1.028f56915c8b3p0", "0x1.028f56915c8b3p0", "0x1.f5193b9f3500cp9"
+        ]
+      }
+    },
+    {
+      "id": "query/total-above-2-pow-53-zero-last",
+      "op": "query",
+      "note": "the same fallback when the zero count is the last part of the walk",
+      "sketch": "01 30 10 01 01 00 37 02 00 00 00 00 00 40",
+      "quantiles": [
+        "0x1.0p0"
+      ],
+      "expect": {
+        "count": "18014398509481987",
+        "accuracy": "0x1.47ab48ae45954p-7",
+        "values": [
+          "0x0.0p0"
+        ]
+      }
+    },
+    {
+      "id": "query/total-above-2-pow-53-negative-last",
+      "op": "query",
+      "note": "the same fallback when the walk ends inside the negative store",
+      "sketch": "01 08 10 02 00 09 58 01 37 00 00 00 00 00 00 80 00 00 00 00 00 00 20",
+      "quantiles": [
+        "0x1.0p0"
+      ],
+      "expect": {
+        "count": "18014398509481987",
+        "accuracy": "0x1.47ab48ae45954p-7",
+        "values": [
+          "-0x1.028f56915c8b3p0"
+        ]
+      }
+    },
+    {
+      "id": "query/total-2-pow-63-minus-1",
+      "op": "query",
+      "note": "the largest total, 2^63 - 1, in 128 buckets and the zero count",
+      "sketch": "01 22 10 7f 80 01 00 06 a1 18 8a 62 28 8a a1 28 86 a2 18 8a 06 62 28 8a a1 28 86 a2 18 8a 62 28 8a 06 a1 28 86 62 28 8a a1 28 86 a2 18 8a 06 62 28 8a a1 28 86 a2 18 8a 62 28 8a 06 a1 28 86 a2 18 8a a1 28 86 a2 18 8a 06 62 28 8a a1 28 86 a2 18 8a 62 28 8a 06 a1 28 86 a2 18 8a 62 28 86 a2 18 8a 06 62 28 8a a1 28 86 a2 18 8a 62 28 02 38 fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff 38 fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff 38 fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff 38 fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff 38 fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff 38 fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff 38 fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff 38 fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff",
+      "quantiles": [
+        "0x0.0p0", "0x1.999999999999ap-4", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1",
+        "0x1.ccccccccccccdp-1", "0x1.0p0"
+      ],
+      "expect": {
+        "count": "9223372036854775807",
+        "accuracy": "0x1.47ab48ae45954p-7",
+        "values": [
+          "0x0.0p0", "0x1.fc03834a0e3a3p11", "0x1.02605fa9218f5p32", "0x1.02317148b9c4p64",
+          "0x1.02028b6e98807p96", "0x1.fefd49d33944ap114", "0x1.0010ea400b124p127"
+        ]
+      }
+    },
+    {
+      "id": "query/large-counts",
+      "op": "query",
+      "note": "counts of 2^40 and 3 x 2^40",
+      "sketch": "01 02 10 02 00 06 21 2a ff ff ff ff ff fc ff ff ff ff 0b",
+      "quantiles": [
+        "0x0.0p0", "0x1.0p-2", "0x1.fffffffffffffp-3", "0x1.0p-1", "0x1.0p0"
+      ],
+      "expect": {
+        "count": "4398046511104",
+        "accuracy": "0x1.47ab48ae45954p-7",
+        "values": [
+          "0x1.028f56915c8b3p0", "0x1.028f56915c8b3p0", "0x1.028f56915c8b3p0", "0x1.fe5d9bc37e8dp0",
+          "0x1.fe5d9bc37e8dp0"
+        ]
+      }
+    },
+    {
+      "id": "query/integers-1-to-100",
+      "op": "query",
+      "note": "the integers 1 to 100 at 1%",
+      "sketch": "01 02 10 55 00 06 e1 e4 28 c8 51 14 c5 40 0c c2 20 08 02 9a 55 55 11 01 25 02 00 00 00 00 00 00 01 00 22 01 a9 76 01 0f",
+      "quantiles": [
+        "0x0.0p0", "0x1.47ae147ae147bp-7", "0x1.999999999999ap-5", "0x1.999999999999ap-4",
+        "0x1.0p-2", "0x1.0p-1", "0x1.8p-1", "0x1.ccccccccccccdp-1", "0x1.e666666666666p-1",
+        "0x1.fae147ae147aep-1", "0x1.ff7ced916872bp-1", "0x1.0p0"
+      ],
+      "expect": {
+        "count": "100",
+        "accuracy": "0x1.47ab48ae45954p-7",
+        "values": [
+          "0x1.028f56915c8b3p0", "0x1.028f56915c8b3p0", "0x1.4029f605b5affp2",
+          "0x1.425d8f7a6703ep3", "0x1.8c7210088d4bp4", "0x1.8f2bf1b734b85p5", "0x1.29bf3fddf7413p6",
+          "0x1.6477cc3976dcp6", "0x1.7a82bdbb28631p6", "0x1.89f540f7ccb1ep6", "0x1.89f540f7ccb1ep6",
+          "0x1.91ea9fe94bae3p6"
+        ]
+      }
+    }
+  ]
+}

@@ -1,5 +1,6 @@
 package com.dimensionalstrategy.eulersketch;
 
+import com.dimensionalstrategy.eulersketch.MalformedSketchException.Reason;
 import java.util.Objects;
 import java.util.function.IntFunction;
 
@@ -270,23 +271,23 @@ final class Codec {
     Reader in = new Reader(bytes);
     int version = in.readByte();
     if (version != VERSION) {
-      throw new MalformedSketchException("unsupported version " + version);
+      throw new MalformedSketchException(Reason.VERSION, "unsupported version " + version);
     }
     int flags = in.readByte();
     if ((flags & FLAG_DOUBLE_COUNTS) != 0) {
-      throw new MalformedSketchException("flag bit 0 (double counts) is not supported in v1");
+      throw new MalformedSketchException(Reason.RESERVED_FLAG, "flag bit 0 (double counts) is not supported in v1");
     }
     if ((flags & FLAGS_RESERVED) != 0) {
-      throw new MalformedSketchException("reserved flag bit 6 or 7 is set");
+      throw new MalformedSketchException(Reason.RESERVED_FLAG, "reserved flag bit 6 or 7 is set");
     }
     int posCode = (flags >> 1) & 3;
     int negCode = (flags >> 3) & 3;
     if (posCode == 3 || negCode == 3) {
-      throw new MalformedSketchException("store code 3 is reserved");
+      throw new MalformedSketchException(Reason.STORE_CODE, "store code 3 is reserved");
     }
     long m = in.readVarint();
     if (m == 0 || Long.compareUnsigned(m, EulerSketch.MAX_SCALING_FACTOR) > 0) {
-      throw new MalformedSketchException(
+      throw new MalformedSketchException(Reason.FACTOR_RANGE,
           "scaling factor must be from 1 to 32768, got " + Long.toUnsignedString(m));
     }
 
@@ -294,10 +295,10 @@ final class Codec {
     if ((flags & FLAG_ZERO_COUNT) != 0) {
       long zero = in.readVarint();
       if (zero == 0) {
-        throw new MalformedSketchException("zero count is present but 0");
+        throw new MalformedSketchException(Reason.EMPTY_PART, "zero count is present but 0");
       }
       if (Long.compareUnsigned(zero, EulerSketch.MAX_BUCKET_COUNT) > 0) {
-        throw new MalformedSketchException("zero count is 2^56 or more");
+        throw new MalformedSketchException(Reason.COUNT_LIMIT, "zero count is 2^56 or more");
       }
       sketch.zeroCount = zero;
       sketch.total = zero;
@@ -305,7 +306,7 @@ final class Codec {
     readStore(in, posCode, sketch, sketch.positive);
     readStore(in, negCode, sketch, sketch.negative);
     if (in.pos != bytes.length) {
-      throw new MalformedSketchException(
+      throw new MalformedSketchException(Reason.TRAILING_BYTES,
           (bytes.length - in.pos) + " bytes continue after the last part");
     }
     return sketch;
@@ -317,12 +318,12 @@ final class Codec {
     }
     long length = in.readVarint(); // n for dense, k for sparse
     if (length == 0) {
-      throw new MalformedSketchException("a present store has no buckets");
+      throw new MalformedSketchException(Reason.EMPTY_PART, "a present store has no buckets");
     }
     // Every block of 16 values takes at least its width byte, so a larger store can never be
     // complete. Checked before anything is sized or looped by `length`.
     if (Long.compareUnsigned(length, 16L * (in.buf.length - in.pos)) > 0) {
-      throw new MalformedSketchException(
+      throw new MalformedSketchException(Reason.TRUNCATED,
           "a store claims more than 16 times as many buckets as bytes are left");
     }
     long lo = sketch.minIndex();
@@ -346,7 +347,7 @@ final class Codec {
         }
       }
       if (!any) {
-        throw new MalformedSketchException("a dense store's counts are all 0");
+        throw new MalformedSketchException(Reason.DENSE_ALL_ZERO, "a dense store's counts are all 0");
       }
       in.pos = counts.pos;
     } else {
@@ -365,7 +366,7 @@ final class Codec {
         }
         long count = counts.next() + 1;
         if (count > EulerSketch.MAX_BUCKET_COUNT) {
-          throw new MalformedSketchException("bucket count is 2^56 or more");
+          throw new MalformedSketchException(Reason.COUNT_LIMIT, "bucket count is 2^56 or more");
         }
         addBucket(sketch, store, index, count);
       }
@@ -375,19 +376,19 @@ final class Codec {
 
   private static void addBucket(EulerSketch sketch, Store store, long index, long count) {
     if (count > Long.MAX_VALUE - sketch.total) {
-      throw new MalformedSketchException("total count exceeds 2^63 - 1");
+      throw new MalformedSketchException(Reason.TOTAL_OVERFLOW, "total count exceeds 2^63 - 1");
     }
     store.add((int) index, count);
     sketch.total += count;
   }
 
   private static MalformedSketchException indexOutOfRange(long index, long lo, long hi) {
-    return new MalformedSketchException(
+    return new MalformedSketchException(Reason.INDEX_RANGE,
         "bucket index " + index + " is outside the valid range " + lo + " to " + hi);
   }
 
   private static MalformedSketchException endsEarly() {
-    return new MalformedSketchException("the bytes end early");
+    return new MalformedSketchException(Reason.TRUNCATED, "the bytes end early");
   }
 
   private static final class Reader {
@@ -411,14 +412,14 @@ final class Codec {
       for (int j = 0; j < 10; j++) {
         int b = readByte();
         if (j == 9 && (b & 0x7F) > 1) {
-          throw new MalformedSketchException("a varint overflows 64 bits");
+          throw new MalformedSketchException(Reason.VARINT, "a varint overflows 64 bits");
         }
         result |= (long) (b & 0x7F) << (7 * j);
         if ((b & 0x80) == 0) {
           return result;
         }
       }
-      throw new MalformedSketchException("a varint runs past 10 bytes");
+      throw new MalformedSketchException(Reason.VARINT, "a varint runs past 10 bytes");
     }
   }
 
@@ -446,7 +447,7 @@ final class Codec {
       }
       int w = buf[pos] & 0xFF;
       if (w > MAX_WIDTH) {
-        throw new MalformedSketchException("block width " + w + " is above 56");
+        throw new MalformedSketchException(Reason.WIDTH, "block width " + w + " is above 56");
       }
       int dataBytes = (length * w + 7) / 8;
       if (dataBytes > buf.length - pos - 1) {

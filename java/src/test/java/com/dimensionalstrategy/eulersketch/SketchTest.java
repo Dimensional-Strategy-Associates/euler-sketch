@@ -25,6 +25,25 @@ class SketchTest {
     assertThrows(IllegalArgumentException.class, () -> EulerSketch.scalingFactorFor(1.0));
     assertThrows(IllegalArgumentException.class, () -> EulerSketch.scalingFactorFor(Double.NaN));
     assertThrows(IllegalArgumentException.class, () -> EulerSketch.scalingFactorFor(1e-9));
+    // A level's own reported accuracy maps back to that level, for every allowed m, and the
+    // accuracy falls strictly as m grows, so "the smallest m" is well defined.
+    double previous = 1.0;
+    for (int m = 1; m <= 32768; m++) {
+      double a = new EulerSketch(m).relativeAccuracy();
+      assertEquals(a, EulerSketch.accuracyOf(m));
+      assertTrue(a < previous, "accuracy must fall strictly at m=" + m);
+      previous = a;
+      assertEquals(m, EulerSketch.scalingFactorFor(a));
+      if (m > 1) {
+        assertEquals(m, EulerSketch.scalingFactorFor(Math.nextUp(a)));
+      }
+      if (m < 32768) {
+        assertEquals(m + 1, EulerSketch.scalingFactorFor(Math.nextDown(a)));
+      }
+    }
+    final double finest = new EulerSketch(32768).relativeAccuracy();
+    assertThrows(IllegalArgumentException.class, () -> EulerSketch.scalingFactorFor(Math.nextDown(finest)));
+    assertThrows(IllegalArgumentException.class, () -> EulerSketch.scalingFactorFor(Double.MIN_VALUE));
     // The chosen m is at least as accurate as asked, and m − 1 is not.
     for (double a : new double[] {0.2, 0.05, 0.02, 0.01, 0.003, 0.001, 0.00001}) {
       int m = EulerSketch.scalingFactorFor(a);
@@ -169,6 +188,11 @@ class SketchTest {
     assertThrows(IllegalArgumentException.class, () -> s.quantile(-0.01));
     assertThrows(IllegalArgumentException.class, () -> s.quantile(1.01));
     assertFalse(s.quantile(0.0).isPresent());
+    // An invalid q is an error even on an empty sketch, and -0 is a valid 0.
+    assertFalse(s.quantile(-0.0).isPresent());
+    s.add(1.0);
+    assertThrows(IllegalArgumentException.class, () -> s.quantile(Math.nextUp(1.0)));
+    assertTrue(s.quantile(-0.0).isPresent());
   }
 
   @Test
