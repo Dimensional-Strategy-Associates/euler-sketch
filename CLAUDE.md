@@ -8,12 +8,40 @@ EulerSketch is a relative-error quantile sketch with one byte format shared by e
 - Rules in the spec are requirements, not suggestions. The "Exact steps (normative)" bullet under Index mapping, the binary layout, the reader reject rules and the quantile query steps must be followed exactly. Every implementation must produce identical bytes and bit-identical quantile results.
 - Benchmark figures and design rationale in the spec explain decisions; they are not targets to re-litigate. If code and spec disagree, the spec wins. If the spec looks wrong or ambiguous, stop and ask rather than guessing.
 
+## Dependencies
+
+Minimize dependencies on other packages and libraries, in every implementation.
+
+- If only a small piece of something is needed and it is not hard to write, write it in this repository instead of adding a dependency.
+- Some dependencies are unavoidable, such as Spark for the Spark plugin. Those are fine.
+- When it is unclear whether a dependency is worth it, ask John Souza before adding it.
+- The core libraries use only their language's standard library at run time. Test-only tools such as JUnit are the existing exception; do not add more without asking.
+
+## Vocabulary
+
+Three terms name one thing, a sketch's maximum relative error. Use each only where it belongs (see "Accuracy vocabulary" in the spec).
+
+- **Accuracy level:** a whole number from 1 to 16; level L means m = 2^(L − 1) and level 5 (about 1%) is the default. This is what users choose. Every connector function and every ladder class takes a level, never m. Name it `accuracy_level` or `accuracyLevel`, in full.
+- **Accuracy:** the relative error α as a number, such as 0.01.
+- **Scaling factor m:** what the bytes store. It appears only in the format, the codec and the general sketch class.
+
+Never let an API accept a level and a scaling factor in the same position, and never document a level without saying it is not m.
+
 ## Rules that are easy to get wrong
 
 - Use fdlibm 5.3's `log` and `exp` everywhere: `StrictMath.log` and `StrictMath.exp` in Java, a line-for-line port in other languages. Never use the platform math library, fast-math or fused multiply-add.
 - Compute v̂(i) as `exp(i / s) * c`, with `c = (2.0 * gamma) / (gamma + 1.0)` computed once per sketch. Do not use `pow` or bucket-edge comparisons.
 - The scaling factor `m` is stored as a varint and must be 1 to 32,768; buckets use `s = m * 3.125`.
 - Writers produce only canonical bytes: shortest varints, exact block widths, sparse only when strictly smaller than dense.
+- Integers and decimals become doubles through the library's own conversion: the exact value rounded once to the nearest double, ties to even. Connectors call the typed add methods and never use an engine's cast.
+- The text form is standard Base64 with padding on one line. Readers ignore only spaces and line breaks.
+
+## Layout and builds
+
+- One top-level folder per implementation: `java/` (the reference core), `rust/`, `python/`, `spark/`, `trino/`, `postgres/`. The suite is in `conformance/v1/` and the docs in `docs/`.
+- The JVM modules build from the root `pom.xml` with `mvn verify`. The Java core compiles as Java 8 bytecode and its tests must compile and pass on Java 8, so use no newer language feature or API there.
+- CI (`.github/workflows/`) runs the Java core on Java 8, 11, 17, 21 and 25. Add a job for each new implementation.
+- Never publish a package or tag a release. Releases need John Souza's explicit approval.
 
 ## Conformance
 

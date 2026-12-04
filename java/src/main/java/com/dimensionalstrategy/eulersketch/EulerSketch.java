@@ -1,12 +1,21 @@
 package com.dimensionalstrategy.eulersketch;
 
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.util.Objects;
 import java.util.OptionalDouble;
+import java.util.OptionalInt;
 
 /**
  * EulerSketch v1: a relative-error quantile sketch with exact merges and one canonical byte
  * format. This is the general class, which accepts any whole scaling factor m from 1 to 32,768;
- * {@link LadderEulerSketch} restricts m to powers of two.
+ * {@link LadderEulerSketch} is the class most users want, and takes an accuracy level instead.
+ *
+ * <p>Three terms describe one thing, a sketch's maximum relative error (see "Accuracy
+ * vocabulary" in docs/SPEC.md). The <em>scaling factor</em> m is what the bytes store and what
+ * this class takes. The <em>accuracy</em> α is the error itself as a number, such as 0.01. The
+ * <em>accuracy level</em> is a whole number from 1 to 16 that names the ladder of factors that
+ * are powers of two: level L means m = 2^(L − 1), and level 5 is m = 16, about 1%.
  *
  * <p>The arithmetic in this class follows the "Exact steps (normative)" of docs/SPEC.md and must
  * not be rearranged: every implementation has to agree bit for bit. {@code StrictMath.log} and
@@ -131,6 +140,17 @@ public class EulerSketch {
     return (gamma - 1.0) / (gamma + 1.0);
   }
 
+  /**
+   * The accuracy level, 1 to 16, when the scaling factor is on the ladder (a power of two):
+   * level L means m = 2^(L − 1). Empty for any other factor, which has no level. A
+   * {@link LadderEulerSketch} always has one.
+   */
+  public OptionalInt accuracyLevel() {
+    return Integer.bitCount(m) == 1
+        ? OptionalInt.of(Integer.numberOfTrailingZeros(m) + 1)
+        : OptionalInt.empty();
+  }
+
   /** The total number of values counted. */
   public long count() {
     return total;
@@ -188,6 +208,28 @@ public class EulerSketch {
       negative.add(index(magnitude), count);
     }
     total += count;
+  }
+
+  /**
+   * Adds one whole number, as the nearest double to it (ties to even). Engine connectors call
+   * this for integer columns instead of casting.
+   */
+  public void addLong(long value) {
+    add(DoubleConversion.ofLong(value), 1L);
+  }
+
+  /**
+   * Adds one decimal, {@code unscaledValue × 10^(−scale)}, as the nearest double to its exact
+   * value (ties to even). A decimal too large for a double is skipped, as an infinity is.
+   * Engine connectors call this for decimal columns instead of casting.
+   */
+  public void addDecimal(BigInteger unscaledValue, int scale) {
+    add(DoubleConversion.ofDecimal(unscaledValue, scale), 1L);
+  }
+
+  /** Adds one decimal; see {@link #addDecimal(BigInteger, int)}. */
+  public void addDecimal(BigDecimal value) {
+    addDecimal(value.unscaledValue(), value.scale());
   }
 
   /**
@@ -356,6 +398,27 @@ public class EulerSketch {
    */
   public static EulerSketch decode(byte[] bytes) {
     return Codec.decode(bytes, EulerSketch::new);
+  }
+
+  /**
+   * This sketch's text form, for copying between engines and languages: the canonical bytes in
+   * standard Base64 with padding, on one line.
+   *
+   * @throws ArithmeticException if a count has reached 2^56
+   */
+  public String toText() {
+    return SketchText.encode(encode());
+  }
+
+  /**
+   * Reads a sketch from its text form. Spaces and line breaks are ignored; what remains must be
+   * padded standard Base64, and the bytes it holds are then read as {@link #decode} reads them.
+   *
+   * @throws MalformedSketchException if the text is not Base64 or the bytes are not a
+   *     well-formed v1 sketch
+   */
+  public static EulerSketch fromText(CharSequence text) {
+    return decode(SketchText.decode(text));
   }
 
   /** An independent copy of this sketch. */

@@ -1,0 +1,4399 @@
+{
+  "suite": "eulersketch-conformance",
+  "format": 2,
+  "sketch_version": 1,
+  "cases": [
+    {
+      "id": "math/log-one",
+      "op": "log",
+      "note": "log(1) is exactly 0",
+      "x": "0x1.0p0",
+      "expect": {
+        "y": "0x0.0p0"
+      }
+    },
+    {
+      "id": "math/log-one-next-up",
+      "op": "log",
+      "note": "one ulp above 1",
+      "x": "0x1.0000000000001p0",
+      "expect": {
+        "y": "0x1.fffffffffffffp-53"
+      }
+    },
+    {
+      "id": "math/log-one-next-down",
+      "op": "log",
+      "note": "one ulp below 1",
+      "x": "0x1.fffffffffffffp-1",
+      "expect": {
+        "y": "-0x1.0p-53"
+      }
+    },
+    {
+      "id": "math/log-two",
+      "op": "log",
+      "note": "log(2)",
+      "x": "0x1.0p1",
+      "expect": {
+        "y": "0x1.62e42fefa39efp-1"
+      }
+    },
+    {
+      "id": "math/log-half",
+      "op": "log",
+      "note": "log(0.5)",
+      "x": "0x1.0p-1",
+      "expect": {
+        "y": "-0x1.62e42fefa39efp-1"
+      }
+    },
+    {
+      "id": "math/log-ten",
+      "op": "log",
+      "note": "log(10)",
+      "x": "0x1.4p3",
+      "expect": {
+        "y": "0x1.26bb1bbb55516p1"
+      }
+    },
+    {
+      "id": "math/log-e",
+      "op": "log",
+      "note": "the double nearest e",
+      "x": "0x1.5bf0a8b145769p1",
+      "expect": {
+        "y": "0x1.0p0"
+      }
+    },
+    {
+      "id": "math/log-largest",
+      "op": "log",
+      "note": "the largest finite double",
+      "x": "0x1.fffffffffffffp1023",
+      "expect": {
+        "y": "0x1.62e42fefa39efp9"
+      }
+    },
+    {
+      "id": "math/log-smallest-normal",
+      "op": "log",
+      "note": "the smallest normal double",
+      "x": "0x1.0p-1022",
+      "expect": {
+        "y": "-0x1.6232bdd7abcd2p9"
+      }
+    },
+    {
+      "id": "math/log-largest-subnormal",
+      "op": "log",
+      "note": "the largest subnormal double: fdlibm rescales it first",
+      "x": "0x0.fffffffffffffp-1022",
+      "expect": {
+        "y": "-0x1.6232bdd7abcd2p9"
+      }
+    },
+    {
+      "id": "math/log-smallest-subnormal",
+      "op": "log",
+      "note": "the smallest subnormal double",
+      "x": "0x0.0000000000001p-1022",
+      "expect": {
+        "y": "-0x1.74385446d71c3p9"
+      }
+    },
+    {
+      "id": "math/log-sqrt-half",
+      "op": "log",
+      "note": "the double nearest sqrt(1/2), near where fdlibm changes the exponent it splits off",
+      "x": "0x1.6a09e667f3bcdp-1",
+      "expect": {
+        "y": "-0x1.62e42fefa39eep-2"
+      }
+    },
+    {
+      "id": "math/log-sqrt-half-next-up",
+      "op": "log",
+      "note": "one ulp above it",
+      "x": "0x1.6a09e667f3bcep-1",
+      "expect": {
+        "y": "-0x1.62e42fefa39ebp-2"
+      }
+    },
+    {
+      "id": "math/log-sqrt-two",
+      "op": "log",
+      "note": "the double nearest sqrt(2)",
+      "x": "0x1.6a09e667f3bcdp0",
+      "expect": {
+        "y": "0x1.62e42fefa39fp-2"
+      }
+    },
+    {
+      "id": "math/log-sqrt-two-next-down",
+      "op": "log",
+      "note": "one ulp below it",
+      "x": "0x1.6a09e667f3bccp0",
+      "expect": {
+        "y": "0x1.62e42fefa39eep-2"
+      }
+    },
+    {
+      "id": "math/log-near-one-small-f-above",
+      "op": "log",
+      "note": "1 + 2^-21: inside fdlibm's branch for |f| below 2^-20",
+      "x": "0x1.000008p0",
+      "expect": {
+        "y": "0x1.fffff800002abp-22"
+      }
+    },
+    {
+      "id": "math/log-near-one-small-f-below",
+      "op": "log",
+      "note": "1 - 2^-21",
+      "x": "0x1.fffffp-1",
+      "expect": {
+        "y": "-0x1.0000040000155p-21"
+      }
+    },
+    {
+      "id": "math/log-near-one-2-pow-minus-19",
+      "op": "log",
+      "note": "1 + 2^-19: just outside that branch",
+      "x": "0x1.00002p0",
+      "expect": {
+        "y": "0x1.ffffe00002aabp-20"
+      }
+    },
+    {
+      "id": "math/log-gamma-m1",
+      "op": "log",
+      "note": "gamma at m = 1",
+      "x": "0x1.608b71f63c8d4p0",
+      "expect": {
+        "y": "0x1.47ae147ae1479p-2"
+      }
+    },
+    {
+      "id": "math/log-gamma-m1-next-up",
+      "op": "log",
+      "note": "one ulp above it",
+      "x": "0x1.608b71f63c8d5p0",
+      "expect": {
+        "y": "0x1.47ae147ae147cp-2"
+      }
+    },
+    {
+      "id": "math/log-zero-threshold-m1-next-up",
+      "op": "log",
+      "note": "the smallest value m = 1 puts in a bucket",
+      "x": "0x1.608b71f63c8d5p-1022",
+      "expect": {
+        "y": "-0x1.6209c8151c71p9"
+      }
+    },
+    {
+      "id": "math/log-gamma-m2",
+      "op": "log",
+      "note": "gamma at m = 2",
+      "x": "0x1.2c6b355c69097p0",
+      "expect": {
+        "y": "0x1.47ae147ae147cp-3"
+      }
+    },
+    {
+      "id": "math/log-gamma-m2-next-up",
+      "op": "log",
+      "note": "one ulp above it",
+      "x": "0x1.2c6b355c69098p0",
+      "expect": {
+        "y": "0x1.47ae147ae1483p-3"
+      }
+    },
+    {
+      "id": "math/log-zero-threshold-m2-next-up",
+      "op": "log",
+      "note": "the smallest value m = 2 puts in a bucket",
+      "x": "0x1.2c6b355c69098p-1022",
+      "expect": {
+        "y": "-0x1.621e42f6641f1p9"
+      }
+    },
+    {
+      "id": "math/log-gamma-m4",
+      "op": "log",
+      "note": "gamma at m = 4",
+      "x": "0x1.15524d1fd7fbdp0",
+      "expect": {
+        "y": "0x1.47ae147ae148p-4"
+      }
+    },
+    {
+      "id": "math/log-gamma-m4-next-up",
+      "op": "log",
+      "note": "one ulp above it",
+      "x": "0x1.15524d1fd7fbep0",
+      "expect": {
+        "y": "0x1.47ae147ae148fp-4"
+      }
+    },
+    {
+      "id": "math/log-zero-threshold-m4-next-up",
+      "op": "log",
+      "note": "the smallest value m = 4 puts in a bucket",
+      "x": "0x1.15524d1fd7fbep-1022",
+      "expect": {
+        "y": "-0x1.6228806707f62p9"
+      }
+    },
+    {
+      "id": "math/log-gamma-m8",
+      "op": "log",
+      "note": "gamma at m = 8",
+      "x": "0x1.0a72932c7b125p0",
+      "expect": {
+        "y": "0x1.47ae147ae1479p-5"
+      }
+    },
+    {
+      "id": "math/log-gamma-m8-next-up",
+      "op": "log",
+      "note": "one ulp above it",
+      "x": "0x1.0a72932c7b126p0",
+      "expect": {
+        "y": "0x1.47ae147ae1497p-5"
+      }
+    },
+    {
+      "id": "math/log-zero-threshold-m8-next-up",
+      "op": "log",
+      "note": "the smallest value m = 8 puts in a bucket",
+      "x": "0x1.0a72932c7b126p-1022",
+      "expect": {
+        "y": "-0x1.622d9f1f59e1ap9"
+      }
+    },
+    {
+      "id": "math/log-gamma-m16",
+      "op": "log",
+      "note": "gamma at m = 16",
+      "x": "0x1.052bea3ec0132p0",
+      "expect": {
+        "y": "0x1.47ae147ae1471p-6"
+      }
+    },
+    {
+      "id": "math/log-gamma-m16-next-up",
+      "op": "log",
+      "note": "one ulp above it",
+      "x": "0x1.052bea3ec0133p0",
+      "expect": {
+        "y": "0x1.47ae147ae14bp-6"
+      }
+    },
+    {
+      "id": "math/log-zero-threshold-m16-next-up",
+      "op": "log",
+      "note": "the smallest value m = 16 puts in a bucket",
+      "x": "0x1.052bea3ec0133p-1022",
+      "expect": {
+        "y": "-0x1.62302e7b82d76p9"
+      }
+    },
+    {
+      "id": "math/log-gamma-m32",
+      "op": "log",
+      "note": "gamma at m = 32",
+      "x": "0x1.0292a5d2f2226p0",
+      "expect": {
+        "y": "0x1.47ae147ae143dp-7"
+      }
+    },
+    {
+      "id": "math/log-gamma-m32-next-up",
+      "op": "log",
+      "note": "one ulp above it",
+      "x": "0x1.0292a5d2f2227p0",
+      "expect": {
+        "y": "0x1.47ae147ae14bcp-7"
+      }
+    },
+    {
+      "id": "math/log-zero-threshold-m32-next-up",
+      "op": "log",
+      "note": "the smallest value m = 32 puts in a bucket",
+      "x": "0x1.0292a5d2f2227p-1022",
+      "expect": {
+        "y": "-0x1.6231762997524p9"
+      }
+    },
+    {
+      "id": "math/log-gamma-m64",
+      "op": "log",
+      "note": "gamma at m = 64",
+      "x": "0x1.0148802529619p0",
+      "expect": {
+        "y": "0x1.47ae147ae1404p-8"
+      }
+    },
+    {
+      "id": "math/log-gamma-m64-next-up",
+      "op": "log",
+      "note": "one ulp above it",
+      "x": "0x1.014880252961ap0",
+      "expect": {
+        "y": "0x1.47ae147ae1503p-8"
+      }
+    },
+    {
+      "id": "math/log-zero-threshold-m64-next-up",
+      "op": "log",
+      "note": "the smallest value m = 64 puts in a bucket",
+      "x": "0x1.014880252961ap-1022",
+      "expect": {
+        "y": "-0x1.62321a00a18fbp9"
+      }
+    },
+    {
+      "id": "math/log-gamma-m128",
+      "op": "log",
+      "note": "gamma at m = 128",
+      "x": "0x1.00a40b833461p0",
+      "expect": {
+        "y": "0x1.47ae147ae1562p-9"
+      }
+    },
+    {
+      "id": "math/log-gamma-m128-next-up",
+      "op": "log",
+      "note": "one ulp above it",
+      "x": "0x1.00a40b8334611p0",
+      "expect": {
+        "y": "0x1.47ae147ae1761p-9"
+      }
+    },
+    {
+      "id": "math/log-zero-threshold-m128-next-up",
+      "op": "log",
+      "note": "the smallest value m = 128 puts in a bucket",
+      "x": "0x1.00a40b8334611p-1022",
+      "expect": {
+        "y": "-0x1.62326bec26ae7p9"
+      }
+    },
+    {
+      "id": "math/log-gamma-m256",
+      "op": "log",
+      "note": "gamma at m = 256",
+      "x": "0x1.0051f8a1f6348p0",
+      "expect": {
+        "y": "0x1.47ae147ae1579p-10"
+      }
+    },
+    {
+      "id": "math/log-gamma-m256-next-up",
+      "op": "log",
+      "note": "one ulp above it",
+      "x": "0x1.0051f8a1f6349p0",
+      "expect": {
+        "y": "0x1.47ae147ae1978p-10"
+      }
+    },
+    {
+      "id": "math/log-zero-threshold-m256-next-up",
+      "op": "log",
+      "note": "the smallest value m = 256 puts in a bucket",
+      "x": "0x1.0051f8a1f6349p-1022",
+      "expect": {
+        "y": "-0x1.623294e1e93dcp9"
+      }
+    },
+    {
+      "id": "math/log-gamma-m512",
+      "op": "log",
+      "note": "gamma at m = 512",
+      "x": "0x1.0028f90998789p0",
+      "expect": {
+        "y": "0x1.47ae147ae11a3p-11"
+      }
+    },
+    {
+      "id": "math/log-gamma-m512-next-up",
+      "op": "log",
+      "note": "one ulp above it",
+      "x": "0x1.0028f9099878ap0",
+      "expect": {
+        "y": "0x1.47ae147ae19a2p-11"
+      }
+    },
+    {
+      "id": "math/log-zero-threshold-m512-next-up",
+      "op": "log",
+      "note": "the smallest value m = 512 puts in a bucket",
+      "x": "0x1.0028f9099878ap-1022",
+      "expect": {
+        "y": "-0x1.6232a95cca857p9"
+      }
+    },
+    {
+      "id": "math/log-gamma-m1024",
+      "op": "log",
+      "note": "gamma at m = 1024",
+      "x": "0x1.00147bb3045d3p0",
+      "expect": {
+        "y": "0x1.47ae147ae129bp-12"
+      }
+    },
+    {
+      "id": "math/log-gamma-m1024-next-up",
+      "op": "log",
+      "note": "one ulp above it",
+      "x": "0x1.00147bb3045d4p0",
+      "expect": {
+        "y": "0x1.47ae147ae229ap-12"
+      }
+    },
+    {
+      "id": "math/log-zero-threshold-m1024-next-up",
+      "op": "log",
+      "note": "the smallest value m = 1024 puts in a bucket",
+      "x": "0x1.00147bb3045d4p-1022",
+      "expect": {
+        "y": "-0x1.6232b39a3b295p9"
+      }
+    },
+    {
+      "id": "math/log-gamma-m2048",
+      "op": "log",
+      "note": "gamma at m = 2048",
+      "x": "0x1.000a3da5124fdp0",
+      "expect": {
+        "y": "0x1.47ae147ae0603p-13"
+      }
+    },
+    {
+      "id": "math/log-gamma-m2048-next-up",
+      "op": "log",
+      "note": "one ulp above it",
+      "x": "0x1.000a3da5124fep0",
+      "expect": {
+        "y": "0x1.47ae147ae2602p-13"
+      }
+    },
+    {
+      "id": "math/log-zero-threshold-m2048-next-up",
+      "op": "log",
+      "note": "the smallest value m = 2048 puts in a bucket",
+      "x": "0x1.000a3da5124fep-1022",
+      "expect": {
+        "y": "-0x1.6232b8b8f37b4p9"
+      }
+    },
+    {
+      "id": "math/log-gamma-m4096",
+      "op": "log",
+      "note": "gamma at m = 4096",
+      "x": "0x1.00051ec56d736p0",
+      "expect": {
+        "y": "0x1.47ae147ae2ed6p-14"
+      }
+    },
+    {
+      "id": "math/log-gamma-m4096-next-up",
+      "op": "log",
+      "note": "one ulp above it",
+      "x": "0x1.00051ec56d737p0",
+      "expect": {
+        "y": "0x1.47ae147ae6ed5p-14"
+      }
+    },
+    {
+      "id": "math/log-zero-threshold-m4096-next-up",
+      "op": "log",
+      "note": "the smallest value m = 4096 puts in a bucket",
+      "x": "0x1.00051ec56d737p-1022",
+      "expect": {
+        "y": "-0x1.6232bb484fa43p9"
+      }
+    },
+    {
+      "id": "math/log-gamma-m8192",
+      "op": "log",
+      "note": "gamma at m = 8192",
+      "x": "0x1.00028f5f6fd4fp0",
+      "expect": {
+        "y": "0x1.47ae147ae3636p-15"
+      }
+    },
+    {
+      "id": "math/log-gamma-m8192-next-up",
+      "op": "log",
+      "note": "one ulp above it",
+      "x": "0x1.00028f5f6fd5p0",
+      "expect": {
+        "y": "0x1.47ae147aeb634p-15"
+      }
+    },
+    {
+      "id": "math/log-zero-threshold-m8192-next-up",
+      "op": "log",
+      "note": "the smallest value m = 8192 puts in a bucket",
+      "x": "0x1.00028f5f6fd5p-1022",
+      "expect": {
+        "y": "-0x1.6232bc8ffdb8bp9"
+      }
+    },
+    {
+      "id": "math/log-gamma-m16384",
+      "op": "log",
+      "note": "gamma at m = 16384",
+      "x": "0x1.000147aee6325p0",
+      "expect": {
+        "y": "0x1.47ae147adf2c8p-16"
+      }
+    },
+    {
+      "id": "math/log-gamma-m16384-next-up",
+      "op": "log",
+      "note": "one ulp above it",
+      "x": "0x1.000147aee6326p0",
+      "expect": {
+        "y": "0x1.47ae147aef2c7p-16"
+      }
+    },
+    {
+      "id": "math/log-zero-threshold-m16384-next-up",
+      "op": "log",
+      "note": "the smallest value m = 16384 puts in a bucket",
+      "x": "0x1.000147aee6326p-1022",
+      "expect": {
+        "y": "-0x1.6232bd33d4c2ep9"
+      }
+    },
+    {
+      "id": "math/log-gamma-m32768",
+      "op": "log",
+      "note": "gamma at m = 32768",
+      "x": "0x1.0000a3d73eab4p0",
+      "expect": {
+        "y": "0x1.47ae147addf4fp-17"
+      }
+    },
+    {
+      "id": "math/log-gamma-m32768-next-up",
+      "op": "log",
+      "note": "one ulp above it",
+      "x": "0x1.0000a3d73eab5p0",
+      "expect": {
+        "y": "0x1.47ae147afdf4ep-17"
+      }
+    },
+    {
+      "id": "math/log-zero-threshold-m32768-next-up",
+      "op": "log",
+      "note": "the smallest value m = 32768 puts in a bucket",
+      "x": "0x1.0000a3d73eab5p-1022",
+      "expect": {
+        "y": "-0x1.6232bd85c048p9"
+      }
+    },
+    {
+      "id": "math/log-spread-0",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.4552ebfdae018p-734",
+      "expect": {
+        "y": "-0x1.fc87c76b19ec9p8"
+      }
+    },
+    {
+      "id": "math/log-spread-1",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.68fca2730574cp-834",
+      "expect": {
+        "y": "-0x1.20dedbdb47e7ap9"
+      }
+    },
+    {
+      "id": "math/log-spread-2",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.2390baafec8f1p-496",
+      "expect": {
+        "y": "-0x1.57abc113349fbp8"
+      }
+    },
+    {
+      "id": "math/log-spread-3",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.a5d823ec62d7ap544",
+      "expect": {
+        "y": "0x1.79924f7774376p8"
+      }
+    },
+    {
+      "id": "math/log-spread-4",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.d21360a426043p991",
+      "expect": {
+        "y": "0x1.57c1070386ebdp9"
+      }
+    },
+    {
+      "id": "math/log-spread-5",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.8188f2474551ap-200",
+      "expect": {
+        "y": "-0x1.1470a171786dcp7"
+      }
+    },
+    {
+      "id": "math/log-spread-6",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.9079b4bf6abe5p234",
+      "expect": {
+        "y": "0x1.4549af403d25p7"
+      }
+    },
+    {
+      "id": "math/log-spread-7",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.ef31deb5b2f19p-842",
+      "expect": {
+        "y": "-0x1.237c2df2e4fd7p9"
+      }
+    },
+    {
+      "id": "math/log-spread-8",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.062b930eef0f3p662",
+      "expect": {
+        "y": "0x1.cae322d1a9ddbp8"
+      }
+    },
+    {
+      "id": "math/log-spread-9",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.c79182a409fbdp-482",
+      "expect": {
+        "y": "-0x1.4d85443f09bd9p8"
+      }
+    },
+    {
+      "id": "math/log-spread-10",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.b751b1154b36bp708",
+      "expect": {
+        "y": "0x1.eb49cae96f64bp8"
+      }
+    },
+    {
+      "id": "math/log-spread-11",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.5ed0cff0dd1bap99",
+      "expect": {
+        "y": "0x1.13bf22529af9dp6"
+      }
+    },
+    {
+      "id": "math/log-spread-12",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.e91fe2df68e5ap-536",
+      "expect": {
+        "y": "-0x1.72e12392b8024p8"
+      }
+    },
+    {
+      "id": "math/log-spread-13",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.8b7b8e89103ap827",
+      "expect": {
+        "y": "0x1.1ed5757b82d5dp9"
+      }
+    },
+    {
+      "id": "math/log-spread-14",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.61cdb235fd60ap1002",
+      "expect": {
+        "y": "0x1.5b6db3757d64cp9"
+      }
+    },
+    {
+      "id": "math/log-spread-15",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.3837e40c3e492p941",
+      "expect": {
+        "y": "0x1.46399a537e702p9"
+      }
+    },
+    {
+      "id": "math/log-spread-16",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.9a7edf5c2ae6dp321",
+      "expect": {
+        "y": "0x1.bdf1e2b368ef1p7"
+      }
+    },
+    {
+      "id": "math/log-spread-17",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.7744dd518a332p-761",
+      "expect": {
+        "y": "-0x1.078d1ffd51d8fp9"
+      }
+    },
+    {
+      "id": "math/log-spread-18",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.4bef66fda6fc5p-604",
+      "expect": {
+        "y": "-0x1.a266b0c5d34bap8"
+      }
+    },
+    {
+      "id": "math/log-spread-19",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.a5c5f2db2364bp-86",
+      "expect": {
+        "y": "-0x1.d8e41476af917p5"
+      }
+    },
+    {
+      "id": "math/log-spread-20",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.c5c28b68038e7p569",
+      "expect": {
+        "y": "0x1.8af91f7aaf761p8"
+      }
+    },
+    {
+      "id": "math/log-spread-21",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.d8017897ca288p-26",
+      "expect": {
+        "y": "-0x1.168f69c4ff6bfp4"
+      }
+    },
+    {
+      "id": "math/log-spread-22",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.dfbb2f2b31c75p-355",
+      "expect": {
+        "y": "-0x1.eae0dee75867fp7"
+      }
+    },
+    {
+      "id": "math/log-spread-23",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.555a2690a8266p-179",
+      "expect": {
+        "y": "-0x1.ef24767473a55p6"
+      }
+    },
+    {
+      "id": "math/log-spread-24",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.533e1da538e6ap-619",
+      "expect": {
+        "y": "-0x1.acc6cd11b855p8"
+      }
+    },
+    {
+      "id": "math/log-spread-25",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.bace3b49b8203p716",
+      "expect": {
+        "y": "0x1.f0d761b56cb44p8"
+      }
+    },
+    {
+      "id": "math/log-spread-26",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.a560ba2dd7835p61",
+      "expect": {
+        "y": "0x1.563e1de8ccd3ep5"
+      }
+    },
+    {
+      "id": "math/log-spread-27",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.ae9872005bc3fp-892",
+      "expect": {
+        "y": "-0x1.34e236ab80b45p9"
+      }
+    },
+    {
+      "id": "math/log-spread-28",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.1b6388e1c1441p-890",
+      "expect": {
+        "y": "-0x1.3466510ba188fp9"
+      }
+    },
+    {
+      "id": "math/log-spread-29",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.f9a4f60c2db2ap827",
+      "expect": {
+        "y": "0x1.1ef4e97494c8fp9"
+      }
+    },
+    {
+      "id": "math/log-spread-30",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.18a72c33b95b2p-949",
+      "expect": {
+        "y": "-0x1.48da34ae5dc6ap9"
+      }
+    },
+    {
+      "id": "math/log-spread-31",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.d334f21380eebp-107",
+      "expect": {
+        "y": "-0x1.2642b7a957403p6"
+      }
+    },
+    {
+      "id": "math/log-spread-32",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.2d8a58cba6c4ep-926",
+      "expect": {
+        "y": "-0x1.40d8645acb6a9p9"
+      }
+    },
+    {
+      "id": "math/log-spread-33",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.21a224d056b3ap-943",
+      "expect": {
+        "y": "-0x1.46c1d65025e89p9"
+      }
+    },
+    {
+      "id": "math/log-spread-34",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.1b59f56ec3b81p-756",
+      "expect": {
+        "y": "-0x1.05f579191b421p9"
+      }
+    },
+    {
+      "id": "math/log-spread-35",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.5fb6568d60033p-312",
+      "expect": {
+        "y": "-0x1.afe3793e39e68p7"
+      }
+    },
+    {
+      "id": "math/log-spread-36",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.d4ebaed35d66ep163",
+      "expect": {
+        "y": "0x1.c65a5d4bd9c0ap6"
+      }
+    },
+    {
+      "id": "math/log-spread-37",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.040b71b2b5596p-498",
+      "expect": {
+        "y": "-0x1.592bef469f4bdp8"
+      }
+    },
+    {
+      "id": "math/log-spread-38",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.03abc7aa7c10cp-916",
+      "expect": {
+        "y": "-0x1.3d744c53dc59dp9"
+      }
+    },
+    {
+      "id": "math/log-spread-39",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.4ee4adfc3cca3p-622",
+      "expect": {
+        "y": "-0x1.aede71019d80bp8"
+      }
+    },
+    {
+      "id": "math/log-spread-40",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.3dfd6b5a2e65ep924",
+      "expect": {
+        "y": "0x1.4057a8bdc3f0ap9"
+      }
+    },
+    {
+      "id": "math/log-spread-41",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.8301811b7921cp235",
+      "expect": {
+        "y": "0x1.469b0f232c8d2p7"
+      }
+    },
+    {
+      "id": "math/log-spread-42",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.1b49560cac45dp374",
+      "expect": {
+        "y": "0x1.03569c949e6ddp8"
+      }
+    },
+    {
+      "id": "math/log-spread-43",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.46db310086f45p-629",
+      "expect": {
+        "y": "-0x1.b3bec7a1dfdf2p8"
+      }
+    },
+    {
+      "id": "math/log-spread-44",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.cff8cf21c3256p-626",
+      "expect": {
+        "y": "-0x1.b150c3da13342p8"
+      }
+    },
+    {
+      "id": "math/log-spread-45",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.fb7ec30e5939ep217",
+      "expect": {
+        "y": "0x1.2e31ca7aaaf08p7"
+      }
+    },
+    {
+      "id": "math/log-spread-46",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.c265cb2cbc0eep-272",
+      "expect": {
+        "y": "-0x1.77f1315d0f688p7"
+      }
+    },
+    {
+      "id": "math/log-spread-47",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.63b0e8c2abcc7p890",
+      "expect": {
+        "y": "0x1.349d6c91c4e6dp9"
+      }
+    },
+    {
+      "id": "math/log-spread-48",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.a26720f9717bcp-697",
+      "expect": {
+        "y": "-0x1.e2a1df909541dp8"
+      }
+    },
+    {
+      "id": "math/log-spread-49",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.855845d501e02p-434",
+      "expect": {
+        "y": "-0x1.2c68162e19ec8p8"
+      }
+    },
+    {
+      "id": "math/log-spread-50",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.b7a72156f600bp498",
+      "expect": {
+        "y": "0x1.59ba6504b4e56p8"
+      }
+    },
+    {
+      "id": "math/log-spread-51",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.94254cb112bd5p-614",
+      "expect": {
+        "y": "-0x1.a922c1e0d87bfp8"
+      }
+    },
+    {
+      "id": "math/log-spread-52",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.2149239ef2014p-833",
+      "expect": {
+        "y": "-0x1.20a27a8598e69p9"
+      }
+    },
+    {
+      "id": "math/log-spread-53",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.10a4c5d098559p695",
+      "expect": {
+        "y": "0x1.e1ccdf0fccba6p8"
+      }
+    },
+    {
+      "id": "math/log-spread-54",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.d4c0c91db817ap215",
+      "expect": {
+        "y": "0x1.2b435989de60ap7"
+      }
+    },
+    {
+      "id": "math/log-spread-55",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.37f33376bb753p-106",
+      "expect": {
+        "y": "-0x1.251a8ee02afa8p6"
+      }
+    },
+    {
+      "id": "math/log-spread-56",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.f41467f93a4fdp-900",
+      "expect": {
+        "y": "-0x1.3794d9010cf3dp9"
+      }
+    },
+    {
+      "id": "math/log-spread-57",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.5b79769ca6be9p-720",
+      "expect": {
+        "y": "-0x1.f2c2ad430068ap8"
+      }
+    },
+    {
+      "id": "math/log-spread-58",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.ddff4a2368b27p202",
+      "expect": {
+        "y": "0x1.1947c2c897e78p7"
+      }
+    },
+    {
+      "id": "math/log-spread-59",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.a89db3434de6ap-888",
+      "expect": {
+        "y": "-0x1.33811cb48484dp9"
+      }
+    },
+    {
+      "id": "math/log-spread-60",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.a093c7790823ep51",
+      "expect": {
+        "y": "0x1.1eb2ff2511e69p5"
+      }
+    },
+    {
+      "id": "math/log-spread-61",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.7c93416679092p70",
+      "expect": {
+        "y": "0x1.87559ff926df6p5"
+      }
+    },
+    {
+      "id": "math/log-spread-62",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.7b47ca23f5c3bp866",
+      "expect": {
+        "y": "0x1.2c544b9692663p9"
+      }
+    },
+    {
+      "id": "math/log-spread-63",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.0bf7cd3a406e4p269",
+      "expect": {
+        "y": "0x1.75012b0def70bp7"
+      }
+    },
+    {
+      "id": "math/log-spread-64",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.82f692cd52524p502",
+      "expect": {
+        "y": "0x1.5c5f7f55e7debp8"
+      }
+    },
+    {
+      "id": "math/log-spread-65",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.b486748731d0dp24",
+      "expect": {
+        "y": "0x1.12b50c23b3b32p4"
+      }
+    },
+    {
+      "id": "math/log-spread-66",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.a95aa6491df7p-732",
+      "expect": {
+        "y": "-0x1.fae040fc8f8cdp8"
+      }
+    },
+    {
+      "id": "math/log-spread-67",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.7e910034c1323p243",
+      "expect": {
+        "y": "0x1.51ac486064626p7"
+      }
+    },
+    {
+      "id": "math/log-spread-68",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.744440c700c12p-769",
+      "expect": {
+        "y": "-0x1.0a53ef954370cp9"
+      }
+    },
+    {
+      "id": "math/log-spread-69",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.c0ae20688a86fp330",
+      "expect": {
+        "y": "0x1.ca99729aa4fcbp7"
+      }
+    },
+    {
+      "id": "math/log-spread-70",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.acc08aa9ffdc5p-683",
+      "expect": {
+        "y": "-0x1.d8e760eee76bbp8"
+      }
+    },
+    {
+      "id": "math/log-spread-71",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.a2d61ec0f3ad3p-511",
+      "expect": {
+        "y": "-0x1.61b4b6468ac71p8"
+      }
+    },
+    {
+      "id": "math/log-spread-72",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.8840a98c884f2p426",
+      "expect": {
+        "y": "0x1.27b519f752383p8"
+      }
+    },
+    {
+      "id": "math/log-spread-73",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.a68f9d98c11fbp-900",
+      "expect": {
+        "y": "-0x1.37aa683d4f90dp9"
+      }
+    },
+    {
+      "id": "math/log-spread-74",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.faedb4249b17cp-279",
+      "expect": {
+        "y": "-0x1.8168e4d31be7ep7"
+      }
+    },
+    {
+      "id": "math/log-spread-75",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.a3570455a4813p-978",
+      "expect": {
+        "y": "-0x1.52b3c4a185b76p9"
+      }
+    },
+    {
+      "id": "math/log-spread-76",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.67cf1a01fa057p52",
+      "expect": {
+        "y": "0x1.2312886a42364p5"
+      }
+    },
+    {
+      "id": "math/log-spread-77",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.f4fdf82ae76bbp991",
+      "expect": {
+        "y": "0x1.57ca463f27734p9"
+      }
+    },
+    {
+      "id": "math/log-spread-78",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.8417485d8063p89",
+      "expect": {
+        "y": "0x1.f0d96b1dc89e2p5"
+      }
+    },
+    {
+      "id": "math/log-spread-79",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.0a7f05d7125e4p739",
+      "expect": {
+        "y": "0x1.0023524b3b114p9"
+      }
+    },
+    {
+      "id": "math/log-spread-80",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.fd50cb73c1658p-26",
+      "expect": {
+        "y": "-0x1.1557cd8e024c7p4"
+      }
+    },
+    {
+      "id": "math/log-spread-81",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.9f3c3c4de956ap286",
+      "expect": {
+        "y": "0x1.8d7290df18256p7"
+      }
+    },
+    {
+      "id": "math/log-spread-82",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.0f32f016c812ap-857",
+      "expect": {
+        "y": "-0x1.28fc1736867d9p9"
+      }
+    },
+    {
+      "id": "math/log-spread-83",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.a3673949bd4e3p355",
+      "expect": {
+        "y": "0x1.ed1f2ede11fc8p7"
+      }
+    },
+    {
+      "id": "math/log-spread-84",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.01958b87534e4p-277",
+      "expect": {
+        "y": "-0x1.7ffdbf470cce4p7"
+      }
+    },
+    {
+      "id": "math/log-spread-85",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.aeece02fc7c34p683",
+      "expect": {
+        "y": "0x1.d9f0b64bee6fp8"
+      }
+    },
+    {
+      "id": "math/log-spread-86",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.e3e11fb231142p-685",
+      "expect": {
+        "y": "-0x1.da2b4e195ad84p8"
+      }
+    },
+    {
+      "id": "math/log-spread-87",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.2d7ef0d92c3f4p-776",
+      "expect": {
+        "y": "-0x1.0cdbfc2cc3351p9"
+      }
+    },
+    {
+      "id": "math/log-spread-88",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.d9fba060e92p140",
+      "expect": {
+        "y": "0x1.86a05b848d2d1p6"
+      }
+    },
+    {
+      "id": "math/log-spread-89",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.2107c714d9e55p360",
+      "expect": {
+        "y": "0x1.f34f0591c28bp7"
+      }
+    },
+    {
+      "id": "math/log-spread-90",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.29d6ba03a53c3p809",
+      "expect": {
+        "y": "0x1.1874271f8fc7p9"
+      }
+    },
+    {
+      "id": "math/log-spread-91",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.aad805094581cp969",
+      "expect": {
+        "y": "0x1.5015deb2d1e96p9"
+      }
+    },
+    {
+      "id": "math/log-spread-92",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.8f8e3517a9a9cp422",
+      "expect": {
+        "y": "0x1.24f40a837c81ep8"
+      }
+    },
+    {
+      "id": "math/log-spread-93",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.e19799b357138p189",
+      "expect": {
+        "y": "0x1.0746027054054p7"
+      }
+    },
+    {
+      "id": "math/log-spread-94",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.3cfaf95d28731p130",
+      "expect": {
+        "y": "0x1.694a8b00028bap6"
+      }
+    },
+    {
+      "id": "math/log-spread-95",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.b631ca38a04fdp946",
+      "expect": {
+        "y": "0x1.48209a9b51a05p9"
+      }
+    },
+    {
+      "id": "math/log-spread-96",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.2b8fda59464c1p-285",
+      "expect": {
+        "y": "-0x1.8ac79439b3352p7"
+      }
+    },
+    {
+      "id": "math/log-spread-97",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.46e26fd0f3495p-751",
+      "expect": {
+        "y": "-0x1.042790b0a8176p9"
+      }
+    },
+    {
+      "id": "math/log-spread-98",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.af1acad4c8296p653",
+      "expect": {
+        "y": "0x1.c52572c286496p8"
+      }
+    },
+    {
+      "id": "math/log-spread-99",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.b5a6cd5e35a7ep-386",
+      "expect": {
+        "y": "-0x1.0b04c0be9244bp8"
+      }
+    },
+    {
+      "id": "math/log-spread-100",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.bc28e758a5dcfp-542",
+      "expect": {
+        "y": "-0x1.77227ff4988ecp8"
+      }
+    },
+    {
+      "id": "math/log-spread-101",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.e821071f41434p537",
+      "expect": {
+        "y": "0x1.74dd8d5ca7dcbp8"
+      }
+    },
+    {
+      "id": "math/log-spread-102",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.ee0b07d78caddp676",
+      "expect": {
+        "y": "0x1.d53995a013d1fp8"
+      }
+    },
+    {
+      "id": "math/log-spread-103",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.2066b3fd13fd4p70",
+      "expect": {
+        "y": "0x1.851da67cb323bp5"
+      }
+    },
+    {
+      "id": "math/log-spread-104",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.bc27c701236dap60",
+      "expect": {
+        "y": "0x1.511e5e0fcd0bdp5"
+      }
+    },
+    {
+      "id": "math/log-spread-105",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.b3430357aa775p-405",
+      "expect": {
+        "y": "-0x1.18319f5d2ee96p8"
+      }
+    },
+    {
+      "id": "math/log-spread-106",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.159739f4c7d02p632",
+      "expect": {
+        "y": "0x1.b62665a56a639p8"
+      }
+    },
+    {
+      "id": "math/log-spread-107",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.fc66db6a65cbfp-97",
+      "expect": {
+        "y": "-0x1.0a325cbdf047cp6"
+      }
+    },
+    {
+      "id": "math/log-spread-108",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.af237d55b46cfp-152",
+      "expect": {
+        "y": "-0x1.a35935c69ddb6p6"
+      }
+    },
+    {
+      "id": "math/log-spread-109",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.b1b5f395bf72ep712",
+      "expect": {
+        "y": "0x1.ee0c494409bdp8"
+      }
+    },
+    {
+      "id": "math/log-spread-110",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.91ead4e2b0e59p-571",
+      "expect": {
+        "y": "-0x1.8b560234e8389p8"
+      }
+    },
+    {
+      "id": "math/log-spread-111",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.63b1933ed52fdp-470",
+      "expect": {
+        "y": "-0x1.457345b64d1a9p8"
+      }
+    },
+    {
+      "id": "math/log-spread-112",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.e01ef125daedep-203",
+      "expect": {
+        "y": "-0x1.1828f804592e5p7"
+      }
+    },
+    {
+      "id": "math/log-spread-113",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.b2f818f616999p-433",
+      "expect": {
+        "y": "-0x1.2b9a460fe1bcp8"
+      }
+    },
+    {
+      "id": "math/log-spread-114",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.077f12d4d70bcp-287",
+      "expect": {
+        "y": "-0x1.8dcf0ab74921p7"
+      }
+    },
+    {
+      "id": "math/log-spread-115",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.53350f206880dp818",
+      "expect": {
+        "y": "0x1.1ba34e5155014p9"
+      }
+    },
+    {
+      "id": "math/log-spread-116",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.4845c5f91d6aap-717",
+      "expect": {
+        "y": "-0x1.f0bce480f8836p8"
+      }
+    },
+    {
+      "id": "math/log-spread-117",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.c62f2a6cdc1dep-70",
+      "expect": {
+        "y": "-0x1.7f9368c19cf75p5"
+      }
+    },
+    {
+      "id": "math/log-spread-118",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.cb3fdf0014aacp-984",
+      "expect": {
+        "y": "-0x1.54bc77ea02363p9"
+      }
+    },
+    {
+      "id": "math/log-spread-119",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.65e86bac93dfep-1021",
+      "expect": {
+        "y": "-0x1.61af204c05ba6p9"
+      }
+    },
+    {
+      "id": "math/log-spread-120",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.75c1d23730633p125",
+      "expect": {
+        "y": "0x1.5c1659a11d366p6"
+      }
+    },
+    {
+      "id": "math/log-spread-121",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.f74691e92098ep-751",
+      "expect": {
+        "y": "-0x1.03f05447609f6p9"
+      }
+    },
+    {
+      "id": "math/log-spread-122",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.cece7a69dbf4p67",
+      "expect": {
+        "y": "0x1.784391bc62222p5"
+      }
+    },
+    {
+      "id": "math/log-spread-123",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.f20e62c7cbdc2p598",
+      "expect": {
+        "y": "0x1.9f2ae4852d8dap8"
+      }
+    },
+    {
+      "id": "math/log-spread-124",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.a43a7d9586fddp1013",
+      "expect": {
+        "y": "0x1.5f53acef12b03p9"
+      }
+    },
+    {
+      "id": "math/log-spread-125",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.917fdeab2c195p-667",
+      "expect": {
+        "y": "-0x1.cde10f5bee316p8"
+      }
+    },
+    {
+      "id": "math/log-spread-126",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.abc8c6f4a8ba9p-761",
+      "expect": {
+        "y": "-0x1.077c5c2b5e6c1p9"
+      }
+    },
+    {
+      "id": "math/log-spread-127",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.628a8b0934181p463",
+      "expect": {
+        "y": "0x1.4140b6f46ed86p8"
+      }
+    },
+    {
+      "id": "math/log-spread-128",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.318d93c8718f3p-742",
+      "expect": {
+        "y": "-0x1.0111b292272cp9"
+      }
+    },
+    {
+      "id": "math/log-spread-129",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.5e2368e3fe275p660",
+      "expect": {
+        "y": "0x1.c9ca507205a0bp8"
+      }
+    },
+    {
+      "id": "math/log-spread-130",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.c40864ab59b47p-760",
+      "expect": {
+        "y": "-0x1.071c947009162p9"
+      }
+    },
+    {
+      "id": "math/log-spread-131",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.96e73e7d8c69dp-16",
+      "expect": {
+        "y": "-0x1.541007a79b5c2p3"
+      }
+    },
+    {
+      "id": "math/log-spread-132",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.d5fb5761baee5p525",
+      "expect": {
+        "y": "0x1.6c82815b47a03p8"
+      }
+    },
+    {
+      "id": "math/log-spread-133",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.135e628f58478p-232",
+      "expect": {
+        "y": "-0x1.417973e8a4407p7"
+      }
+    },
+    {
+      "id": "math/log-spread-134",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.be250d4c1f4bap-595",
+      "expect": {
+        "y": "-0x1.9bddfab069746p8"
+      }
+    },
+    {
+      "id": "math/log-spread-135",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.a90f84a7a58bfp-220",
+      "expect": {
+        "y": "-0x1.2ff87c91699f3p7"
+      }
+    },
+    {
+      "id": "math/log-spread-136",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.f795e10f22f1fp200",
+      "expect": {
+        "y": "0x1.169cad9e7693cp7"
+      }
+    },
+    {
+      "id": "math/log-spread-137",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.ca96d18f6c414p-791",
+      "expect": {
+        "y": "-0x1.11d92507ded95p9"
+      }
+    },
+    {
+      "id": "math/log-spread-138",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.eb69da1581d1ep-225",
+      "expect": {
+        "y": "-0x1.369cacf8ceac2p7"
+      }
+    },
+    {
+      "id": "math/log-spread-139",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.23219bb2fe5e1p-613",
+      "expect": {
+        "y": "-0x1.a8c547ab14ea7p8"
+      }
+    },
+    {
+      "id": "math/log-spread-140",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.918616f48ca8ap-446",
+      "expect": {
+        "y": "-0x1.34b18cb3c401ap8"
+      }
+    },
+    {
+      "id": "math/log-spread-141",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.b7d52f088a14cp-69",
+      "expect": {
+        "y": "-0x1.7a499a0da3627p5"
+      }
+    },
+    {
+      "id": "math/log-spread-142",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.f91d5fd3e977cp-377",
+      "expect": {
+        "y": "-0x1.04a30a7ed38a6p8"
+      }
+    },
+    {
+      "id": "math/log-spread-143",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.815bfcf4b227p797",
+      "expect": {
+        "y": "0x1.146c7461aa6acp9"
+      }
+    },
+    {
+      "id": "math/log-spread-144",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.40e6c867fd103p-582",
+      "expect": {
+        "y": "-0x1.932f8a2ff8147p8"
+      }
+    },
+    {
+      "id": "math/log-spread-145",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.1296a803ff5c1p-678",
+      "expect": {
+        "y": "-0x1.d5e239a7b1c06p8"
+      }
+    },
+    {
+      "id": "math/log-spread-146",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.38b8cd29b90c8p-167",
+      "expect": {
+        "y": "-0x1.ce38c5e2002bap6"
+      }
+    },
+    {
+      "id": "math/log-spread-147",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.bf3ff8a9418c2p397",
+      "expect": {
+        "y": "0x1.13bcc453abbe4p8"
+      }
+    },
+    {
+      "id": "math/log-spread-148",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.6ed0b9cdfa7cdp-964",
+      "expect": {
+        "y": "-0x1.4deac718d1e8ap9"
+      }
+    },
+    {
+      "id": "math/log-spread-149",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.bcaa3b3e1b14fp400",
+      "expect": {
+        "y": "0x1.15cf9ebcd445ep8"
+      }
+    },
+    {
+      "id": "math/log-spread-150",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.7bb2771fd691bp549",
+      "expect": {
+        "y": "0x1.7cee9775b0c68p8"
+      }
+    },
+    {
+      "id": "math/log-spread-151",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.aada44ec913c6p-170",
+      "expect": {
+        "y": "-0x1.d54b87924fa97p6"
+      }
+    },
+    {
+      "id": "math/log-spread-152",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.61f8acd1b8cap210",
+      "expect": {
+        "y": "0x1.23c517b703abdp7"
+      }
+    },
+    {
+      "id": "math/log-spread-153",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.82e63050d9b79p-318",
+      "expect": {
+        "y": "-0x1.b804008e106bfp7"
+      }
+    },
+    {
+      "id": "math/log-spread-154",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.16147febcb4bbp79",
+      "expect": {
+        "y": "0x1.b6bb1a6526991p5"
+      }
+    },
+    {
+      "id": "math/log-spread-155",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.30f31bf97ce77p387",
+      "expect": {
+        "y": "0x1.0c6c450411082p8"
+      }
+    },
+    {
+      "id": "math/log-spread-156",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.6e32b0cd1a15p-412",
+      "expect": {
+        "y": "-0x1.1d37f8e5f5df7p8"
+      }
+    },
+    {
+      "id": "math/log-spread-157",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.1ecaa406ce56cp-567",
+      "expect": {
+        "y": "-0x1.88e69f9efa025p8"
+      }
+    },
+    {
+      "id": "math/log-spread-158",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.e178840415733p138",
+      "expect": {
+        "y": "0x1.8124d7acc604fp6"
+      }
+    },
+    {
+      "id": "math/log-spread-159",
+      "op": "log",
+      "note": "a positive normal double",
+      "x": "0x1.c7f4c5a1c13b6p-162",
+      "expect": {
+        "y": "-0x1.bed9ba200208bp6"
+      }
+    },
+    {
+      "id": "math/log-near-one-0",
+      "op": "log",
+      "note": "within 3% of 1, where the result loses the most digits",
+      "x": "0x1.07cd1bbfd6312p0",
+      "expect": {
+        "y": "0x1.ebd223333a11fp-6"
+      }
+    },
+    {
+      "id": "math/log-near-one-1",
+      "op": "log",
+      "note": "within 3% of 1, where the result loses the most digits",
+      "x": "0x1.01a609d10efa8p0",
+      "expect": {
+        "y": "0x1.a4af6b61f8fa3p-8"
+      }
+    },
+    {
+      "id": "math/log-near-one-2",
+      "op": "log",
+      "note": "within 3% of 1, where the result loses the most digits",
+      "x": "0x1.fd9924b954458p-1",
+      "expect": {
+        "y": "-0x1.3426cfb6c5d35p-8"
+      }
+    },
+    {
+      "id": "math/log-near-one-3",
+      "op": "log",
+      "note": "within 3% of 1, where the result loses the most digits",
+      "x": "0x1.03415c1b19b5ep0",
+      "expect": {
+        "y": "0x1.9e0d89613ce47p-7"
+      }
+    },
+    {
+      "id": "math/log-near-one-4",
+      "op": "log",
+      "note": "within 3% of 1, where the result loses the most digits",
+      "x": "0x1.07143274013dcp0",
+      "expect": {
+        "y": "0x1.bee607b71a50bp-6"
+      }
+    },
+    {
+      "id": "math/log-near-one-5",
+      "op": "log",
+      "note": "within 3% of 1, where the result loses the most digits",
+      "x": "0x1.fd1c1504f4adfp-1",
+      "expect": {
+        "y": "-0x1.7301d2fa2f474p-8"
+      }
+    },
+    {
+      "id": "math/log-near-one-6",
+      "op": "log",
+      "note": "within 3% of 1, where the result loses the most digits",
+      "x": "0x1.039b5ab606e4ap0",
+      "expect": {
+        "y": "0x1.ca747e5481835p-7"
+      }
+    },
+    {
+      "id": "math/log-near-one-7",
+      "op": "log",
+      "note": "within 3% of 1, where the result loses the most digits",
+      "x": "0x1.f1ac2e62e589ap-1",
+      "expect": {
+        "y": "-0x1.d103b1cc0531ep-6"
+      }
+    },
+    {
+      "id": "math/log-near-one-8",
+      "op": "log",
+      "note": "within 3% of 1, where the result loses the most digits",
+      "x": "0x1.01a28a35610cp0",
+      "expect": {
+        "y": "0x1.a13584b3c4a1p-8"
+      }
+    },
+    {
+      "id": "math/log-near-one-9",
+      "op": "log",
+      "note": "within 3% of 1, where the result loses the most digits",
+      "x": "0x1.008182f51c14bp0",
+      "expect": {
+        "y": "0x1.02c47b0ae13cbp-9"
+      }
+    },
+    {
+      "id": "math/log-near-one-10",
+      "op": "log",
+      "note": "within 3% of 1, where the result loses the most digits",
+      "x": "0x1.01b1374b51f17p0",
+      "expect": {
+        "y": "0x1.afca58c47025cp-8"
+      }
+    },
+    {
+      "id": "math/log-near-one-11",
+      "op": "log",
+      "note": "within 3% of 1, where the result loses the most digits",
+      "x": "0x1.f39e0771b07eep-1",
+      "expect": {
+        "y": "-0x1.911ddce1eb33ep-6"
+      }
+    },
+    {
+      "id": "math/log-near-one-12",
+      "op": "log",
+      "note": "within 3% of 1, where the result loses the most digits",
+      "x": "0x1.fee50e3dac25cp-1",
+      "expect": {
+        "y": "-0x1.1b400d8e8fba4p-9"
+      }
+    },
+    {
+      "id": "math/log-near-one-13",
+      "op": "log",
+      "note": "within 3% of 1, where the result loses the most digits",
+      "x": "0x1.0540875319cd9p0",
+      "expect": {
+        "y": "0x1.4cbb06fb88e91p-6"
+      }
+    },
+    {
+      "id": "math/log-near-one-14",
+      "op": "log",
+      "note": "within 3% of 1, where the result loses the most digits",
+      "x": "0x1.01c981b40bcc5p0",
+      "expect": {
+        "y": "0x1.c7eac86923543p-8"
+      }
+    },
+    {
+      "id": "math/log-near-one-15",
+      "op": "log",
+      "note": "within 3% of 1, where the result loses the most digits",
+      "x": "0x1.0323af5c422c3p0",
+      "expect": {
+        "y": "0x1.8f6604de81d42p-7"
+      }
+    },
+    {
+      "id": "math/log-near-one-16",
+      "op": "log",
+      "note": "within 3% of 1, where the result loses the most digits",
+      "x": "0x1.029bd14bd7db5p0",
+      "expect": {
+        "y": "0x1.4c380e88eb5dep-7"
+      }
+    },
+    {
+      "id": "math/log-near-one-17",
+      "op": "log",
+      "note": "within 3% of 1, where the result loses the most digits",
+      "x": "0x1.fbd80fd1aeb71p-1",
+      "expect": {
+        "y": "-0x1.0b11e88e7b83ap-7"
+      }
+    },
+    {
+      "id": "math/log-near-one-18",
+      "op": "log",
+      "note": "within 3% of 1, where the result loses the most digits",
+      "x": "0x1.f6d7a09888e34p-1",
+      "expect": {
+        "y": "-0x1.27b2f1668fd72p-6"
+      }
+    },
+    {
+      "id": "math/log-near-one-19",
+      "op": "log",
+      "note": "within 3% of 1, where the result loses the most digits",
+      "x": "0x1.f44f1b9a6176dp-1",
+      "expect": {
+        "y": "-0x1.7a72eaffe2979p-6"
+      }
+    },
+    {
+      "id": "math/log-near-one-20",
+      "op": "log",
+      "note": "within 3% of 1, where the result loses the most digits",
+      "x": "0x1.04db9d804077dp0",
+      "expect": {
+        "y": "0x1.33fda115601b9p-6"
+      }
+    },
+    {
+      "id": "math/log-near-one-21",
+      "op": "log",
+      "note": "within 3% of 1, where the result loses the most digits",
+      "x": "0x1.fb845c55b3b0ep-1",
+      "expect": {
+        "y": "-0x1.202c5b81138cep-7"
+      }
+    },
+    {
+      "id": "math/log-near-one-22",
+      "op": "log",
+      "note": "within 3% of 1, where the result loses the most digits",
+      "x": "0x1.02cf2137732a9p0",
+      "expect": {
+        "y": "0x1.659b3ee3d0769p-7"
+      }
+    },
+    {
+      "id": "math/log-near-one-23",
+      "op": "log",
+      "note": "within 3% of 1, where the result loses the most digits",
+      "x": "0x1.facc785a74a08p-1",
+      "expect": {
+        "y": "-0x1.4e95b85adbcd3p-7"
+      }
+    },
+    {
+      "id": "math/log-near-one-24",
+      "op": "log",
+      "note": "within 3% of 1, where the result loses the most digits",
+      "x": "0x1.038e62e2a656bp0",
+      "expect": {
+        "y": "0x1.c40f7ba23b0d2p-7"
+      }
+    },
+    {
+      "id": "math/log-near-one-25",
+      "op": "log",
+      "note": "within 3% of 1, where the result loses the most digits",
+      "x": "0x1.03a26e839421dp0",
+      "expect": {
+        "y": "0x1.cdf1c2df8b5b9p-7"
+      }
+    },
+    {
+      "id": "math/log-near-one-26",
+      "op": "log",
+      "note": "within 3% of 1, where the result loses the most digits",
+      "x": "0x1.ff708532803f2p-1",
+      "expect": {
+        "y": "-0x1.1f1dd7ba55de5p-10"
+      }
+    },
+    {
+      "id": "math/log-near-one-27",
+      "op": "log",
+      "note": "within 3% of 1, where the result loses the most digits",
+      "x": "0x1.04edc9712f11ap0",
+      "expect": {
+        "y": "0x1.3872cd25f5e0cp-6"
+      }
+    },
+    {
+      "id": "math/log-near-one-28",
+      "op": "log",
+      "note": "within 3% of 1, where the result loses the most digits",
+      "x": "0x1.f7f73ad8baedp-1",
+      "expect": {
+        "y": "-0x1.03228152195d3p-6"
+      }
+    },
+    {
+      "id": "math/log-near-one-29",
+      "op": "log",
+      "note": "within 3% of 1, where the result loses the most digits",
+      "x": "0x1.f375de8962526p-1",
+      "expect": {
+        "y": "-0x1.964308a5859adp-6"
+      }
+    },
+    {
+      "id": "math/log-near-one-30",
+      "op": "log",
+      "note": "within 3% of 1, where the result loses the most digits",
+      "x": "0x1.f13c2fadc2619p-1",
+      "expect": {
+        "y": "-0x1.df6c543a2378cp-6"
+      }
+    },
+    {
+      "id": "math/log-near-one-31",
+      "op": "log",
+      "note": "within 3% of 1, where the result loses the most digits",
+      "x": "0x1.fbc5479ac5972p-1",
+      "expect": {
+        "y": "-0x1.0fcde302cd11fp-7"
+      }
+    },
+    {
+      "id": "math/log-near-one-32",
+      "op": "log",
+      "note": "within 3% of 1, where the result loses the most digits",
+      "x": "0x1.f2907baaa4093p-1",
+      "expect": {
+        "y": "-0x1.b3ae7068785c8p-6"
+      }
+    },
+    {
+      "id": "math/log-near-one-33",
+      "op": "log",
+      "note": "within 3% of 1, where the result loses the most digits",
+      "x": "0x1.0554e4a2b1587p0",
+      "expect": {
+        "y": "0x1.51b7f5907c8b5p-6"
+      }
+    },
+    {
+      "id": "math/log-near-one-34",
+      "op": "log",
+      "note": "within 3% of 1, where the result loses the most digits",
+      "x": "0x1.00125b93549cep0",
+      "expect": {
+        "y": "0x1.25aeadbedaca1p-12"
+      }
+    },
+    {
+      "id": "math/log-near-one-35",
+      "op": "log",
+      "note": "within 3% of 1, where the result loses the most digits",
+      "x": "0x1.010ccb18fee8fp0",
+      "expect": {
+        "y": "0x1.0c3e5e8979bfp-8"
+      }
+    },
+    {
+      "id": "math/log-near-one-36",
+      "op": "log",
+      "note": "within 3% of 1, where the result loses the most digits",
+      "x": "0x1.feb0cc1e4edc2p-1",
+      "expect": {
+        "y": "-0x1.4fa1cbe1cde6ap-9"
+      }
+    },
+    {
+      "id": "math/log-near-one-37",
+      "op": "log",
+      "note": "within 3% of 1, where the result loses the most digits",
+      "x": "0x1.fb9302e022a54p-1",
+      "expect": {
+        "y": "-0x1.1c7a7e4a344ffp-7"
+      }
+    },
+    {
+      "id": "math/log-near-one-38",
+      "op": "log",
+      "note": "within 3% of 1, where the result loses the most digits",
+      "x": "0x1.07a17ef88cfep0",
+      "expect": {
+        "y": "0x1.e13c9c225d42ep-6"
+      }
+    },
+    {
+      "id": "math/log-near-one-39",
+      "op": "log",
+      "note": "within 3% of 1, where the result loses the most digits",
+      "x": "0x1.fcc3d0735e9a2p-1",
+      "expect": {
+        "y": "-0x1.9f6819a43a7e6p-8"
+      }
+    },
+    {
+      "id": "math/exp-zero",
+      "op": "exp",
+      "note": "exp(0) is exactly 1",
+      "x": "0x0.0p0",
+      "expect": {
+        "y": "0x1.0p0"
+      }
+    },
+    {
+      "id": "math/exp-negative-zero",
+      "op": "exp",
+      "note": "exp(-0) is exactly 1",
+      "x": "-0x0.0p0",
+      "expect": {
+        "y": "0x1.0p0"
+      }
+    },
+    {
+      "id": "math/exp-one",
+      "op": "exp",
+      "note": "exp(1)",
+      "x": "0x1.0p0",
+      "expect": {
+        "y": "0x1.5bf0a8b14576ap1"
+      }
+    },
+    {
+      "id": "math/exp-minus-one",
+      "op": "exp",
+      "note": "exp(-1)",
+      "x": "-0x1.0p0",
+      "expect": {
+        "y": "0x1.78b56362cef38p-2"
+      }
+    },
+    {
+      "id": "math/exp-tiny",
+      "op": "exp",
+      "note": "2^-29: below fdlibm's threshold of 2^-28, the result is 1 + x",
+      "x": "0x1.0p-29",
+      "expect": {
+        "y": "0x1.00000008p0"
+      }
+    },
+    {
+      "id": "math/exp-tiny-threshold",
+      "op": "exp",
+      "note": "2^-28 itself",
+      "x": "0x1.0p-28",
+      "expect": {
+        "y": "0x1.0000001p0"
+      }
+    },
+    {
+      "id": "math/exp-half-ln2",
+      "op": "exp",
+      "note": "the double nearest ln(2) / 2, where argument reduction starts",
+      "x": "0x1.62e42fefa39efp-2",
+      "expect": {
+        "y": "0x1.6a09e667f3bccp0"
+      }
+    },
+    {
+      "id": "math/exp-half-ln2-next-up",
+      "op": "exp",
+      "note": "one ulp above it",
+      "x": "0x1.62e42fefa39fp-2",
+      "expect": {
+        "y": "0x1.6a09e667f3bcdp0"
+      }
+    },
+    {
+      "id": "math/exp-three-halves-ln2",
+      "op": "exp",
+      "note": "the double nearest 1.5 ln(2), where reduction changes method",
+      "x": "0x1.0a2b23f3bab73p0",
+      "expect": {
+        "y": "0x1.6a09e667f3bccp1"
+      }
+    },
+    {
+      "id": "math/exp-three-halves-ln2-next-up",
+      "op": "exp",
+      "note": "one ulp above it",
+      "x": "0x1.0a2b23f3bab74p0",
+      "expect": {
+        "y": "0x1.6a09e667f3bcep1"
+      }
+    },
+    {
+      "id": "math/exp-largest-finite",
+      "op": "exp",
+      "note": "about 709.78: the result is just below the largest finite double",
+      "x": "0x1.62e42fefa39efp9",
+      "expect": {
+        "y": "0x1.fffffffffff2ap1023"
+      }
+    },
+    {
+      "id": "math/exp-smallest-normal-result",
+      "op": "exp",
+      "note": "about -708.4: the result is near the smallest normal double",
+      "x": "-0x1.6232bdd7abcd2p9",
+      "expect": {
+        "y": "0x1.000000000007cp-1022"
+      }
+    },
+    {
+      "id": "math/exp-subnormal-result",
+      "op": "exp",
+      "note": "-740: the result is subnormal",
+      "x": "-0x1.72p9",
+      "expect": {
+        "y": "0x0.0000000000055p-1022"
+      }
+    },
+    {
+      "id": "math/exp-smallest-nonzero-result",
+      "op": "exp",
+      "note": "about -745.13: the result is the smallest subnormal double",
+      "x": "-0x1.74910d52d3051p9",
+      "expect": {
+        "y": "0x0.0000000000001p-1022"
+      }
+    },
+    {
+      "id": "math/exp-gamma-m1",
+      "op": "exp",
+      "note": "1 / s at m = 1: gives gamma",
+      "x": "0x1.47ae147ae147bp-2",
+      "expect": {
+        "y": "0x1.608b71f63c8d4p0"
+      }
+    },
+    {
+      "id": "math/exp-top-index-m1",
+      "op": "exp",
+      "note": "hi / s at m = 1: the highest bucket",
+      "x": "0x1.62e147ae147aep9",
+      "expect": {
+        "y": "0x1.f480879005599p1023"
+      }
+    },
+    {
+      "id": "math/exp-bottom-index-m1",
+      "op": "exp",
+      "note": "lo / s at m = 1: the lowest bucket",
+      "x": "-0x1.623d70a3d70a4p9",
+      "expect": {
+        "y": "0x0.eb79123331a78p-1022"
+      }
+    },
+    {
+      "id": "math/exp-gamma-m2",
+      "op": "exp",
+      "note": "1 / s at m = 2: gives gamma",
+      "x": "0x1.47ae147ae147bp-3",
+      "expect": {
+        "y": "0x1.2c6b355c69097p0"
+      }
+    },
+    {
+      "id": "math/exp-top-index-m2",
+      "op": "exp",
+      "note": "hi / s at m = 2: the highest bucket",
+      "x": "0x1.62e147ae147aep9",
+      "expect": {
+        "y": "0x1.f480879005599p1023"
+      }
+    },
+    {
+      "id": "math/exp-bottom-index-m2",
+      "op": "exp",
+      "note": "lo / s at m = 2: the lowest bucket",
+      "x": "-0x1.623d70a3d70a4p9",
+      "expect": {
+        "y": "0x0.eb79123331a78p-1022"
+      }
+    },
+    {
+      "id": "math/exp-gamma-m4",
+      "op": "exp",
+      "note": "1 / s at m = 4: gives gamma",
+      "x": "0x1.47ae147ae147bp-4",
+      "expect": {
+        "y": "0x1.15524d1fd7fbdp0"
+      }
+    },
+    {
+      "id": "math/exp-top-index-m4",
+      "op": "exp",
+      "note": "hi / s at m = 4: the highest bucket",
+      "x": "0x1.62e147ae147aep9",
+      "expect": {
+        "y": "0x1.f480879005599p1023"
+      }
+    },
+    {
+      "id": "math/exp-bottom-index-m4",
+      "op": "exp",
+      "note": "lo / s at m = 4: the lowest bucket",
+      "x": "-0x1.6233333333333p9",
+      "expect": {
+        "y": "0x0.ff15b469edf89p-1022"
+      }
+    },
+    {
+      "id": "math/exp-gamma-m8",
+      "op": "exp",
+      "note": "1 / s at m = 8: gives gamma",
+      "x": "0x1.47ae147ae147bp-5",
+      "expect": {
+        "y": "0x1.0a72932c7b125p0"
+      }
+    },
+    {
+      "id": "math/exp-top-index-m8",
+      "op": "exp",
+      "note": "hi / s at m = 8: the highest bucket",
+      "x": "0x1.62e147ae147aep9",
+      "expect": {
+        "y": "0x1.f480879005599p1023"
+      }
+    },
+    {
+      "id": "math/exp-bottom-index-m8",
+      "op": "exp",
+      "note": "lo / s at m = 8: the lowest bucket",
+      "x": "-0x1.6233333333333p9",
+      "expect": {
+        "y": "0x0.ff15b469edf89p-1022"
+      }
+    },
+    {
+      "id": "math/exp-gamma-m16",
+      "op": "exp",
+      "note": "1 / s at m = 16: gives gamma",
+      "x": "0x1.47ae147ae147bp-6",
+      "expect": {
+        "y": "0x1.052bea3ec0132p0"
+      }
+    },
+    {
+      "id": "math/exp-top-index-m16",
+      "op": "exp",
+      "note": "hi / s at m = 16: the highest bucket",
+      "x": "0x1.62e3d70a3d70ap9",
+      "expect": {
+        "y": "0x1.fe9ce5c4c52b4p1023"
+      }
+    },
+    {
+      "id": "math/exp-bottom-index-m16",
+      "op": "exp",
+      "note": "lo / s at m = 16: the lowest bucket",
+      "x": "-0x1.6233333333333p9",
+      "expect": {
+        "y": "0x0.ff15b469edf89p-1022"
+      }
+    },
+    {
+      "id": "math/exp-gamma-m32",
+      "op": "exp",
+      "note": "1 / s at m = 32: gives gamma",
+      "x": "0x1.47ae147ae147bp-7",
+      "expect": {
+        "y": "0x1.0292a5d2f2226p0"
+      }
+    },
+    {
+      "id": "math/exp-top-index-m32",
+      "op": "exp",
+      "note": "hi / s at m = 32: the highest bucket",
+      "x": "0x1.62e3d70a3d70ap9",
+      "expect": {
+        "y": "0x1.fe9ce5c4c52b4p1023"
+      }
+    },
+    {
+      "id": "math/exp-bottom-index-m32",
+      "op": "exp",
+      "note": "lo / s at m = 32: the lowest bucket",
+      "x": "-0x1.6233333333333p9",
+      "expect": {
+        "y": "0x0.ff15b469edf89p-1022"
+      }
+    },
+    {
+      "id": "math/exp-gamma-m64",
+      "op": "exp",
+      "note": "1 / s at m = 64: gives gamma",
+      "x": "0x1.47ae147ae147bp-8",
+      "expect": {
+        "y": "0x1.0148802529619p0"
+      }
+    },
+    {
+      "id": "math/exp-top-index-m64",
+      "op": "exp",
+      "note": "hi / s at m = 64: the highest bucket",
+      "x": "0x1.62e3d70a3d70ap9",
+      "expect": {
+        "y": "0x1.fe9ce5c4c52b4p1023"
+      }
+    },
+    {
+      "id": "math/exp-bottom-index-m64",
+      "op": "exp",
+      "note": "lo / s at m = 64: the lowest bucket",
+      "x": "-0x1.6233333333333p9",
+      "expect": {
+        "y": "0x0.ff15b469edf89p-1022"
+      }
+    },
+    {
+      "id": "math/exp-gamma-m128",
+      "op": "exp",
+      "note": "1 / s at m = 128: gives gamma",
+      "x": "0x1.47ae147ae147bp-9",
+      "expect": {
+        "y": "0x1.00a40b833461p0"
+      }
+    },
+    {
+      "id": "math/exp-top-index-m128",
+      "op": "exp",
+      "note": "hi / s at m = 128: the highest bucket",
+      "x": "0x1.62e428f5c28f6p9",
+      "expect": {
+        "y": "0x1.ffe4193e67faap1023"
+      }
+    },
+    {
+      "id": "math/exp-bottom-index-m128",
+      "op": "exp",
+      "note": "lo / s at m = 128: the lowest bucket",
+      "x": "-0x1.6232e147ae148p9",
+      "expect": {
+        "y": "0x0.ffb929ca2cd14p-1022"
+      }
+    },
+    {
+      "id": "math/exp-gamma-m256",
+      "op": "exp",
+      "note": "1 / s at m = 256: gives gamma",
+      "x": "0x1.47ae147ae147bp-10",
+      "expect": {
+        "y": "0x1.0051f8a1f6348p0"
+      }
+    },
+    {
+      "id": "math/exp-top-index-m256",
+      "op": "exp",
+      "note": "hi / s at m = 256: the highest bucket",
+      "x": "0x1.62e428f5c28f6p9",
+      "expect": {
+        "y": "0x1.ffe4193e67faap1023"
+      }
+    },
+    {
+      "id": "math/exp-bottom-index-m256",
+      "op": "exp",
+      "note": "lo / s at m = 256: the lowest bucket",
+      "x": "-0x1.6232e147ae148p9",
+      "expect": {
+        "y": "0x0.ffb929ca2cd14p-1022"
+      }
+    },
+    {
+      "id": "math/exp-gamma-m512",
+      "op": "exp",
+      "note": "1 / s at m = 512: gives gamma",
+      "x": "0x1.47ae147ae147bp-11",
+      "expect": {
+        "y": "0x1.0028f90998789p0"
+      }
+    },
+    {
+      "id": "math/exp-top-index-m512",
+      "op": "exp",
+      "note": "hi / s at m = 512: the highest bucket",
+      "x": "0x1.62e428f5c28f6p9",
+      "expect": {
+        "y": "0x1.ffe4193e67faap1023"
+      }
+    },
+    {
+      "id": "math/exp-bottom-index-m512",
+      "op": "exp",
+      "note": "lo / s at m = 512: the lowest bucket",
+      "x": "-0x1.6232ccccccccdp9",
+      "expect": {
+        "y": "0x0.ffe2177d63e2ap-1022"
+      }
+    },
+    {
+      "id": "math/exp-gamma-m1024",
+      "op": "exp",
+      "note": "1 / s at m = 1024: gives gamma",
+      "x": "0x1.47ae147ae147bp-12",
+      "expect": {
+        "y": "0x1.00147bb3045d3p0"
+      }
+    },
+    {
+      "id": "math/exp-top-index-m1024",
+      "op": "exp",
+      "note": "hi / s at m = 1024: the highest bucket",
+      "x": "0x1.62e428f5c28f6p9",
+      "expect": {
+        "y": "0x1.ffe4193e67faap1023"
+      }
+    },
+    {
+      "id": "math/exp-bottom-index-m1024",
+      "op": "exp",
+      "note": "lo / s at m = 1024: the lowest bucket",
+      "x": "-0x1.6232c28f5c28fp9",
+      "expect": {
+        "y": "0x0.fff690cbca7ccp-1022"
+      }
+    },
+    {
+      "id": "math/exp-gamma-m2048",
+      "op": "exp",
+      "note": "1 / s at m = 2048: gives gamma",
+      "x": "0x1.47ae147ae147bp-13",
+      "expect": {
+        "y": "0x1.000a3da5124fdp0"
+      }
+    },
+    {
+      "id": "math/exp-top-index-m2048",
+      "op": "exp",
+      "note": "hi / s at m = 2048: the highest bucket",
+      "x": "0x1.62e42e147ae14p9",
+      "expect": {
+        "y": "0x1.fff8936ad0e27p1023"
+      }
+    },
+    {
+      "id": "math/exp-bottom-index-m2048",
+      "op": "exp",
+      "note": "lo / s at m = 2048: the lowest bucket",
+      "x": "-0x1.6232c28f5c28fp9",
+      "expect": {
+        "y": "0x0.fff690cbca7ccp-1022"
+      }
+    },
+    {
+      "id": "math/exp-gamma-m4096",
+      "op": "exp",
+      "note": "1 / s at m = 4096: gives gamma",
+      "x": "0x1.47ae147ae147bp-14",
+      "expect": {
+        "y": "0x1.00051ec56d736p0"
+      }
+    },
+    {
+      "id": "math/exp-top-index-m4096",
+      "op": "exp",
+      "note": "hi / s at m = 4096: the highest bucket",
+      "x": "0x1.62e42e147ae14p9",
+      "expect": {
+        "y": "0x1.fff8936ad0e27p1023"
+      }
+    },
+    {
+      "id": "math/exp-bottom-index-m4096",
+      "op": "exp",
+      "note": "lo / s at m = 4096: the lowest bucket",
+      "x": "-0x1.6232cp9",
+      "expect": {
+        "y": "0x0.fffbaf60e990cp-1022"
+      }
+    },
+    {
+      "id": "math/exp-gamma-m8192",
+      "op": "exp",
+      "note": "1 / s at m = 8192: gives gamma",
+      "x": "0x1.47ae147ae147bp-15",
+      "expect": {
+        "y": "0x1.00028f5f6fd4fp0"
+      }
+    },
+    {
+      "id": "math/exp-top-index-m8192",
+      "op": "exp",
+      "note": "hi / s at m = 8192: the highest bucket",
+      "x": "0x1.62e42f5c28f5cp9",
+      "expect": {
+        "y": "0x1.fffdb216af0a8p1023"
+      }
+    },
+    {
+      "id": "math/exp-bottom-index-m8192",
+      "op": "exp",
+      "note": "lo / s at m = 8192: the lowest bucket",
+      "x": "-0x1.6232beb851eb8p9",
+      "expect": {
+        "y": "0x0.fffe3eb54d8d2p-1022"
+      }
+    },
+    {
+      "id": "math/exp-gamma-m16384",
+      "op": "exp",
+      "note": "1 / s at m = 16384: gives gamma",
+      "x": "0x1.47ae147ae147bp-16",
+      "expect": {
+        "y": "0x1.000147aee6325p0"
+      }
+    },
+    {
+      "id": "math/exp-top-index-m16384",
+      "op": "exp",
+      "note": "hi / s at m = 16384: the highest bucket",
+      "x": "0x1.62e42f5c28f5cp9",
+      "expect": {
+        "y": "0x1.fffdb216af0a8p1023"
+      }
+    },
+    {
+      "id": "math/exp-bottom-index-m16384",
+      "op": "exp",
+      "note": "lo / s at m = 16384: the lowest bucket",
+      "x": "-0x1.6232be147ae14p9",
+      "expect": {
+        "y": "0x0.ffff8661f4ab2p-1022"
+      }
+    },
+    {
+      "id": "math/exp-gamma-m32768",
+      "op": "exp",
+      "note": "1 / s at m = 32768: gives gamma",
+      "x": "0x1.47ae147ae147bp-17",
+      "expect": {
+        "y": "0x1.0000a3d73eab4p0"
+      }
+    },
+    {
+      "id": "math/exp-top-index-m32768",
+      "op": "exp",
+      "note": "hi / s at m = 32768: the highest bucket",
+      "x": "0x1.62e42fae147aep9",
+      "expect": {
+        "y": "0x1.fffef9c3b2da9p1023"
+      }
+    },
+    {
+      "id": "math/exp-bottom-index-m32768",
+      "op": "exp",
+      "note": "lo / s at m = 32768: the lowest bucket",
+      "x": "-0x1.6232be147ae14p9",
+      "expect": {
+        "y": "0x0.ffff8661f4ab2p-1022"
+      }
+    },
+    {
+      "id": "math/exp-spread-0",
+      "op": "exp",
+      "note": "i / s for bucket 427304 at m = 1024",
+      "x": "0x1.0b10a3d70a3d7p7",
+      "expect": {
+        "y": "0x1.90c84f0d70f36p192"
+      }
+    },
+    {
+      "id": "math/exp-spread-1",
+      "op": "exp",
+      "note": "i / s for bucket 871154 at m = 1024",
+      "x": "0x1.103c51eb851ecp8",
+      "expect": {
+        "y": "0x1.af6e581fa9a3ap392"
+      }
+    },
+    {
+      "id": "math/exp-spread-2",
+      "op": "exp",
+      "note": "i / s for bucket -493 at m = 1",
+      "x": "-0x1.3b851eb851eb8p7",
+      "expect": {
+        "y": "0x1.51e511c89ae54p-228"
+      }
+    },
+    {
+      "id": "math/exp-spread-3",
+      "op": "exp",
+      "note": "i / s for bucket 277567 at m = 128",
+      "x": "0x1.5af570a3d70a4p9",
+      "expect": {
+        "y": "0x1.1489d4d52d0acp1001"
+      }
+    },
+    {
+      "id": "math/exp-spread-4",
+      "op": "exp",
+      "note": "i / s for bucket -328273 at m = 512",
+      "x": "-0x1.9a575c28f5c29p7",
+      "expect": {
+        "y": "0x1.003da97ba01c9p-296"
+      }
+    },
+    {
+      "id": "math/exp-spread-5",
+      "op": "exp",
+      "note": "i / s for bucket 3706469 at m = 2048",
+      "x": "0x1.21916147ae148p9",
+      "expect": {
+        "y": "0x1.6e284284ff57cp835"
+      }
+    },
+    {
+      "id": "math/exp-spread-6",
+      "op": "exp",
+      "note": "i / s for bucket 60173 at m = 64",
+      "x": "0x1.2cdd70a3d70a4p8",
+      "expect": {
+        "y": "0x1.0a36d2e85a9a8p434"
+      }
+    },
+    {
+      "id": "math/exp-spread-7",
+      "op": "exp",
+      "note": "i / s for bucket -20741192 at m = 16384",
+      "x": "-0x1.9519f5c28f5c3p8",
+      "expect": {
+        "y": "0x1.79fdd5c124f98p-585"
+      }
+    },
+    {
+      "id": "math/exp-spread-8",
+      "op": "exp",
+      "note": "i / s for bucket -2751 at m = 2",
+      "x": "-0x1.b828f5c28f5c3p8",
+      "expect": {
+        "y": "0x1.fa20141bea102p-636"
+      }
+    },
+    {
+      "id": "math/exp-spread-9",
+      "op": "exp",
+      "note": "i / s for bucket -27014 at m = 64",
+      "x": "-0x1.0e23d70a3d70ap7",
+      "expect": {
+        "y": "0x1.1925a198fb122p-195"
+      }
+    },
+    {
+      "id": "math/exp-spread-10",
+      "op": "exp",
+      "note": "i / s for bucket 4732 at m = 16",
+      "x": "0x1.7a8f5c28f5c29p6",
+      "expect": {
+        "y": "0x1.735b1bee33eeep136"
+      }
+    },
+    {
+      "id": "math/exp-spread-11",
+      "op": "exp",
+      "note": "i / s for bucket 1065934 at m = 2048",
+      "x": "0x1.4d1ab851eb852p7",
+      "expect": {
+        "y": "0x1.37b33bd8ee7c3p240"
+      }
+    },
+    {
+      "id": "math/exp-spread-12",
+      "op": "exp",
+      "note": "i / s for bucket 35652 at m = 32",
+      "x": "0x1.64851eb851eb8p8",
+      "expect": {
+        "y": "0x1.4634881aa52eep514"
+      }
+    },
+    {
+      "id": "math/exp-spread-13",
+      "op": "exp",
+      "note": "i / s for bucket 21385 at m = 64",
+      "x": "0x1.abb3333333333p6",
+      "expect": {
+        "y": "0x1.329710077e34cp154"
+      }
+    },
+    {
+      "id": "math/exp-spread-14",
+      "op": "exp",
+      "note": "i / s for bucket 8102 at m = 16",
+      "x": "0x1.44147ae147ae1p7",
+      "expect": {
+        "y": "0x1.b5da7ed13d4a4p233"
+      }
+    },
+    {
+      "id": "math/exp-spread-15",
+      "op": "exp",
+      "note": "i / s for bucket 420036 at m = 512",
+      "x": "0x1.0685c28f5c28fp8",
+      "expect": {
+        "y": "0x1.ab89baea1d56fp378"
+      }
+    },
+    {
+      "id": "math/exp-spread-16",
+      "op": "exp",
+      "note": "i / s for bucket -1873230 at m = 1024",
+      "x": "-0x1.24b1333333333p9",
+      "expect": {
+        "y": "0x1.624f28a56b194p-845"
+      }
+    },
+    {
+      "id": "math/exp-spread-17",
+      "op": "exp",
+      "note": "i / s for bucket -141086 at m = 256",
+      "x": "-0x1.60b70a3d70a3dp7",
+      "expect": {
+        "y": "0x1.7c039f4b61decp-255"
+      }
+    },
+    {
+      "id": "math/exp-spread-18",
+      "op": "exp",
+      "note": "i / s for bucket 181 at m = 1",
+      "x": "0x1.cf5c28f5c28f6p5",
+      "expect": {
+        "y": "0x1.79a5c86dee01p83"
+      }
+    },
+    {
+      "id": "math/exp-spread-19",
+      "op": "exp",
+      "note": "i / s for bucket -43565267 at m = 32768",
+      "x": "-0x1.a9712ae147ae1p8",
+      "expect": {
+        "y": "0x1.298572caef24bp-614"
+      }
+    },
+    {
+      "id": "math/exp-spread-20",
+      "op": "exp",
+      "note": "i / s for bucket -172 at m = 1",
+      "x": "-0x1.b851eb851eb85p5",
+      "expect": {
+        "y": "0x1.826e319be0a39p-80"
+      }
+    },
+    {
+      "id": "math/exp-spread-21",
+      "op": "exp",
+      "note": "i / s for bucket 56812854 at m = 32768",
+      "x": "0x1.15681147ae148p9",
+      "expect": {
+        "y": "0x1.57f008b02ff46p800"
+      }
+    },
+    {
+      "id": "math/exp-spread-22",
+      "op": "exp",
+      "note": "i / s for bucket 358 at m = 2",
+      "x": "0x1.ca3d70a3d70a4p5",
+      "expect": {
+        "y": "0x1.8e42ecce3a517p82"
+      }
+    },
+    {
+      "id": "math/exp-spread-23",
+      "op": "exp",
+      "note": "i / s for bucket 31331324 at m = 32768",
+      "x": "0x1.31f84f5c28f5cp8",
+      "expect": {
+        "y": "0x1.56d438c532177p441"
+      }
+    },
+    {
+      "id": "math/exp-spread-24",
+      "op": "exp",
+      "note": "i / s for bucket 931173 at m = 2048",
+      "x": "0x1.22fdd70a3d70ap7",
+      "expect": {
+        "y": "0x1.dfb7bff3bf414p209"
+      }
+    },
+    {
+      "id": "math/exp-spread-25",
+      "op": "exp",
+      "note": "i / s for bucket 166879 at m = 128",
+      "x": "0x1.a1328f5c28f5cp8",
+      "expect": {
+        "y": "0x1.da01c5bba7a29p601"
+      }
+    },
+    {
+      "id": "math/exp-spread-26",
+      "op": "exp",
+      "note": "i / s for bucket -4695 at m = 32",
+      "x": "-0x1.779999999999ap5",
+      "expect": {
+        "y": "0x1.33b7f60a3374cp-68"
+      }
+    },
+    {
+      "id": "math/exp-spread-27",
+      "op": "exp",
+      "note": "i / s for bucket 30557 at m = 16",
+      "x": "0x1.3191eb851eb85p9",
+      "expect": {
+        "y": "0x1.9c9d0fbc154bp881"
+      }
+    },
+    {
+      "id": "math/exp-spread-28",
+      "op": "exp",
+      "note": "i / s for bucket -2364 at m = 4",
+      "x": "-0x1.7a3d70a3d70a4p7",
+      "expect": {
+        "y": "0x1.1d8875167249bp-273"
+      }
+    },
+    {
+      "id": "math/exp-spread-29",
+      "op": "exp",
+      "note": "i / s for bucket 5004 at m = 16",
+      "x": "0x1.9051eb851eb85p6",
+      "expect": {
+        "y": "0x1.4e481032744d1p144"
+      }
+    },
+    {
+      "id": "math/exp-spread-30",
+      "op": "exp",
+      "note": "i / s for bucket -467139 at m = 4096",
+      "x": "-0x1.23f63d70a3d71p5",
+      "expect": {
+        "y": "0x1.45f32b973b95bp-53"
+      }
+    },
+    {
+      "id": "math/exp-spread-31",
+      "op": "exp",
+      "note": "i / s for bucket 592115 at m = 8192",
+      "x": "0x1.7212666666666p4",
+      "expect": {
+        "y": "0x1.4a916ea7a9adfp33"
+      }
+    },
+    {
+      "id": "math/exp-spread-32",
+      "op": "exp",
+      "note": "i / s for bucket 13957630 at m = 8192",
+      "x": "0x1.109c266666666p9",
+      "expect": {
+        "y": "0x1.804c00d7f12f4p786"
+      }
+    },
+    {
+      "id": "math/exp-spread-33",
+      "op": "exp",
+      "note": "i / s for bucket -12957 at m = 32",
+      "x": "-0x1.0323d70a3d70ap7",
+      "expect": {
+        "y": "0x1.0cba66e67b8f3p-187"
+      }
+    },
+    {
+      "id": "math/exp-spread-34",
+      "op": "exp",
+      "note": "i / s for bucket 32849 at m = 16",
+      "x": "0x1.487d70a3d70a4p9",
+      "expect": {
+        "y": "0x1.c4811f63f7f5ep947"
+      }
+    },
+    {
+      "id": "math/exp-spread-35",
+      "op": "exp",
+      "note": "i / s for bucket 686217 at m = 512",
+      "x": "0x1.ace2b851eb852p8",
+      "expect": {
+        "y": "0x1.aee2f5bb878a6p618"
+      }
+    },
+    {
+      "id": "math/exp-spread-36",
+      "op": "exp",
+      "note": "i / s for bucket -3859044 at m = 2048",
+      "x": "-0x1.2d7ce147ae148p9",
+      "expect": {
+        "y": "0x1.107d460e962f6p-870"
+      }
+    },
+    {
+      "id": "math/exp-spread-37",
+      "op": "exp",
+      "note": "i / s for bucket -77515 at m = 1024",
+      "x": "-0x1.8393333333333p4",
+      "expect": {
+        "y": "0x1.0992ca60fb136p-35"
+      }
+    },
+    {
+      "id": "math/exp-spread-38",
+      "op": "exp",
+      "note": "i / s for bucket 32782 at m = 256",
+      "x": "0x1.47d1eb851eb85p5",
+      "expect": {
+        "y": "0x1.15d35e6524a9p59"
+      }
+    },
+    {
+      "id": "math/exp-spread-39",
+      "op": "exp",
+      "note": "i / s for bucket -244946 at m = 128",
+      "x": "-0x1.322eb851eb852p9",
+      "expect": {
+        "y": "0x1.75437fdd4300cp-884"
+      }
+    },
+    {
+      "id": "math/exp-spread-40",
+      "op": "exp",
+      "note": "i / s for bucket 28994 at m = 16",
+      "x": "0x1.21f0a3d70a3d7p9",
+      "expect": {
+        "y": "0x1.8157df40cf6e4p836"
+      }
+    },
+    {
+      "id": "math/exp-spread-41",
+      "op": "exp",
+      "note": "i / s for bucket -1200944 at m = 1024",
+      "x": "-0x1.774b851eb851fp8",
+      "expect": {
+        "y": "0x1.7a6627adbf885p-542"
+      }
+    },
+    {
+      "id": "math/exp-spread-42",
+      "op": "exp",
+      "note": "i / s for bucket -1261 at m = 2",
+      "x": "-0x1.93851eb851eb8p7",
+      "expect": {
+        "y": "0x1.e500a7bb2c256p-292"
+      }
+    },
+    {
+      "id": "math/exp-spread-43",
+      "op": "exp",
+      "note": "i / s for bucket 8706 at m = 8",
+      "x": "0x1.5c3d70a3d70a4p8",
+      "expect": {
+        "y": "0x1.52c2a397ae625p502"
+      }
+    },
+    {
+      "id": "math/exp-spread-44",
+      "op": "exp",
+      "note": "i / s for bucket -231319 at m = 128",
+      "x": "-0x1.2126147ae147bp9",
+      "expect": {
+        "y": "0x1.9de0f9fa50e83p-835"
+      }
+    },
+    {
+      "id": "math/exp-spread-45",
+      "op": "exp",
+      "note": "i / s for bucket 43492665 at m = 32768",
+      "x": "0x1.a8bba9999999ap8",
+      "expect": {
+        "y": "0x1.b19db8c939121p612"
+      }
+    },
+    {
+      "id": "math/exp-spread-46",
+      "op": "exp",
+      "note": "i / s for bucket 11374249 at m = 8192",
+      "x": "0x1.bc4e7d70a3d71p8",
+      "expect": {
+        "y": "0x1.ff9ee375d0636p640"
+      }
+    },
+    {
+      "id": "math/exp-spread-47",
+      "op": "exp",
+      "note": "i / s for bucket -258360 at m = 128",
+      "x": "-0x1.42f3333333333p9",
+      "expect": {
+        "y": "0x1.1eacd740fbc49p-932"
+      }
+    },
+    {
+      "id": "math/exp-spread-48",
+      "op": "exp",
+      "note": "i / s for bucket -20750345 at m = 16384",
+      "x": "-0x1.9547b9999999ap8",
+      "expect": {
+        "y": "0x1.3c1d22512a168p-585"
+      }
+    },
+    {
+      "id": "math/exp-spread-49",
+      "op": "exp",
+      "note": "i / s for bucket -2922 at m = 4",
+      "x": "-0x1.d3851eb851eb8p7",
+      "expect": {
+        "y": "0x1.b0372fbf180a3p-338"
+      }
+    },
+    {
+      "id": "math/exp-spread-50",
+      "op": "exp",
+      "note": "i / s for bucket -1244 at m = 2",
+      "x": "-0x1.8e147ae147ae1p7",
+      "expect": {
+        "y": "0x1.cc27ec18e4658p-288"
+      }
+    },
+    {
+      "id": "math/exp-spread-51",
+      "op": "exp",
+      "note": "i / s for bucket 2696 at m = 16",
+      "x": "0x1.af5c28f5c28f6p5",
+      "expect": {
+        "y": "0x1.baadc8781595ap77"
+      }
+    },
+    {
+      "id": "math/exp-spread-52",
+      "op": "exp",
+      "note": "i / s for bucket 2695268 at m = 2048",
+      "x": "0x1.a522b851eb852p8",
+      "expect": {
+        "y": "0x1.7c1c77ae32f8p607"
+      }
+    },
+    {
+      "id": "math/exp-spread-53",
+      "op": "exp",
+      "note": "i / s for bucket -13532 at m = 8",
+      "x": "-0x1.0ea3d70a3d70ap9",
+      "expect": {
+        "y": "0x1.11ffd082f18fp-781"
+      }
+    },
+    {
+      "id": "math/exp-spread-54",
+      "op": "exp",
+      "note": "i / s for bucket -248255 at m = 256",
+      "x": "-0x1.365199999999ap8",
+      "expect": {
+        "y": "0x1.3c3257c2fc4fap-448"
+      }
+    },
+    {
+      "id": "math/exp-spread-55",
+      "op": "exp",
+      "note": "i / s for bucket -148 at m = 1",
+      "x": "-0x1.7ae147ae147aep5",
+      "expect": {
+        "y": "0x1.986f5f60a4919p-69"
+      }
+    },
+    {
+      "id": "math/exp-spread-56",
+      "op": "exp",
+      "note": "i / s for bucket 1110747 at m = 1024",
+      "x": "0x1.5b1bc28f5c28fp8",
+      "expect": {
+        "y": "0x1.b50a3bbbc6c8cp500"
+      }
+    },
+    {
+      "id": "math/exp-spread-57",
+      "op": "exp",
+      "note": "i / s for bucket -551 at m = 1",
+      "x": "-0x1.60a3d70a3d70ap7",
+      "expect": {
+        "y": "0x1.8a8906136283dp-255"
+      }
+    },
+    {
+      "id": "math/exp-spread-58",
+      "op": "exp",
+      "note": "i / s for bucket -2236060 at m = 1024",
+      "x": "-0x1.5d62666666666p9",
+      "expect": {
+        "y": "0x1.da580b2e0de9ap-1009"
+      }
+    },
+    {
+      "id": "math/exp-spread-59",
+      "op": "exp",
+      "note": "i / s for bucket 9432 at m = 16",
+      "x": "0x1.7947ae147ae14p7",
+      "expect": {
+        "y": "0x1.1c0c5e18ddcf1p272"
+      }
+    },
+    {
+      "id": "math/exp-spread-60",
+      "op": "exp",
+      "note": "i / s for bucket -706380 at m = 512",
+      "x": "-0x1.b97cccccccccdp8",
+      "expect": {
+        "y": "0x1.0c632cae9ba8cp-637"
+      }
+    },
+    {
+      "id": "math/exp-spread-61",
+      "op": "exp",
+      "note": "i / s for bucket -1458 at m = 1",
+      "x": "-0x1.d28f5c28f5c29p8",
+      "expect": {
+        "y": "0x1.dc74f3777b904p-674"
+      }
+    },
+    {
+      "id": "math/exp-spread-62",
+      "op": "exp",
+      "note": "i / s for bucket -6425595 at m = 4096",
+      "x": "-0x1.f5ffe66666666p8",
+      "expect": {
+        "y": "0x1.b3d6e7297e27bp-725"
+      }
+    },
+    {
+      "id": "math/exp-spread-63",
+      "op": "exp",
+      "note": "i / s for bucket -32291789 at m = 16384",
+      "x": "-0x1.3b5978f5c28f6p9",
+      "expect": {
+        "y": "0x1.112c77720905dp-910"
+      }
+    },
+    {
+      "id": "math/exp-spread-64",
+      "op": "exp",
+      "note": "i / s for bucket 2954 at m = 4",
+      "x": "0x1.d8a3d70a3d70ap7",
+      "expect": {
+        "y": "0x1.ea5bb0177b07ap340"
+      }
+    },
+    {
+      "id": "math/exp-spread-65",
+      "op": "exp",
+      "note": "i / s for bucket 8388706 at m = 4096",
+      "x": "0x1.47af0f5c28f5cp9",
+      "expect": {
+        "y": "0x1.68f3ff206365p945"
+      }
+    },
+    {
+      "id": "math/exp-spread-66",
+      "op": "exp",
+      "note": "i / s for bucket -118184 at m = 128",
+      "x": "-0x1.2775c28f5c28fp8",
+      "expect": {
+        "y": "0x1.abf514f5a22cep-427"
+      }
+    },
+    {
+      "id": "math/exp-spread-67",
+      "op": "exp",
+      "note": "i / s for bucket -155368 at m = 128",
+      "x": "-0x1.846b851eb851fp8",
+      "expect": {
+        "y": "0x1.8bbc416c871cbp-561"
+      }
+    },
+    {
+      "id": "math/exp-spread-68",
+      "op": "exp",
+      "note": "i / s for bucket 276112 at m = 1024",
+      "x": "0x1.5923d70a3d70ap6",
+      "expect": {
+        "y": "0x1.65c87c033a3f7p124"
+      }
+    },
+    {
+      "id": "math/exp-spread-69",
+      "op": "exp",
+      "note": "i / s for bucket 1560 at m = 4",
+      "x": "0x1.f333333333333p6",
+      "expect": {
+        "y": "0x1.08b926f6ec11dp180"
+      }
+    },
+    {
+      "id": "math/exp-spread-70",
+      "op": "exp",
+      "note": "i / s for bucket -3751 at m = 4",
+      "x": "-0x1.2c147ae147ae1p8",
+      "expect": {
+        "y": "0x1.0ddc63b14f04p-433"
+      }
+    },
+    {
+      "id": "math/exp-spread-71",
+      "op": "exp",
+      "note": "i / s for bucket -13193 at m = 8",
+      "x": "-0x1.07dc28f5c28f6p9",
+      "expect": {
+        "y": "0x1.94c628b274d52p-762"
+      }
+    },
+    {
+      "id": "math/exp-spread-72",
+      "op": "exp",
+      "note": "i / s for bucket -448053 at m = 256",
+      "x": "-0x1.18087ae147ae1p9",
+      "expect": {
+        "y": "0x1.fe4c80dd52cbp-809"
+      }
+    },
+    {
+      "id": "math/exp-spread-73",
+      "op": "exp",
+      "note": "i / s for bucket -236 at m = 1",
+      "x": "-0x1.2e147ae147ae1p6",
+      "expect": {
+        "y": "0x1.0899a8c0c3d15p-109"
+      }
+    },
+    {
+      "id": "math/exp-spread-74",
+      "op": "exp",
+      "note": "i / s for bucket -4595626 at m = 4096",
+      "x": "-0x1.6708851eb851fp8",
+      "expect": {
+        "y": "0x1.0460dad874b38p-518"
+      }
+    },
+    {
+      "id": "math/exp-spread-75",
+      "op": "exp",
+      "note": "i / s for bucket 37043030 at m = 32768",
+      "x": "0x1.69bf933333333p8",
+      "expect": {
+        "y": "0x1.db3f6b980188cp521"
+      }
+    },
+    {
+      "id": "math/exp-spread-76",
+      "op": "exp",
+      "note": "i / s for bucket -19098 at m = 2048",
+      "x": "-0x1.7df5c28f5c28fp1",
+      "expect": {
+        "y": "0x1.9e686ea7ac23ap-5"
+      }
+    },
+    {
+      "id": "math/exp-spread-77",
+      "op": "exp",
+      "note": "i / s for bucket -32735 at m = 16",
+      "x": "-0x1.475999999999ap9",
+      "expect": {
+        "y": "0x1.61fceef206441p-945"
+      }
+    },
+    {
+      "id": "math/exp-spread-78",
+      "op": "exp",
+      "note": "i / s for bucket -8101 at m = 8",
+      "x": "-0x1.440a3d70a3d71p8",
+      "expect": {
+        "y": "0x1.6c5448a5ecbc1p-468"
+      }
+    },
+    {
+      "id": "math/exp-spread-79",
+      "op": "exp",
+      "note": "i / s for bucket -8619 at m = 4",
+      "x": "-0x1.58c28f5c28f5cp9",
+      "expect": {
+        "y": "0x1.2cda64ae244acp-995"
+      }
+    },
+    {
+      "id": "math/exp-spread-80",
+      "op": "exp",
+      "note": "i / s for bucket -19008 at m = 64",
+      "x": "-0x1.7c28f5c28f5c3p6",
+      "expect": {
+        "y": "0x1.d92f97fc874a2p-138"
+      }
+    },
+    {
+      "id": "math/exp-spread-81",
+      "op": "exp",
+      "note": "i / s for bucket -26437730 at m = 16384",
+      "x": "-0x1.022e533333333p9",
+      "expect": {
+        "y": "0x1.0884da01f53c8p-745"
+      }
+    },
+    {
+      "id": "math/exp-spread-82",
+      "op": "exp",
+      "note": "i / s for bucket 35313 at m = 256",
+      "x": "0x1.612147ae147aep5",
+      "expect": {
+        "y": "0x1.9ad1e9030945bp63"
+      }
+    },
+    {
+      "id": "math/exp-spread-83",
+      "op": "exp",
+      "note": "i / s for bucket 565 at m = 1",
+      "x": "0x1.699999999999ap7",
+      "expect": {
+        "y": "0x1.ca04d81be022ep260"
+      }
+    },
+    {
+      "id": "math/exp-spread-84",
+      "op": "exp",
+      "note": "i / s for bucket 16089 at m = 8",
+      "x": "0x1.41c7ae147ae14p9",
+      "expect": {
+        "y": "0x1.6056cb1e16587p928"
+      }
+    },
+    {
+      "id": "math/exp-spread-85",
+      "op": "exp",
+      "note": "i / s for bucket 105674 at m = 64",
+      "x": "0x1.082f5c28f5c29p9",
+      "expect": {
+        "y": "0x1.362400b1af14bp762"
+      }
+    },
+    {
+      "id": "math/exp-spread-86",
+      "op": "exp",
+      "note": "i / s for bucket -1722 at m = 1",
+      "x": "-0x1.13851eb851eb8p9",
+      "expect": {
+        "y": "0x1.0317bc7e42eccp-795"
+      }
+    },
+    {
+      "id": "math/exp-spread-87",
+      "op": "exp",
+      "note": "i / s for bucket -61474 at m = 64",
+      "x": "-0x1.335eb851eb852p8",
+      "expect": {
+        "y": "0x1.791b1177dcc66p-444"
+      }
+    },
+    {
+      "id": "math/exp-spread-88",
+      "op": "exp",
+      "note": "i / s for bucket -17153 at m = 8",
+      "x": "-0x1.570f5c28f5c29p9",
+      "expect": {
+        "y": "0x1.19b656bc003d7p-990"
+      }
+    },
+    {
+      "id": "math/exp-spread-89",
+      "op": "exp",
+      "note": "i / s for bucket -8669 at m = 64",
+      "x": "-0x1.5ac28f5c28f5cp5",
+      "expect": {
+        "y": "0x1.61b343f8c9fbcp-63"
+      }
+    },
+    {
+      "id": "math/exp-spread-90",
+      "op": "exp",
+      "note": "i / s for bucket 30124 at m = 64",
+      "x": "0x1.2d3d70a3d70a4p7",
+      "expect": {
+        "y": "0x1.3ae51efd3f916p217"
+      }
+    },
+    {
+      "id": "math/exp-spread-91",
+      "op": "exp",
+      "note": "i / s for bucket -1881 at m = 2",
+      "x": "-0x1.2cf5c28f5c28fp8",
+      "expect": {
+        "y": "0x1.bfbc18c722a7ep-435"
+      }
+    },
+    {
+      "id": "math/exp-spread-92",
+      "op": "exp",
+      "note": "i / s for bucket 4019 at m = 8",
+      "x": "0x1.41851eb851eb8p7",
+      "expect": {
+        "y": "0x1.e6f55adf2dad9p231"
+      }
+    },
+    {
+      "id": "math/exp-spread-93",
+      "op": "exp",
+      "note": "i / s for bucket -23274 at m = 16",
+      "x": "-0x1.d17ae147ae148p8",
+      "expect": {
+        "y": "0x1.5ec0d04d45489p-672"
+      }
+    },
+    {
+      "id": "math/exp-spread-94",
+      "op": "exp",
+      "note": "i / s for bucket 5951177 at m = 4096",
+      "x": "0x1.d0ef8a3d70a3dp8",
+      "expect": {
+        "y": "0x1.b1a9ef379cdbfp670"
+      }
+    },
+    {
+      "id": "math/exp-spread-95",
+      "op": "exp",
+      "note": "i / s for bucket 83102 at m = 128",
+      "x": "0x1.9f828f5c28f5cp7",
+      "expect": {
+        "y": "0x1.a7c2e8395b1b6p299"
+      }
+    },
+    {
+      "id": "math/exp-spread-96",
+      "op": "exp",
+      "note": "i / s for bucket -88591 at m = 64",
+      "x": "-0x1.baf47ae147ae1p8",
+      "expect": {
+        "y": "0x1.eee896e39b2b4p-640"
+      }
+    },
+    {
+      "id": "math/exp-spread-97",
+      "op": "exp",
+      "note": "i / s for bucket 7256487 at m = 4096",
+      "x": "0x1.1b74deb851eb8p9",
+      "expect": {
+        "y": "0x1.d7ffdb63683d7p817"
+      }
+    },
+    {
+      "id": "math/exp-spread-98",
+      "op": "exp",
+      "note": "i / s for bucket 372695 at m = 2048",
+      "x": "0x1.d1de666666666p5",
+      "expect": {
+        "y": "0x1.025fbc6db6489p84"
+      }
+    },
+    {
+      "id": "math/exp-spread-99",
+      "op": "exp",
+      "note": "i / s for bucket 154385 at m = 128",
+      "x": "0x1.81f6666666666p8",
+      "expect": {
+        "y": "0x1.c5e2b2cac3604p556"
+      }
+    },
+    {
+      "id": "math/exp-spread-100",
+      "op": "exp",
+      "note": "i / s for bucket -3927 at m = 4",
+      "x": "-0x1.3a28f5c28f5c3p8",
+      "expect": {
+        "y": "0x1.b269eb7483587p-454"
+      }
+    },
+    {
+      "id": "math/exp-spread-101",
+      "op": "exp",
+      "note": "i / s for bucket 3231701 at m = 2048",
+      "x": "0x1.f8f40a3d70a3dp8",
+      "expect": {
+        "y": "0x1.686f52fbae9cp728"
+      }
+    },
+    {
+      "id": "math/exp-spread-102",
+      "op": "exp",
+      "note": "i / s for bucket -70574500 at m = 32768",
+      "x": "-0x1.589a2p9",
+      "expect": {
+        "y": "0x1.9c9e07a59daa9p-995"
+      }
+    },
+    {
+      "id": "math/exp-spread-103",
+      "op": "exp",
+      "note": "i / s for bucket -50505 at m = 32",
+      "x": "-0x1.f90cccccccccdp8",
+      "expect": {
+        "y": "0x1.4a200f306dcfbp-729"
+      }
+    },
+    {
+      "id": "math/exp-spread-104",
+      "op": "exp",
+      "note": "i / s for bucket 6721419 at m = 8192",
+      "x": "0x1.068e30a3d70a4p8",
+      "expect": {
+        "y": "0x1.b9d9dfbe94682p378"
+      }
+    },
+    {
+      "id": "math/exp-spread-105",
+      "op": "exp",
+      "note": "i / s for bucket 20662 at m = 16",
+      "x": "0x1.9d3d70a3d70a4p8",
+      "expect": {
+        "y": "0x1.21e098a5982fap596"
+      }
+    },
+    {
+      "id": "math/exp-spread-106",
+      "op": "exp",
+      "note": "i / s for bucket -18756 at m = 16",
+      "x": "-0x1.771eb851eb852p8",
+      "expect": {
+        "y": "0x1.c2c434a4d8f24p-542"
+      }
+    },
+    {
+      "id": "math/exp-spread-107",
+      "op": "exp",
+      "note": "i / s for bucket 22063538 at m = 32768",
+      "x": "0x1.aeedb0a3d70a4p7",
+      "expect": {
+        "y": "0x1.cd2e3cac2c931p310"
+      }
+    },
+    {
+      "id": "math/exp-spread-108",
+      "op": "exp",
+      "note": "i / s for bucket 11289891 at m = 16384",
+      "x": "0x1.b902e8f5c28f6p7",
+      "expect": {
+        "y": "0x1.16ad9cdaa541fp318"
+      }
+    },
+    {
+      "id": "math/exp-spread-109",
+      "op": "exp",
+      "note": "i / s for bucket -5087193 at m = 4096",
+      "x": "-0x1.8d6fdc28f5c29p8",
+      "expect": {
+        "y": "0x1.895a386644cb8p-574"
+      }
+    },
+    {
+      "id": "math/exp-spread-110",
+      "op": "exp",
+      "note": "i / s for bucket -1155 at m = 1",
+      "x": "-0x1.719999999999ap8",
+      "expect": {
+        "y": "0x1.b78f18162a546p-534"
+      }
+    },
+    {
+      "id": "math/exp-spread-111",
+      "op": "exp",
+      "note": "i / s for bucket -37715715 at m = 32768",
+      "x": "-0x1.705149999999ap8",
+      "expect": {
+        "y": "0x1.8c36260e58e0cp-532"
+      }
+    },
+    {
+      "id": "math/exp-spread-112",
+      "op": "exp",
+      "note": "i / s for bucket 389714 at m = 256",
+      "x": "0x1.e7247ae147ae1p8",
+      "expect": {
+        "y": "0x1.bd202d35d9c63p702"
+      }
+    },
+    {
+      "id": "math/exp-spread-113",
+      "op": "exp",
+      "note": "i / s for bucket 2231758 at m = 2048",
+      "x": "0x1.5cb651eb851ecp8",
+      "expect": {
+        "y": "0x1.0f99ca245d816p503"
+      }
+    },
+    {
+      "id": "math/exp-spread-114",
+      "op": "exp",
+      "note": "i / s for bucket -72192 at m = 512",
+      "x": "-0x1.68f5c28f5c28fp5",
+      "expect": {
+        "y": "0x1.df921a6c7ad61p-66"
+      }
+    },
+    {
+      "id": "math/exp-spread-115",
+      "op": "exp",
+      "note": "i / s for bucket 35755470 at m = 32768",
+      "x": "0x1.5d2cacccccccdp8",
+      "expect": {
+        "y": "0x1.af3c9e6d61c79p503"
+      }
+    },
+    {
+      "id": "math/exp-spread-116",
+      "op": "exp",
+      "note": "i / s for bucket 5186 at m = 8",
+      "x": "0x1.9ee147ae147aep7",
+      "expect": {
+        "y": "0x1.35419e610c0d7p299"
+      }
+    },
+    {
+      "id": "math/exp-spread-117",
+      "op": "exp",
+      "note": "i / s for bucket 31641 at m = 16",
+      "x": "0x1.3c68f5c28f5c3p9",
+      "expect": {
+        "y": "0x1.f42b9d271fd3dp912"
+      }
+    },
+    {
+      "id": "math/exp-spread-118",
+      "op": "exp",
+      "note": "i / s for bucket 69865 at m = 32",
+      "x": "0x1.5d53333333333p9",
+      "expect": {
+        "y": "0x1.eac3fe5b9ce5p1007"
+      }
+    },
+    {
+      "id": "math/exp-spread-119",
+      "op": "exp",
+      "note": "i / s for bucket 1303481 at m = 2048",
+      "x": "0x1.97567ae147ae1p7",
+      "expect": {
+        "y": "0x1.c7c1cb47aceb5p293"
+      }
+    },
+    {
+      "id": "math/exp-spread-120",
+      "op": "exp",
+      "note": "i / s for bucket -1372 at m = 16",
+      "x": "-0x1.b70a3d70a3d71p4",
+      "expect": {
+        "y": "0x1.54b8a33a39fe1p-40"
+      }
+    },
+    {
+      "id": "math/exp-spread-121",
+      "op": "exp",
+      "note": "i / s for bucket -905 at m = 1",
+      "x": "-0x1.219999999999ap8",
+      "expect": {
+        "y": "0x1.25277ce170a65p-418"
+      }
+    },
+    {
+      "id": "math/exp-spread-122",
+      "op": "exp",
+      "note": "i / s for bucket 72644 at m = 128",
+      "x": "0x1.6b3851eb851ecp7",
+      "expect": {
+        "y": "0x1.016566b6643a5p262"
+      }
+    },
+    {
+      "id": "math/exp-spread-123",
+      "op": "exp",
+      "note": "i / s for bucket -3015255 at m = 2048",
+      "x": "-0x1.d722333333333p8",
+      "expect": {
+        "y": "0x1.3ab6f5c6ee8b7p-680"
+      }
+    },
+    {
+      "id": "math/exp-spread-124",
+      "op": "exp",
+      "note": "i / s for bucket -122277 at m = 64",
+      "x": "-0x1.31b147ae147aep9",
+      "expect": {
+        "y": "0x1.f145b937bbd6bp-883"
+      }
+    },
+    {
+      "id": "math/exp-spread-125",
+      "op": "exp",
+      "note": "i / s for bucket -13632 at m = 16",
+      "x": "-0x1.10a3d70a3d70ap8",
+      "expect": {
+        "y": "0x1.9584bece1871ap-394"
+      }
+    },
+    {
+      "id": "math/exp-spread-126",
+      "op": "exp",
+      "note": "i / s for bucket -53360298 at m = 32768",
+      "x": "-0x1.048c5f5c28f5cp9",
+      "expect": {
+        "y": "0x1.296f769588d34p-752"
+      }
+    },
+    {
+      "id": "math/exp-spread-127",
+      "op": "exp",
+      "note": "i / s for bucket -57501 at m = 32",
+      "x": "-0x1.1f8147ae147aep9",
+      "expect": {
+        "y": "0x1.5a4f9fd41ec62p-830"
+      }
+    },
+    {
+      "id": "math/exp-spread-128",
+      "op": "exp",
+      "note": "i / s for bucket 1456289 at m = 2048",
+      "x": "0x1.c7171eb851eb8p7",
+      "expect": {
+        "y": "0x1.367607c85fd84p328"
+      }
+    },
+    {
+      "id": "math/exp-spread-129",
+      "op": "exp",
+      "note": "i / s for bucket 3790 at m = 2",
+      "x": "0x1.2f33333333333p9",
+      "expect": {
+        "y": "0x1.cd870a13c995fp874"
+      }
+    },
+    {
+      "id": "math/exp-spread-130",
+      "op": "exp",
+      "note": "i / s for bucket -1941966 at m = 2048",
+      "x": "-0x1.2f6ea3d70a3d7p8",
+      "expect": {
+        "y": "0x1.2e4f84c031e1bp-438"
+      }
+    },
+    {
+      "id": "math/exp-spread-131",
+      "op": "exp",
+      "note": "i / s for bucket -5579 at m = 4",
+      "x": "-0x1.be51eb851eb85p8",
+      "expect": {
+        "y": "0x1.11ae3ba8d3607p-644"
+      }
+    },
+    {
+      "id": "math/exp-spread-132",
+      "op": "exp",
+      "note": "i / s for bucket 20702 at m = 32",
+      "x": "0x1.9e0a3d70a3d71p7",
+      "expect": {
+        "y": "0x1.96644ad70e27ap298"
+      }
+    },
+    {
+      "id": "math/exp-spread-133",
+      "op": "exp",
+      "note": "i / s for bucket 6708 at m = 4",
+      "x": "0x1.0c51eb851eb85p9",
+      "expect": {
+        "y": "0x1.27acb5cc4b023p774"
+      }
+    },
+    {
+      "id": "math/exp-spread-134",
+      "op": "exp",
+      "note": "i / s for bucket -409 at m = 1",
+      "x": "-0x1.05c28f5c28f5cp7",
+      "expect": {
+        "y": "0x1.2208700a4c412p-189"
+      }
+    },
+    {
+      "id": "math/exp-spread-135",
+      "op": "exp",
+      "note": "i / s for bucket -8505 at m = 4",
+      "x": "-0x1.5433333333333p9",
+      "expect": {
+        "y": "0x1.4f87748997f76p-982"
+      }
+    },
+    {
+      "id": "math/exp-spread-136",
+      "op": "exp",
+      "note": "i / s for bucket -670073 at m = 1024",
+      "x": "-0x1.a2cbae147ae14p7",
+      "expect": {
+        "y": "0x1.dea54c7b6326bp-303"
+      }
+    },
+    {
+      "id": "math/exp-spread-137",
+      "op": "exp",
+      "note": "i / s for bucket 52584 at m = 32",
+      "x": "0x1.06eb851eb851fp9",
+      "expect": {
+        "y": "0x1.8b49b982a14b8p758"
+      }
+    },
+    {
+      "id": "math/exp-spread-138",
+      "op": "exp",
+      "note": "i / s for bucket 28747 at m = 16",
+      "x": "0x1.1f7851eb851ecp9",
+      "expect": {
+        "y": "0x1.60e4988943a95p829"
+      }
+    },
+    {
+      "id": "math/exp-spread-139",
+      "op": "exp",
+      "note": "i / s for bucket -4441442 at m = 2048",
+      "x": "-0x1.5afcd70a3d70ap9",
+      "expect": {
+        "y": "0x1.bf596ff4bb10cp-1002"
+      }
+    },
+    {
+      "id": "math/exp-spread-140",
+      "op": "exp",
+      "note": "i / s for bucket -13801 at m = 8",
+      "x": "-0x1.14051eb851eb8p9",
+      "expect": {
+        "y": "0x1.7d427137e5ff9p-797"
+      }
+    },
+    {
+      "id": "math/exp-spread-141",
+      "op": "exp",
+      "note": "i / s for bucket 1623997 at m = 2048",
+      "x": "0x1.fb7fc28f5c28fp7",
+      "expect": {
+        "y": "0x1.0f3217c762ae1p366"
+      }
+    },
+    {
+      "id": "math/exp-spread-142",
+      "op": "exp",
+      "note": "i / s for bucket 23423 at m = 128",
+      "x": "0x1.d475c28f5c28fp5",
+      "expect": {
+        "y": "0x1.6534e29a94b7p84"
+      }
+    },
+    {
+      "id": "math/exp-spread-143",
+      "op": "exp",
+      "note": "i / s for bucket 700233 at m = 512",
+      "x": "0x1.b5a547ae147aep8",
+      "expect": {
+        "y": "0x1.4f44b8317b588p631"
+      }
+    },
+    {
+      "id": "math/exp-spread-144",
+      "op": "exp",
+      "note": "i / s for bucket -69901 at m = 256",
+      "x": "-0x1.5d8147ae147aep6",
+      "expect": {
+        "y": "0x1.ec11b7b0c5031p-127"
+      }
+    },
+    {
+      "id": "math/exp-spread-145",
+      "op": "exp",
+      "note": "i / s for bucket -32956214 at m = 16384",
+      "x": "-0x1.41d688f5c28f6p9",
+      "expect": {
+        "y": "0x1.4b3e506e34606p-929"
+      }
+    },
+    {
+      "id": "math/exp-spread-146",
+      "op": "exp",
+      "note": "i / s for bucket 2154389 at m = 1024",
+      "x": "0x1.509f8f5c28f5cp9",
+      "expect": {
+        "y": "0x1.38e1e978937bcp971"
+      }
+    },
+    {
+      "id": "math/exp-spread-147",
+      "op": "exp",
+      "note": "i / s for bucket 8325 at m = 4",
+      "x": "0x1.4dp9",
+      "expect": {
+        "y": "0x1.c8a2870c48e4ep960"
+      }
+    },
+    {
+      "id": "math/exp-spread-148",
+      "op": "exp",
+      "note": "i / s for bucket -1058 at m = 2",
+      "x": "-0x1.528f5c28f5c29p7",
+      "expect": {
+        "y": "0x1.b7c3692fbeaebp-245"
+      }
+    },
+    {
+      "id": "math/exp-spread-149",
+      "op": "exp",
+      "note": "i / s for bucket -152654 at m = 128",
+      "x": "-0x1.7da28f5c28f5cp8",
+      "expect": {
+        "y": "0x1.55d103ac07884p-551"
+      }
+    },
+    {
+      "id": "math/exp-spread-150",
+      "op": "exp",
+      "note": "i / s for bucket 2843 at m = 4",
+      "x": "0x1.c6e147ae147aep7",
+      "expect": {
+        "y": "0x1.1778d70bb5b4p328"
+      }
+    },
+    {
+      "id": "math/exp-spread-151",
+      "op": "exp",
+      "note": "i / s for bucket 48651 at m = 256",
+      "x": "0x1.e6828f5c28f5cp5",
+      "expect": {
+        "y": "0x1.aa4a8d9e45bc6p87"
+      }
+    },
+    {
+      "id": "math/exp-spread-152",
+      "op": "exp",
+      "note": "i / s for bucket 1502 at m = 8",
+      "x": "0x1.e0a3d70a3d70ap5",
+      "expect": {
+        "y": "0x1.99544ba82b57bp86"
+      }
+    },
+    {
+      "id": "math/exp-spread-153",
+      "op": "exp",
+      "note": "i / s for bucket 17395409 at m = 8192",
+      "x": "0x1.53c10b851eb85p9",
+      "expect": {
+        "y": "0x1.404036ef5bbbap980"
+      }
+    },
+    {
+      "id": "math/exp-spread-154",
+      "op": "exp",
+      "note": "i / s for bucket 798610 at m = 1024",
+      "x": "0x1.f32199999999ap7",
+      "expect": {
+        "y": "0x1.087e634dbbd1p360"
+      }
+    },
+    {
+      "id": "math/exp-spread-155",
+      "op": "exp",
+      "note": "i / s for bucket 6012044 at m = 16384",
+      "x": "0x1.d5b0e147ae148p6",
+      "expect": {
+        "y": "0x1.530350a357a1bp169"
+      }
+    },
+    {
+      "id": "math/exp-spread-156",
+      "op": "exp",
+      "note": "i / s for bucket 1981 at m = 1",
+      "x": "0x1.3cf5c28f5c28fp9",
+      "expect": {
+        "y": "0x1.77a6118fb573fp914"
+      }
+    },
+    {
+      "id": "math/exp-spread-157",
+      "op": "exp",
+      "note": "i / s for bucket 2053672 at m = 16384",
+      "x": "0x1.40e2e147ae148p5",
+      "expect": {
+        "y": "0x1.d31cb6978b327p57"
+      }
+    },
+    {
+      "id": "math/exp-spread-158",
+      "op": "exp",
+      "note": "i / s for bucket -22331 at m = 256",
+      "x": "-0x1.be9eb851eb852p4",
+      "expect": {
+        "y": "0x1.a84f17664e77p-41"
+      }
+    },
+    {
+      "id": "math/exp-spread-159",
+      "op": "exp",
+      "note": "i / s for bucket -1432 at m = 2",
+      "x": "-0x1.ca3d70a3d70a4p7",
+      "expect": {
+        "y": "0x1.5da2f57a667dap-331"
+      }
+    }
+  ]
+}

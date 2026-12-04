@@ -1,0 +1,268 @@
+{
+  "suite": "eulersketch-conformance",
+  "format": 2,
+  "sketch_version": 1,
+  "cases": [
+    {
+      "id": "text/to-worked-example",
+      "op": "to_text",
+      "note": "the 14 bytes of the worked example: one character of padding",
+      "sketch": "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00",
+      "expect": {
+        "text": "ASoQAQQABQB8AgcBKAA="
+      }
+    },
+    {
+      "id": "text/to-empty",
+      "op": "to_text",
+      "note": "the 3-byte empty sketch: no padding",
+      "sketch": "01 00 10",
+      "expect": {
+        "text": "AQAQ"
+      }
+    },
+    {
+      "id": "text/to-empty-m128",
+      "op": "to_text",
+      "note": "a 4-byte sketch: two characters of padding",
+      "sketch": "01 00 80 01",
+      "expect": {
+        "text": "AQCAAQ=="
+      }
+    },
+    {
+      "id": "text/to-empty-m16384",
+      "op": "to_text",
+      "note": "a 5-byte sketch: one character of padding",
+      "sketch": "01 00 80 80 01",
+      "expect": {
+        "text": "AQCAgAE="
+      }
+    },
+    {
+      "id": "text/to-one-value",
+      "op": "to_text",
+      "note": "a 6-byte sketch: no padding",
+      "sketch": "01 02 10 01 00 00",
+      "expect": {
+        "text": "AQIQAQAA"
+      }
+    },
+    {
+      "id": "text/to-plus-and-slash",
+      "op": "to_text",
+      "note": "bytes whose text uses both + and /, never - or _",
+      "sketch": "01 04 10 01 00 11 fe fb 01",
+      "expect": {
+        "text": "AQQQAQAR/vsB"
+      }
+    },
+    {
+      "id": "text/to-spread",
+      "op": "to_text",
+      "note": "a longer sketch stays on one line",
+      "sketch": "01 2a 10 02 09 ad a8 04 10 2b 03 90 85 59 01 21 00 50 00 d6 01 9f 84 b6 03 02 80 00 00 03 45 10 60 00 62 8a 00",
+      "expect": {
+        "text": "ASoQAgmtqAQQKwOQhVkBIQBQANYBn4S2AwKAAAADRRBgAGKKAA=="
+      }
+    },
+    {
+      "id": "text/from-worked-example",
+      "op": "from_text",
+      "note": "the worked example's text",
+      "text": "ASoQAQQABQB8AgcBKAA=",
+      "expect": {
+        "canonical": "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00"
+      }
+    },
+    {
+      "id": "text/from-empty",
+      "op": "from_text",
+      "note": "the empty sketch",
+      "text": "AQAQ",
+      "expect": {
+        "canonical": "01 00 10"
+      }
+    },
+    {
+      "id": "text/from-spaces",
+      "op": "from_text",
+      "note": "spaces between and around groups are ignored",
+      "text": " ASoQ AQQA BQB8 AgcB KAA= ",
+      "expect": {
+        "canonical": "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00"
+      }
+    },
+    {
+      "id": "text/from-line-breaks",
+      "op": "from_text",
+      "note": "line feeds and carriage returns are ignored anywhere",
+      "text": "ASoQAQQ\u000aABQB8Ag\u000d\u000acBKAA=\u000a",
+      "expect": {
+        "canonical": "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00"
+      }
+    },
+    {
+      "id": "text/from-space-inside-padding",
+      "op": "from_text",
+      "note": "a space between the padding characters is ignored too",
+      "text": "AQQQAQADAQ= =",
+      "expect": {
+        "canonical": "01 02 10 01 00 00"
+      }
+    },
+    {
+      "id": "text/from-non-canonical-bytes",
+      "op": "from_text",
+      "note": "the bytes may be non-canonical, as with decode: a wide block",
+      "text": "AQQQAQADAQ==",
+      "expect": {
+        "canonical": "01 02 10 01 00 00"
+      }
+    },
+    {
+      "id": "text/error-missing-padding",
+      "op": "from_text",
+      "note": "padding is required",
+      "text": "ASoQAQQABQB8AgcBKAA",
+      "expect": {
+        "error": "text"
+      }
+    },
+    {
+      "id": "text/error-one-padding-short",
+      "op": "from_text",
+      "note": "one = where two are needed",
+      "text": "AQQQAQADAQ=",
+      "expect": {
+        "error": "text"
+      }
+    },
+    {
+      "id": "text/error-extra-padding",
+      "op": "from_text",
+      "note": "three = where one is needed",
+      "text": "ASoQAQQABQB8AgcBKAA===",
+      "expect": {
+        "error": "text"
+      }
+    },
+    {
+      "id": "text/error-padding-only-group",
+      "op": "from_text",
+      "note": "a group of four = after complete bytes",
+      "text": "AQAQ====",
+      "expect": {
+        "error": "text"
+      }
+    },
+    {
+      "id": "text/error-padding-in-middle",
+      "op": "from_text",
+      "note": "= before the end",
+      "text": "AQ==AQAQ",
+      "expect": {
+        "error": "text"
+      }
+    },
+    {
+      "id": "text/error-unused-bits",
+      "op": "from_text",
+      "note": "the last character carries bits that belong to no byte",
+      "text": "ASoQAQQABQB8AgcBKAB=",
+      "expect": {
+        "error": "text"
+      }
+    },
+    {
+      "id": "text/error-unused-bits-two-padding",
+      "op": "from_text",
+      "note": "the same with two = of padding",
+      "text": "AQQQAQADAR==",
+      "expect": {
+        "error": "text"
+      }
+    },
+    {
+      "id": "text/error-url-alphabet",
+      "op": "from_text",
+      "note": "- and _ belong to the URL alphabet, not this one",
+      "text": "AQ-_",
+      "expect": {
+        "error": "text"
+      }
+    },
+    {
+      "id": "text/error-tab",
+      "op": "from_text",
+      "note": "a tab is not a space or a line break",
+      "text": "AQAQ\u0009",
+      "expect": {
+        "error": "text"
+      }
+    },
+    {
+      "id": "text/error-other-character",
+      "op": "from_text",
+      "note": "any character outside the alphabet",
+      "text": "AQA*",
+      "expect": {
+        "error": "text"
+      }
+    },
+    {
+      "id": "text/error-non-ascii",
+      "op": "from_text",
+      "note": "a non-ASCII letter",
+      "text": "éQAQ",
+      "expect": {
+        "error": "text"
+      }
+    },
+    {
+      "id": "text/error-length",
+      "op": "from_text",
+      "note": "five characters cannot be Base64",
+      "text": "AQAQA",
+      "expect": {
+        "error": "text"
+      }
+    },
+    {
+      "id": "text/error-empty",
+      "op": "from_text",
+      "note": "no characters decode to no bytes, which end early",
+      "text": "",
+      "expect": {
+        "error": "truncated"
+      }
+    },
+    {
+      "id": "text/error-only-spaces",
+      "op": "from_text",
+      "note": "the same after spaces are removed",
+      "text": " \u000a ",
+      "expect": {
+        "error": "truncated"
+      }
+    },
+    {
+      "id": "text/error-version",
+      "op": "from_text",
+      "note": "good Base64 of bytes with version 2",
+      "text": "AgAQ",
+      "expect": {
+        "error": "version"
+      }
+    },
+    {
+      "id": "text/error-trailing-byte",
+      "op": "from_text",
+      "note": "good Base64 of a sketch followed by one more byte",
+      "text": "AQAQAA==",
+      "expect": {
+        "error": "trailing_bytes"
+      }
+    }
+  ]
+}

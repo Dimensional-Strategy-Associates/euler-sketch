@@ -1,0 +1,1139 @@
+{
+  "suite": "eulersketch-conformance",
+  "format": 2,
+  "sketch_version": 1,
+  "cases": [
+    {
+      "id": "convert/integer-zero",
+      "op": "convert_integer",
+      "note": "0",
+      "integer": "0",
+      "expect": {
+        "double": "0x0.0p0"
+      }
+    },
+    {
+      "id": "convert/integer-one",
+      "op": "convert_integer",
+      "note": "1",
+      "integer": "1",
+      "expect": {
+        "double": "0x1.0p0"
+      }
+    },
+    {
+      "id": "convert/integer-minus-one",
+      "op": "convert_integer",
+      "note": "-1",
+      "integer": "-1",
+      "expect": {
+        "double": "-0x1.0p0"
+      }
+    },
+    {
+      "id": "convert/integer-2-pow-53",
+      "op": "convert_integer",
+      "note": "2^53, the last whole number before doubles skip",
+      "integer": "9007199254740992",
+      "expect": {
+        "double": "0x1.0p53"
+      }
+    },
+    {
+      "id": "convert/integer-2-pow-53-plus-1",
+      "op": "convert_integer",
+      "note": "2^53 + 1 is a tie: it goes to the even neighbour, 2^53",
+      "integer": "9007199254740993",
+      "expect": {
+        "double": "0x1.0p53"
+      }
+    },
+    {
+      "id": "convert/integer-2-pow-53-plus-2",
+      "op": "convert_integer",
+      "note": "2^53 + 2 is exact",
+      "integer": "9007199254740994",
+      "expect": {
+        "double": "0x1.0000000000001p53"
+      }
+    },
+    {
+      "id": "convert/integer-2-pow-53-plus-3",
+      "op": "convert_integer",
+      "note": "2^53 + 3 is a tie: it goes up to the even neighbour, 2^53 + 4",
+      "integer": "9007199254740995",
+      "expect": {
+        "double": "0x1.0000000000002p53"
+      }
+    },
+    {
+      "id": "convert/integer-minus-2-pow-53-minus-1",
+      "op": "convert_integer",
+      "note": "-(2^53 + 1): ties round the same way for negatives",
+      "integer": "-9007199254740993",
+      "expect": {
+        "double": "-0x1.0p53"
+      }
+    },
+    {
+      "id": "convert/integer-max",
+      "op": "convert_integer",
+      "note": "2^63 - 1 rounds up to 2^63",
+      "integer": "9223372036854775807",
+      "expect": {
+        "double": "0x1.0p63"
+      }
+    },
+    {
+      "id": "convert/integer-min",
+      "op": "convert_integer",
+      "note": "-2^63 is exact",
+      "integer": "-9223372036854775808",
+      "expect": {
+        "double": "-0x1.0p63"
+      }
+    },
+    {
+      "id": "convert/integer-above-half",
+      "op": "convert_integer",
+      "note": "2^62 + 2^9 + 1 is just above a tie and rounds up",
+      "integer": "4611686018427388417",
+      "expect": {
+        "double": "0x1.0000000000001p62"
+      }
+    },
+    {
+      "id": "convert/integer-below-half",
+      "op": "convert_integer",
+      "note": "2^62 + 2^9 - 1 is just below a tie and rounds down",
+      "integer": "4611686018427388415",
+      "expect": {
+        "double": "0x1.0p62"
+      }
+    },
+    {
+      "id": "convert/integer-tie-to-even-down",
+      "op": "convert_integer",
+      "note": "2^62 + 2^9 is a tie: down to the even 2^62",
+      "integer": "4611686018427388416",
+      "expect": {
+        "double": "0x1.0p62"
+      }
+    },
+    {
+      "id": "convert/integer-tie-to-even-up",
+      "op": "convert_integer",
+      "note": "2^62 + 3 * 2^9 is a tie: up to the even 2^62 + 2^11",
+      "integer": "4611686018427389440",
+      "expect": {
+        "double": "0x1.0000000000002p62"
+      }
+    },
+    {
+      "id": "convert/integer-spread-0",
+      "op": "convert_integer",
+      "note": "a 54 to 64-bit whole number",
+      "integer": "-15168058269141801",
+      "expect": {
+        "double": "-0x1.af1a262884594p53"
+      }
+    },
+    {
+      "id": "convert/integer-spread-1",
+      "op": "convert_integer",
+      "note": "a 54 to 64-bit whole number",
+      "integer": "62919019699563998",
+      "expect": {
+        "double": "0x1.bf1107b59ddbcp55"
+      }
+    },
+    {
+      "id": "convert/integer-spread-2",
+      "op": "convert_integer",
+      "note": "a 54 to 64-bit whole number",
+      "integer": "-5358076563116304",
+      "expect": {
+        "double": "-0x1.309246a39511p52"
+      }
+    },
+    {
+      "id": "convert/integer-spread-3",
+      "op": "convert_integer",
+      "note": "a 54 to 64-bit whole number",
+      "integer": "8827564699478179458",
+      "expect": {
+        "double": "0x1.ea073d4b80b3p62"
+      }
+    },
+    {
+      "id": "convert/integer-spread-4",
+      "op": "convert_integer",
+      "note": "a 54 to 64-bit whole number",
+      "integer": "-61076254988181616",
+      "expect": {
+        "double": "-0x1.b1f90f859040ep55"
+      }
+    },
+    {
+      "id": "convert/integer-spread-5",
+      "op": "convert_integer",
+      "note": "a 54 to 64-bit whole number",
+      "integer": "-34663058602635093",
+      "expect": {
+        "double": "-0x1.ec9778fb5abd5p54"
+      }
+    },
+    {
+      "id": "convert/integer-spread-6",
+      "op": "convert_integer",
+      "note": "a 54 to 64-bit whole number",
+      "integer": "-145667540413592323",
+      "expect": {
+        "double": "-0x1.02c1ed98d4198p57"
+      }
+    },
+    {
+      "id": "convert/integer-spread-7",
+      "op": "convert_integer",
+      "note": "a 54 to 64-bit whole number",
+      "integer": "388450911778438306",
+      "expect": {
+        "double": "0x1.590382f44ebf3p58"
+      }
+    },
+    {
+      "id": "convert/integer-spread-8",
+      "op": "convert_integer",
+      "note": "a 54 to 64-bit whole number",
+      "integer": "183453863147965391",
+      "expect": {
+        "double": "0x1.45e12884cdc5ep57"
+      }
+    },
+    {
+      "id": "convert/integer-spread-9",
+      "op": "convert_integer",
+      "note": "a 54 to 64-bit whole number",
+      "integer": "-36522637070439997",
+      "expect": {
+        "double": "-0x1.03824a31b02c8p55"
+      }
+    },
+    {
+      "id": "convert/integer-spread-10",
+      "op": "convert_integer",
+      "note": "a 54 to 64-bit whole number",
+      "integer": "-462467730657784082",
+      "expect": {
+        "double": "-0x1.9ac0fcd97c0c4p58"
+      }
+    },
+    {
+      "id": "convert/integer-spread-11",
+      "op": "convert_integer",
+      "note": "a 54 to 64-bit whole number",
+      "integer": "-85036965564873866",
+      "expect": {
+        "double": "-0x1.2e1cab6d457c9p56"
+      }
+    },
+    {
+      "id": "convert/integer-spread-12",
+      "op": "convert_integer",
+      "note": "a 54 to 64-bit whole number",
+      "integer": "1896999549157350603",
+      "expect": {
+        "double": "0x1.a537f0a0a999dp60"
+      }
+    },
+    {
+      "id": "convert/integer-spread-13",
+      "op": "convert_integer",
+      "note": "a 54 to 64-bit whole number",
+      "integer": "-3562413105283662671",
+      "expect": {
+        "double": "-0x1.8b81dec21d082p61"
+      }
+    },
+    {
+      "id": "convert/integer-spread-14",
+      "op": "convert_integer",
+      "note": "a 54 to 64-bit whole number",
+      "integer": "-141769788938448979",
+      "expect": {
+        "double": "-0x1.f7aadf358ef05p56"
+      }
+    },
+    {
+      "id": "convert/integer-spread-15",
+      "op": "convert_integer",
+      "note": "a 54 to 64-bit whole number",
+      "integer": "-8403095026003743014",
+      "expect": {
+        "double": "-0x1.d277299e5b384p62"
+      }
+    },
+    {
+      "id": "convert/integer-spread-16",
+      "op": "convert_integer",
+      "note": "a 54 to 64-bit whole number",
+      "integer": "1526982857129182",
+      "expect": {
+        "double": "0x1.5b3219b1bf378p50"
+      }
+    },
+    {
+      "id": "convert/integer-spread-17",
+      "op": "convert_integer",
+      "note": "a 54 to 64-bit whole number",
+      "integer": "-2566373523692779836",
+      "expect": {
+        "double": "-0x1.1cecb8fb0567dp61"
+      }
+    },
+    {
+      "id": "convert/integer-spread-18",
+      "op": "convert_integer",
+      "note": "a 54 to 64-bit whole number",
+      "integer": "-4774105292197363",
+      "expect": {
+        "double": "-0x1.0f606020fcdf3p52"
+      }
+    },
+    {
+      "id": "convert/integer-spread-19",
+      "op": "convert_integer",
+      "note": "a 54 to 64-bit whole number",
+      "integer": "36174436200997987",
+      "expect": {
+        "double": "0x1.0108ea876bc8cp55"
+      }
+    },
+    {
+      "id": "convert/integer-spread-20",
+      "op": "convert_integer",
+      "note": "a 54 to 64-bit whole number",
+      "integer": "253403251114445988",
+      "expect": {
+        "double": "0x1.c2227507cd865p57"
+      }
+    },
+    {
+      "id": "convert/integer-spread-21",
+      "op": "convert_integer",
+      "note": "a 54 to 64-bit whole number",
+      "integer": "74445594100350113",
+      "expect": {
+        "double": "0x1.087bdf9771bcap56"
+      }
+    },
+    {
+      "id": "convert/integer-spread-22",
+      "op": "convert_integer",
+      "note": "a 54 to 64-bit whole number",
+      "integer": "-1610997612806136909",
+      "expect": {
+        "double": "-0x1.65b69cb1d4fe4p60"
+      }
+    },
+    {
+      "id": "convert/integer-spread-23",
+      "op": "convert_integer",
+      "note": "a 54 to 64-bit whole number",
+      "integer": "-12703214879553910",
+      "expect": {
+        "double": "-0x1.690c0d9335cbbp53"
+      }
+    },
+    {
+      "id": "convert/decimal-zero",
+      "op": "convert_decimal",
+      "note": "0",
+      "unscaled": "0",
+      "scale": "0",
+      "expect": {
+        "double": "0x0.0p0"
+      }
+    },
+    {
+      "id": "convert/decimal-zero-scaled",
+      "op": "convert_decimal",
+      "note": "0.000: zero at any scale is +0",
+      "unscaled": "0",
+      "scale": "3",
+      "expect": {
+        "double": "0x0.0p0"
+      }
+    },
+    {
+      "id": "convert/decimal-zero-huge-scale",
+      "op": "convert_decimal",
+      "note": "0 with scale -2147483648 is still 0",
+      "unscaled": "0",
+      "scale": "-2147483648",
+      "expect": {
+        "double": "0x0.0p0"
+      }
+    },
+    {
+      "id": "convert/decimal-one",
+      "op": "convert_decimal",
+      "note": "1",
+      "unscaled": "1",
+      "scale": "0",
+      "expect": {
+        "double": "0x1.0p0"
+      }
+    },
+    {
+      "id": "convert/decimal-1.01",
+      "op": "convert_decimal",
+      "note": "1.01",
+      "unscaled": "101",
+      "scale": "2",
+      "expect": {
+        "double": "0x1.028f5c28f5c29p0"
+      }
+    },
+    {
+      "id": "convert/decimal-minus-1.5",
+      "op": "convert_decimal",
+      "note": "-1.5",
+      "unscaled": "-15",
+      "scale": "1",
+      "expect": {
+        "double": "-0x1.8p0"
+      }
+    },
+    {
+      "id": "convert/decimal-0.1",
+      "op": "convert_decimal",
+      "note": "0.1",
+      "unscaled": "1",
+      "scale": "1",
+      "expect": {
+        "double": "0x1.999999999999ap-4"
+      }
+    },
+    {
+      "id": "convert/decimal-0.1-38-digits",
+      "op": "convert_decimal",
+      "note": "0.1 written with 38 digits",
+      "unscaled": "10000000000000000000000000000000000000",
+      "scale": "38",
+      "expect": {
+        "double": "0x1.999999999999ap-4"
+      }
+    },
+    {
+      "id": "convert/decimal-trailing-zeros",
+      "op": "convert_decimal",
+      "note": "1.0100 equals 1.01",
+      "unscaled": "10100",
+      "scale": "4",
+      "expect": {
+        "double": "0x1.028f5c28f5c29p0"
+      }
+    },
+    {
+      "id": "convert/decimal-negative-scale",
+      "op": "convert_decimal",
+      "note": "12 with scale -3 is 12000",
+      "unscaled": "12",
+      "scale": "-3",
+      "expect": {
+        "double": "0x1.77p13"
+      }
+    },
+    {
+      "id": "convert/decimal-1e22",
+      "op": "convert_decimal",
+      "note": "1e22, the largest power of ten a double holds exactly",
+      "unscaled": "1",
+      "scale": "-22",
+      "expect": {
+        "double": "0x1.0f0cf064dd592p73"
+      }
+    },
+    {
+      "id": "convert/decimal-1e23",
+      "op": "convert_decimal",
+      "note": "1e23 is not exact",
+      "unscaled": "1",
+      "scale": "-23",
+      "expect": {
+        "double": "0x1.52d02c7e14af6p76"
+      }
+    },
+    {
+      "id": "convert/decimal-123456.789",
+      "op": "convert_decimal",
+      "note": "123456.789",
+      "unscaled": "123456789",
+      "scale": "3",
+      "expect": {
+        "double": "0x1.e240c9fbe76c9p16"
+      }
+    },
+    {
+      "id": "convert/decimal-38-nines",
+      "op": "convert_decimal",
+      "note": "the largest 38-digit whole number",
+      "unscaled": "99999999999999999999999999999999999999",
+      "scale": "0",
+      "expect": {
+        "double": "0x1.2ced32a16a1b1p126"
+      }
+    },
+    {
+      "id": "convert/decimal-38-nines-scale-38",
+      "op": "convert_decimal",
+      "note": "0.99999999999999999999999999999999999999 rounds to 1",
+      "unscaled": "99999999999999999999999999999999999999",
+      "scale": "38",
+      "expect": {
+        "double": "0x1.0p0"
+      }
+    },
+    {
+      "id": "convert/decimal-minus-38-nines",
+      "op": "convert_decimal",
+      "note": "the smallest 38-digit whole number",
+      "unscaled": "-99999999999999999999999999999999999999",
+      "scale": "0",
+      "expect": {
+        "double": "-0x1.2ced32a16a1b1p126"
+      }
+    },
+    {
+      "id": "convert/decimal-1e-38",
+      "op": "convert_decimal",
+      "note": "the smallest positive decimal(38, 38)",
+      "unscaled": "1",
+      "scale": "38",
+      "expect": {
+        "double": "0x1.b38fb9daa78e4p-127"
+      }
+    },
+    {
+      "id": "convert/decimal-tie-to-even",
+      "op": "convert_decimal",
+      "note": "2^53 + 1 exactly: a tie, down to the even 2^53",
+      "unscaled": "9007199254740993",
+      "scale": "0",
+      "expect": {
+        "double": "0x1.0p53"
+      }
+    },
+    {
+      "id": "convert/decimal-just-above-tie",
+      "op": "convert_decimal",
+      "note": "2^53 + 1 plus 1e-22: above the tie, so up",
+      "unscaled": "90071992547409930000000000000000000001",
+      "scale": "22",
+      "expect": {
+        "double": "0x1.0000000000001p53"
+      }
+    },
+    {
+      "id": "convert/decimal-just-below-tie",
+      "op": "convert_decimal",
+      "note": "2^53 + 1 minus 1e-22: below the tie, so down",
+      "unscaled": "90071992547409929999999999999999999999",
+      "scale": "22",
+      "expect": {
+        "double": "0x1.0p53"
+      }
+    },
+    {
+      "id": "convert/decimal-tie-fraction",
+      "op": "convert_decimal",
+      "note": "1 + 2^-53 exactly, a tie that goes down to the even 1.0",
+      "unscaled": "100000000000000011102230246251565404236316680908203125",
+      "scale": "53",
+      "expect": {
+        "double": "0x1.0p0"
+      }
+    },
+    {
+      "id": "convert/decimal-tie-fraction-up",
+      "op": "convert_decimal",
+      "note": "1 + 3 * 2^-53 exactly, a tie that goes up to the even 1 + 2^-51",
+      "unscaled": "100000000000000033306690738754696212708950042724609375",
+      "scale": "53",
+      "expect": {
+        "double": "0x1.0000000000002p0"
+      }
+    },
+    {
+      "id": "convert/decimal-largest-double",
+      "op": "convert_decimal",
+      "note": "the shortest spelling of the largest double",
+      "unscaled": "17976931348623157",
+      "scale": "-292",
+      "expect": {
+        "double": "0x1.fffffffffffffp1023"
+      }
+    },
+    {
+      "id": "convert/decimal-below-overflow-tie",
+      "op": "convert_decimal",
+      "note": "just below halfway from the largest double to 2^1024: finite",
+      "unscaled": "179769313486231580793",
+      "scale": "-288",
+      "expect": {
+        "double": "0x1.fffffffffffffp1023"
+      }
+    },
+    {
+      "id": "convert/decimal-above-overflow-tie",
+      "op": "convert_decimal",
+      "note": "just above that halfway point: too large, so skipped",
+      "unscaled": "179769313486231580794",
+      "scale": "-288",
+      "expect": {
+        "double": null
+      }
+    },
+    {
+      "id": "convert/decimal-overflow-tie",
+      "op": "convert_decimal",
+      "note": "exactly halfway, 2^1024 - 2^970: the tie goes up, so skipped",
+      "unscaled": "179769313486231580793728971405303415079934132710037826936173778980444968292764750946649017977587207096330286416692887910946555547851940402630657488671505820681908902000708383676273854845817711531764475730270069855571366959622842914819860834936475292719074168444365510704342711559699508093042880177904174497792",
+      "scale": "0",
+      "expect": {
+        "double": null
+      }
+    },
+    {
+      "id": "convert/decimal-minus-above-overflow-tie",
+      "op": "convert_decimal",
+      "note": "the same, negative: skipped",
+      "unscaled": "-179769313486231580794",
+      "scale": "-288",
+      "expect": {
+        "double": null
+      }
+    },
+    {
+      "id": "convert/decimal-1e308",
+      "op": "convert_decimal",
+      "note": "1e308 is finite",
+      "unscaled": "1",
+      "scale": "-308",
+      "expect": {
+        "double": "0x1.1ccf385ebc8ap1023"
+      }
+    },
+    {
+      "id": "convert/decimal-1e309",
+      "op": "convert_decimal",
+      "note": "1e309 is too large: skipped",
+      "unscaled": "1",
+      "scale": "-309",
+      "expect": {
+        "double": null
+      }
+    },
+    {
+      "id": "convert/decimal-huge-negative-scale",
+      "op": "convert_decimal",
+      "note": "1 with scale -2147483648: skipped, without building the number",
+      "unscaled": "1",
+      "scale": "-2147483648",
+      "expect": {
+        "double": null
+      }
+    },
+    {
+      "id": "convert/decimal-smallest-normal",
+      "op": "convert_decimal",
+      "note": "the smallest normal double",
+      "unscaled": "22250738585072014",
+      "scale": "324",
+      "expect": {
+        "double": "0x1.0p-1022"
+      }
+    },
+    {
+      "id": "convert/decimal-smallest-subnormal",
+      "op": "convert_decimal",
+      "note": "4.9e-324, the smallest subnormal double",
+      "unscaled": "49",
+      "scale": "325",
+      "expect": {
+        "double": "0x0.0000000000001p-1022"
+      }
+    },
+    {
+      "id": "convert/decimal-3e-324",
+      "op": "convert_decimal",
+      "note": "3e-324 rounds up to the smallest subnormal",
+      "unscaled": "3",
+      "scale": "324",
+      "expect": {
+        "double": "0x0.0000000000001p-1022"
+      }
+    },
+    {
+      "id": "convert/decimal-2e-324",
+      "op": "convert_decimal",
+      "note": "2e-324 rounds down to zero",
+      "unscaled": "2",
+      "scale": "324",
+      "expect": {
+        "double": "0x0.0p0"
+      }
+    },
+    {
+      "id": "convert/decimal-minus-2e-324",
+      "op": "convert_decimal",
+      "note": "-2e-324 rounds to negative zero",
+      "unscaled": "-2",
+      "scale": "324",
+      "expect": {
+        "double": "-0x0.0p0"
+      }
+    },
+    {
+      "id": "convert/decimal-half-smallest-subnormal",
+      "op": "convert_decimal",
+      "note": "2^-1075 exactly: a tie that goes to the even side, zero",
+      "unscaled": "24703282292062327208828439643411068618252990130716238221279284125033775363510437593264991818081799618989828234772285886546332835517796989819938739800539093906315035659515570226392290858392449105184435931802849936536152500319370457678249219365623669863658480757001585769269903706311928279558551332927834338409351978015531246597263579574622766465272827220056374006485499977096599470454020828166226237857393450736339007967761930577506740176324673600968951340535537458516661134223766678604162159680461914467291840300530057530849048765391711386591646239524912623653881879636239373280423891018672348497668235089863388587925628302755995657524455507255189313690836254779186948667994968324049705821028513185451396213837722826145437693412532098591327667236328125",
+      "scale": "1075",
+      "expect": {
+        "double": "0x0.0p0"
+      }
+    },
+    {
+      "id": "convert/decimal-three-halves-subnormal",
+      "op": "convert_decimal",
+      "note": "1.5 subnormals exactly: a tie that goes up to the even 2",
+      "unscaled": "74109846876186981626485318930233205854758970392148714663837852375101326090531312779794975454245398856969484704316857659638998506553390969459816219401617281718945106978546710679176872575177347315553307795408549809608457500958111373034747658096871009590975442271004757307809711118935784838675653998783503015228055934046593739791790738723868299395818481660169122019456499931289798411362062484498678713572180352209017023903285791732520220528974020802906854021606612375549983402671300035812486479041385743401875520901590172592547146296175134159774938718574737870961645638908718119841271673056017045493004705269590165763776884908267986972573366521765567941072508764337560846003984904972149117463085539556354188641513168478436313080237596295773983001708984375",
+      "scale": "1075",
+      "expect": {
+        "double": "0x0.0000000000002p-1022"
+      }
+    },
+    {
+      "id": "convert/decimal-huge-scale",
+      "op": "convert_decimal",
+      "note": "1 with scale 2147483647 is zero, without building the number",
+      "unscaled": "1",
+      "scale": "2147483647",
+      "expect": {
+        "double": "0x0.0p0"
+      }
+    },
+    {
+      "id": "convert/decimal-minus-huge-scale",
+      "op": "convert_decimal",
+      "note": "-1 with scale 2147483647 is negative zero",
+      "unscaled": "-1",
+      "scale": "2147483647",
+      "expect": {
+        "double": "-0x0.0p0"
+      }
+    },
+    {
+      "id": "convert/decimal-spread-0",
+      "op": "convert_decimal",
+      "note": "up to 38 digits at a spread of scales",
+      "unscaled": "-1496397306810155213491954921075",
+      "scale": "14",
+      "expect": {
+        "double": "-0x1.a94d3bd938bd8p53"
+      }
+    },
+    {
+      "id": "convert/decimal-spread-1",
+      "op": "convert_decimal",
+      "note": "up to 38 digits at a spread of scales",
+      "unscaled": "437370235177332276938368680392048319",
+      "scale": "-15",
+      "expect": {
+        "double": "0x1.2b42c7a507ec7p168"
+      }
+    },
+    {
+      "id": "convert/decimal-spread-2",
+      "op": "convert_decimal",
+      "note": "up to 38 digits at a spread of scales",
+      "unscaled": "4492368441791618312042453585895848",
+      "scale": "-14",
+      "expect": {
+        "double": "0x1.3ac1e83d236c3p158"
+      }
+    },
+    {
+      "id": "convert/decimal-spread-3",
+      "op": "convert_decimal",
+      "note": "up to 38 digits at a spread of scales",
+      "unscaled": "-25016395447081075769124811289092135",
+      "scale": "-12",
+      "expect": {
+        "double": "-0x1.187188b428262p154"
+      }
+    },
+    {
+      "id": "convert/decimal-spread-4",
+      "op": "convert_decimal",
+      "note": "up to 38 digits at a spread of scales",
+      "unscaled": "7376",
+      "scale": "-30",
+      "expect": {
+        "double": "0x1.6baa356630ee1p112"
+      }
+    },
+    {
+      "id": "convert/decimal-spread-5",
+      "op": "convert_decimal",
+      "note": "up to 38 digits at a spread of scales",
+      "unscaled": "0",
+      "scale": "-19",
+      "expect": {
+        "double": "0x0.0p0"
+      }
+    },
+    {
+      "id": "convert/decimal-spread-6",
+      "op": "convert_decimal",
+      "note": "up to 38 digits at a spread of scales",
+      "unscaled": "-82",
+      "scale": "-20",
+      "expect": {
+        "double": "-0x1.bc85dc2a89bb2p72"
+      }
+    },
+    {
+      "id": "convert/decimal-spread-7",
+      "op": "convert_decimal",
+      "note": "up to 38 digits at a spread of scales",
+      "unscaled": "-70734",
+      "scale": "4",
+      "expect": {
+        "double": "-0x1.c4b295e9e1b09p2"
+      }
+    },
+    {
+      "id": "convert/decimal-spread-8",
+      "op": "convert_decimal",
+      "note": "up to 38 digits at a spread of scales",
+      "unscaled": "-467601496478736937010",
+      "scale": "21",
+      "expect": {
+        "double": "-0x1.ded2ed3bbf518p-2"
+      }
+    },
+    {
+      "id": "convert/decimal-spread-9",
+      "op": "convert_decimal",
+      "note": "up to 38 digits at a spread of scales",
+      "unscaled": "302238668604848933496550264",
+      "scale": "-1",
+      "expect": {
+        "double": "0x1.3881e8d1c49f7p91"
+      }
+    },
+    {
+      "id": "convert/decimal-spread-10",
+      "op": "convert_decimal",
+      "note": "up to 38 digits at a spread of scales",
+      "unscaled": "4083548932175551880827365220581144",
+      "scale": "-29",
+      "expect": {
+        "double": "0x1.fc3d601d92b26p207"
+      }
+    },
+    {
+      "id": "convert/decimal-spread-11",
+      "op": "convert_decimal",
+      "note": "up to 38 digits at a spread of scales",
+      "unscaled": "-3915",
+      "scale": "18",
+      "expect": {
+        "double": "-0x1.1a1b00c7ca90ep-48"
+      }
+    },
+    {
+      "id": "convert/decimal-spread-12",
+      "op": "convert_decimal",
+      "note": "up to 38 digits at a spread of scales",
+      "unscaled": "-1204941392445555563806664655773933",
+      "scale": "29",
+      "expect": {
+        "double": "-0x1.788b4fb79ffdp13"
+      }
+    },
+    {
+      "id": "convert/decimal-spread-13",
+      "op": "convert_decimal",
+      "note": "up to 38 digits at a spread of scales",
+      "unscaled": "-12820770112178813380132",
+      "scale": "-29",
+      "expect": {
+        "double": "-0x1.b69dc8c05f2d7p169"
+      }
+    },
+    {
+      "id": "convert/decimal-spread-14",
+      "op": "convert_decimal",
+      "note": "up to 38 digits at a spread of scales",
+      "unscaled": "-577500236272025453634100612",
+      "scale": "-6",
+      "expect": {
+        "double": "-0x1.c7913e730631bp108"
+      }
+    },
+    {
+      "id": "convert/decimal-spread-15",
+      "op": "convert_decimal",
+      "note": "up to 38 digits at a spread of scales",
+      "unscaled": "-930",
+      "scale": "28",
+      "expect": {
+        "double": "-0x1.cc83817d7ff47p-84"
+      }
+    },
+    {
+      "id": "convert/decimal-spread-16",
+      "op": "convert_decimal",
+      "note": "up to 38 digits at a spread of scales",
+      "unscaled": "13173484918224720498397374737773320",
+      "scale": "28",
+      "expect": {
+        "double": "0x1.419e47de813d9p20"
+      }
+    },
+    {
+      "id": "convert/decimal-spread-17",
+      "op": "convert_decimal",
+      "note": "up to 38 digits at a spread of scales",
+      "unscaled": "894732061",
+      "scale": "9",
+      "expect": {
+        "double": "0x1.ca1a52195af88p-1"
+      }
+    },
+    {
+      "id": "convert/decimal-spread-18",
+      "op": "convert_decimal",
+      "note": "up to 38 digits at a spread of scales",
+      "unscaled": "-229754279205741",
+      "scale": "-9",
+      "expect": {
+        "double": "-0x1.85380913fa3c7p77"
+      }
+    },
+    {
+      "id": "convert/decimal-spread-19",
+      "op": "convert_decimal",
+      "note": "up to 38 digits at a spread of scales",
+      "unscaled": "-29883860379445",
+      "scale": "24",
+      "expect": {
+        "double": "-0x1.06dc78a2d52d8p-35"
+      }
+    },
+    {
+      "id": "convert/decimal-spread-20",
+      "op": "convert_decimal",
+      "note": "up to 38 digits at a spread of scales",
+      "unscaled": "-157690470455470443730094804115655",
+      "scale": "-20",
+      "expect": {
+        "double": "-0x1.512cf568a684bp173"
+      }
+    },
+    {
+      "id": "convert/decimal-spread-21",
+      "op": "convert_decimal",
+      "note": "up to 38 digits at a spread of scales",
+      "unscaled": "-1103544450898707",
+      "scale": "14",
+      "expect": {
+        "double": "-0x1.61225c85dd83p3"
+      }
+    },
+    {
+      "id": "convert/decimal-spread-22",
+      "op": "convert_decimal",
+      "note": "up to 38 digits at a spread of scales",
+      "unscaled": "91922288335040746547460190957",
+      "scale": "-33",
+      "expect": {
+        "double": "0x1.c9a085f06688p205"
+      }
+    },
+    {
+      "id": "convert/decimal-spread-23",
+      "op": "convert_decimal",
+      "note": "up to 38 digits at a spread of scales",
+      "unscaled": "26504696112084427258709838386",
+      "scale": "20",
+      "expect": {
+        "double": "0x1.f9897623ddf4dp27"
+      }
+    },
+    {
+      "id": "convert/decimal-spread-24",
+      "op": "convert_decimal",
+      "note": "up to 38 digits at a spread of scales",
+      "unscaled": "58189195",
+      "scale": "22",
+      "expect": {
+        "double": "0x1.a34c1e69cf1ddp-48"
+      }
+    },
+    {
+      "id": "convert/decimal-spread-25",
+      "op": "convert_decimal",
+      "note": "up to 38 digits at a spread of scales",
+      "unscaled": "1030989834276606863494146479",
+      "scale": "11",
+      "expect": {
+        "double": "0x1.2506622320afap53"
+      }
+    },
+    {
+      "id": "convert/decimal-spread-26",
+      "op": "convert_decimal",
+      "note": "up to 38 digits at a spread of scales",
+      "unscaled": "18885821056462639119280301669435210716",
+      "scale": "-36",
+      "expect": {
+        "double": "0x1.560c4128d47bbp243"
+      }
+    },
+    {
+      "id": "convert/decimal-spread-27",
+      "op": "convert_decimal",
+      "note": "up to 38 digits at a spread of scales",
+      "unscaled": "1097804778976924217321845291625496954",
+      "scale": "-22",
+      "expect": {
+        "double": "0x1.bfb82ab7dc02fp192"
+      }
+    },
+    {
+      "id": "convert/decimal-spread-28",
+      "op": "convert_decimal",
+      "note": "up to 38 digits at a spread of scales",
+      "unscaled": "-4712948650861725686689121592108048",
+      "scale": "10",
+      "expect": {
+        "double": "-0x1.8f33c887c2a4dp78"
+      }
+    },
+    {
+      "id": "convert/decimal-spread-29",
+      "op": "convert_decimal",
+      "note": "up to 38 digits at a spread of scales",
+      "unscaled": "-69725021720760413126471122836947654778",
+      "scale": "1",
+      "expect": {
+        "double": "-0x1.4fb6b9801f4b4p122"
+      }
+    },
+    {
+      "id": "convert/decimal-spread-30",
+      "op": "convert_decimal",
+      "note": "up to 38 digits at a spread of scales",
+      "unscaled": "267474371861532121515",
+      "scale": "-14",
+      "expect": {
+        "double": "0x1.49b007b0f76ap114"
+      }
+    },
+    {
+      "id": "convert/decimal-spread-31",
+      "op": "convert_decimal",
+      "note": "up to 38 digits at a spread of scales",
+      "unscaled": "48424678678115033764002",
+      "scale": "21",
+      "expect": {
+        "double": "0x1.8365bdef4e803p5"
+      }
+    },
+    {
+      "id": "convert/decimal-spread-32",
+      "op": "convert_decimal",
+      "note": "up to 38 digits at a spread of scales",
+      "unscaled": "-3",
+      "scale": "30",
+      "expect": {
+        "double": "-0x1.e6c71fe61a3efp-99"
+      }
+    },
+    {
+      "id": "convert/decimal-spread-33",
+      "op": "convert_decimal",
+      "note": "up to 38 digits at a spread of scales",
+      "unscaled": "-53274582770777",
+      "scale": "26",
+      "expect": {
+        "double": "-0x1.2be8c3e14fc7ap-41"
+      }
+    },
+    {
+      "id": "convert/decimal-spread-34",
+      "op": "convert_decimal",
+      "note": "up to 38 digits at a spread of scales",
+      "unscaled": "-105410959041",
+      "scale": "35",
+      "expect": {
+        "double": "-0x1.463b2a7ad657cp-80"
+      }
+    },
+    {
+      "id": "convert/decimal-spread-35",
+      "op": "convert_decimal",
+      "note": "up to 38 digits at a spread of scales",
+      "unscaled": "-1168341108",
+      "scale": "31",
+      "expect": {
+        "double": "-0x1.1a7ccfd5d9199p-73"
+      }
+    },
+    {
+      "id": "convert/decimal-spread-36",
+      "op": "convert_decimal",
+      "note": "up to 38 digits at a spread of scales",
+      "unscaled": "324447092291299667240771543467",
+      "scale": "-18",
+      "expect": {
+        "double": "0x1.c6a5afb295328p157"
+      }
+    },
+    {
+      "id": "convert/decimal-spread-37",
+      "op": "convert_decimal",
+      "note": "up to 38 digits at a spread of scales",
+      "unscaled": "285425449320",
+      "scale": "4",
+      "expect": {
+        "double": "0x1.b38650ee978d5p24"
+      }
+    },
+    {
+      "id": "convert/decimal-spread-38",
+      "op": "convert_decimal",
+      "note": "up to 38 digits at a spread of scales",
+      "unscaled": "-4128750945964438806649776099995762110",
+      "scale": "10",
+      "expect": {
+        "double": "-0x1.5585b3b9f0d64p88"
+      }
+    },
+    {
+      "id": "convert/decimal-spread-39",
+      "op": "convert_decimal",
+      "note": "up to 38 digits at a spread of scales",
+      "unscaled": "-1121818336447203393938286",
+      "scale": "24",
+      "expect": {
+        "double": "-0x1.1f2f7c8b18077p0"
+      }
+    }
+  ]
+}

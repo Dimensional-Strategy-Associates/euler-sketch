@@ -62,17 +62,104 @@ class SketchTest {
   }
 
   @Test
-  void ladderAcceptsOnlyPowersOfTwo() {
-    for (int m = 1; m <= 32768; m *= 2) {
-      assertEquals(m, new LadderEulerSketch(m).scalingFactor());
+  void ladderTakesAccuracyLevels() {
+    for (int level = 1; level <= 16; level++) {
+      LadderEulerSketch s = LadderEulerSketch.ofAccuracyLevel(level);
+      assertEquals(1 << (level - 1), s.scalingFactor());
+      assertEquals(level, s.accuracyLevel().getAsInt());
+      assertEquals(s.relativeAccuracy(), LadderEulerSketch.accuracyOfLevel(level));
+      // A level's own accuracy asks for that level; anything finer asks for the next one.
+      assertEquals(level, LadderEulerSketch.accuracyLevelFor(s.relativeAccuracy()));
+      if (level < 16) {
+        assertEquals(level + 1,
+            LadderEulerSketch.accuracyLevelFor(Math.nextDown(s.relativeAccuracy())));
+      }
     }
-    assertThrows(IllegalArgumentException.class, () -> new LadderEulerSketch(3));
-    assertThrows(IllegalArgumentException.class, () -> new LadderEulerSketch(0));
-    assertThrows(IllegalArgumentException.class, () -> new LadderEulerSketch(65536));
-    assertEquals(16, LadderEulerSketch.forAccuracy(0.01).scalingFactor());
-    assertEquals(256, LadderEulerSketch.forAccuracy(0.001).scalingFactor()); // 160 rounds up
-    assertEquals(16, LadderEulerSketch.decode(Hex.bytes("01 00 10")).scalingFactor());
+    assertEquals(5, new LadderEulerSketch().accuracyLevel().getAsInt());
+    assertEquals(16, new LadderEulerSketch().scalingFactor());
+    for (int bad : new int[] {0, -1, 17, 32, Integer.MIN_VALUE, Integer.MAX_VALUE}) {
+      assertThrows(IllegalArgumentException.class, () -> LadderEulerSketch.ofAccuracyLevel(bad));
+      assertThrows(IllegalArgumentException.class, () -> LadderEulerSketch.scalingFactorOfLevel(bad));
+    }
+    assertEquals(5, LadderEulerSketch.forAccuracy(0.01).accuracyLevel().getAsInt());
+    // 0.1% needs m = 160, which rounds up to the next level, 9 (m = 256).
+    assertEquals(9, LadderEulerSketch.forAccuracy(0.001).accuracyLevel().getAsInt());
+    assertEquals(1, LadderEulerSketch.accuracyLevelFor(0.5));
+    assertThrows(IllegalArgumentException.class, () -> LadderEulerSketch.accuracyLevelFor(1e-9));
+    assertThrows(IllegalArgumentException.class,
+        () -> LadderEulerSketch.accuracyLevelFor(Math.nextDown(LadderEulerSketch.accuracyOfLevel(16))));
+    assertEquals(5, LadderEulerSketch.decode(Hex.bytes("01 00 10")).accuracyLevel().getAsInt());
     assertThrows(IllegalArgumentException.class, () -> LadderEulerSketch.decode(Hex.bytes("01 00 03")));
+  }
+
+  @Test
+  void onlyLadderFactorsHaveAnAccuracyLevel() {
+    assertEquals(5, new EulerSketch(16).accuracyLevel().getAsInt());
+    assertEquals(1, new EulerSketch(1).accuracyLevel().getAsInt());
+    assertEquals(16, new EulerSketch(32768).accuracyLevel().getAsInt());
+    assertFalse(new EulerSketch(3).accuracyLevel().isPresent());
+    assertFalse(new EulerSketch(24).accuracyLevel().isPresent());
+    assertFalse(new EulerSketch(32767).accuracyLevel().isPresent());
+  }
+
+  @Test
+  void typedAddsMatchTheConvertedDouble() {
+    EulerSketch typed = new EulerSketch();
+    EulerSketch plain = new EulerSketch();
+    typed.addLong(7);
+    plain.add(7.0);
+    typed.addLong(Long.MIN_VALUE);
+    plain.add(-0x1.0p63);
+    typed.addLong(9007199254740993L); // 2^53 + 1 is a tie: it rounds to the even 2^53
+    plain.add(0x1.0p53);
+    typed.addDecimal(new java.math.BigDecimal("1.01"));
+    plain.add(1.01);
+    typed.addDecimal(java.math.BigInteger.valueOf(-15), 1);
+    plain.add(-1.5);
+    typed.addDecimal(java.math.BigInteger.ZERO, 3);
+    plain.add(0.0);
+    assertArrayEquals(plain.encode(), typed.encode());
+    // A decimal too large for a double is skipped, as an infinity is.
+    typed.addDecimal(java.math.BigInteger.ONE, -400);
+    typed.addDecimal(java.math.BigInteger.ONE.negate(), -400);
+    assertArrayEquals(plain.encode(), typed.encode());
+    assertEquals(6, typed.count());
+  }
+
+  @Test
+  void textFormRoundTrips() {
+    EulerSketch s = new EulerSketch();
+    for (double v : new double[] {1.0, 1.0, 1.0, 1.01, 1.03, 1.03, 1.05, 2.0, 0.0, -1.5}) {
+      s.add(v);
+    }
+    assertEquals("ASoQAQQABQB8AgcBKAA=", s.toText());
+    assertArrayEquals(s.encode(), EulerSketch.fromText(s.toText()).encode());
+    assertEquals("AQAQ", new EulerSketch().toText());
+    // Spaces and line breaks are ignored anywhere.
+    assertArrayEquals(s.encode(), EulerSketch.fromText(" ASoQ AQQA\r\nBQB8\nAgcBKAA= \n").encode());
+    assertEquals(5, LadderEulerSketch.fromText("AQAQ").accuracyLevel().getAsInt());
+    assertThrows(IllegalArgumentException.class, () -> LadderEulerSketch.fromText("AQAD"));
+    for (String bad : new String[] {
+      "ASoQAQQABQB8AgcBKAA", // padding missing
+      "ASoQAQQABQB8AgcBKAB=", // unused bits set
+      "ASoQAQQABQB8AgcBKAA==", // too much padding
+      "AQ=AQ", // padding in the middle
+      "AQAQ=", "AQAQ====", // padding that belongs to no bytes
+      "AQ-_", // the URL alphabet
+      "AQAQ\t", // a tab is not a space or a line break
+      "AQA*", "AQAQ!", "\u00e9QAQ"
+    }) {
+      MalformedSketchException e =
+          assertThrows(MalformedSketchException.class, () -> EulerSketch.fromText(bad), bad);
+      assertEquals(MalformedSketchException.Reason.TEXT, e.reason(), bad);
+    }
+    // Valid Base64 whose bytes are not a sketch fails by the ordinary reader rules.
+    assertEquals(MalformedSketchException.Reason.TRUNCATED,
+        assertThrows(MalformedSketchException.class, () -> EulerSketch.fromText("")).reason());
+    assertEquals(MalformedSketchException.Reason.TRUNCATED,
+        assertThrows(MalformedSketchException.class, () -> EulerSketch.fromText(" \n")).reason());
+    assertEquals(MalformedSketchException.Reason.VERSION,
+        assertThrows(MalformedSketchException.class, () -> EulerSketch.fromText("AgAQ")).reason());
   }
 
   @Test
@@ -500,14 +587,21 @@ class SketchTest {
 
   @Test
   void ladderSketchesStayOnTheLadder() {
-    LadderEulerSketch a = new LadderEulerSketch(64);
+    LadderEulerSketch a = LadderEulerSketch.ofAccuracyLevel(7);
     a.add(3.0);
-    LadderEulerSketch b = new LadderEulerSketch(4);
+    LadderEulerSketch b = LadderEulerSketch.ofAccuracyLevel(3);
     b.add(3.0);
     a.merge(b);
     assertEquals(4, a.scalingFactor());
     assertEquals(2, a.count());
     assertEquals(4, a.copy().scalingFactor());
+    assertEquals(3, a.accuracyLevel().getAsInt());
+    // A general sketch off the ladder can still merge in when the factors divide.
+    EulerSketch c = new EulerSketch(12);
+    c.add(3.0);
+    a.merge(c);
+    assertEquals(4, a.scalingFactor());
+    assertEquals(3, a.count());
   }
 
   // ------------------------------------------------------------ limits

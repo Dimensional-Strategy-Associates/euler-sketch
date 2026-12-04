@@ -1,8 +1,11 @@
 package com.dimensionalstrategy.eulersketch.conformance;
 
+import com.dimensionalstrategy.eulersketch.DoubleConversion;
 import com.dimensionalstrategy.eulersketch.EulerSketch;
+import com.dimensionalstrategy.eulersketch.LadderEulerSketch;
 import com.dimensionalstrategy.eulersketch.MalformedSketchException;
 import java.io.IOException;
+import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -13,6 +16,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.OptionalDouble;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -26,26 +30,49 @@ import java.util.stream.Stream;
  */
 final class ConformanceRunner {
   static final String SUITE = "eulersketch-conformance";
-  static final long FORMAT = 1;
+  static final long FORMAT = 2;
   static final long SKETCH_VERSION = 1;
 
   private static final Map<String, Set<String>> INPUT_KEYS = new LinkedHashMap<>();
   private static final Map<String, Set<String>> RESULT_KEYS = new LinkedHashMap<>();
 
   static {
-    INPUT_KEYS.put("build", Set.of("m", "values"));
-    INPUT_KEYS.put("decode", Set.of("sketch"));
-    INPUT_KEYS.put("query", Set.of("sketch", "quantiles"));
-    INPUT_KEYS.put("merge", Set.of("a", "b"));
-    INPUT_KEYS.put("choose_m", Set.of("accuracy"));
-    RESULT_KEYS.put("build", Set.of("sketch"));
-    RESULT_KEYS.put("decode", Set.of("canonical"));
-    RESULT_KEYS.put("query", Set.of("count", "accuracy", "values"));
-    RESULT_KEYS.put("merge", Set.of("sketch"));
-    RESULT_KEYS.put("choose_m", Set.of("m"));
+    INPUT_KEYS.put("build", setOf("m", "values"));
+    INPUT_KEYS.put("decode", setOf("sketch"));
+    INPUT_KEYS.put("query", setOf("sketch", "quantiles"));
+    INPUT_KEYS.put("merge", setOf("a", "b"));
+    INPUT_KEYS.put("choose_m", setOf("accuracy"));
+    INPUT_KEYS.put("to_text", setOf("sketch"));
+    INPUT_KEYS.put("from_text", setOf("text"));
+    INPUT_KEYS.put("level_to_m", setOf("accuracy_level"));
+    INPUT_KEYS.put("level_of", setOf("sketch"));
+    INPUT_KEYS.put("choose_level", setOf("accuracy"));
+    INPUT_KEYS.put("convert_integer", setOf("integer"));
+    INPUT_KEYS.put("convert_decimal", setOf("unscaled", "scale"));
+    INPUT_KEYS.put("log", setOf("x"));
+    INPUT_KEYS.put("exp", setOf("x"));
+    RESULT_KEYS.put("build", setOf("sketch"));
+    RESULT_KEYS.put("decode", setOf("canonical"));
+    RESULT_KEYS.put("query", setOf("count", "accuracy", "values"));
+    RESULT_KEYS.put("merge", setOf("sketch"));
+    RESULT_KEYS.put("choose_m", setOf("m"));
+    RESULT_KEYS.put("to_text", setOf("text"));
+    RESULT_KEYS.put("from_text", setOf("canonical"));
+    RESULT_KEYS.put("level_to_m", setOf("m", "accuracy"));
+    RESULT_KEYS.put("level_of", setOf("accuracy_level"));
+    RESULT_KEYS.put("choose_level", setOf("accuracy_level"));
+    RESULT_KEYS.put("convert_integer", setOf("double"));
+    RESULT_KEYS.put("convert_decimal", setOf("double"));
+    RESULT_KEYS.put("log", setOf("y"));
+    RESULT_KEYS.put("exp", setOf("y"));
   }
 
   private ConformanceRunner() {}
+
+  /** Java 8 has no {@code Set.of}. */
+  private static Set<String> setOf(String... items) {
+    return new HashSet<>(Arrays.asList(items));
+  }
 
   // ------------------------------------------------------------------ value encodings
 
@@ -77,6 +104,27 @@ final class ConformanceRunner {
       throw new IllegalArgumentException("not a canonical integer: " + text);
     }
     return Long.parseLong(text);
+  }
+
+  /** Parses a decimal integer that may carry a minus sign, with no leading zeros and no -0. */
+  static BigInteger parseSigned(String text) {
+    if (!text.matches("0|-?[1-9][0-9]*")) {
+      throw new IllegalArgumentException("not a canonical signed integer: " + text);
+    }
+    return new BigInteger(text);
+  }
+
+  /** A finite double as a hex float, or null for an infinity, which a sketch would skip. */
+  private static String finiteOrNull(double d) {
+    return Double.isInfinite(d) ? null : formatDouble(d);
+  }
+
+  /** The argument and result of a math vector must both be finite. */
+  private static double finite(Map<String, Object> c, double d) {
+    if (Double.isNaN(d) || Double.isInfinite(d)) {
+      throw new IllegalArgumentException(c.get("id") + ": math vectors must be finite");
+    }
+    return d;
   }
 
   static byte[] parseBytes(String hex) {
@@ -144,7 +192,7 @@ final class ConformanceRunner {
             sketch.add(parseDouble((String) v));
           } else {
             Map<?, ?> repeat = (Map<?, ?>) v;
-            if (!repeat.keySet().equals(Set.of("value", "times"))) {
+            if (!repeat.keySet().equals(setOf("value", "times"))) {
               throw new IllegalArgumentException(c.get("id") + ": bad repeat object " + repeat);
             }
             sketch.add(
@@ -197,6 +245,72 @@ final class ConformanceRunner {
           return error("invalid_accuracy");
         }
       }
+      case "to_text": {
+        EulerSketch sketch = EulerSketch.decode(parseBytes(string(c, "sketch")));
+        return result("text", sketch.toText());
+      }
+      case "from_text": {
+        try {
+          EulerSketch sketch = EulerSketch.fromText(string(c, "text"));
+          return result("canonical", formatBytes(sketch.encode()));
+        } catch (MalformedSketchException e) {
+          return error(e.reason().code());
+        }
+      }
+      case "level_to_m": {
+        BigInteger level = parseSigned(string(c, "accuracy_level"));
+        if (level.bitLength() > 31) {
+          return error("invalid_accuracy_level");
+        }
+        try {
+          Map<String, Object> out = new LinkedHashMap<>();
+          out.put("m", Integer.toString(LadderEulerSketch.scalingFactorOfLevel(level.intValue())));
+          out.put("accuracy", formatDouble(LadderEulerSketch.accuracyOfLevel(level.intValue())));
+          // The ladder class must agree with the two conversions.
+          LadderEulerSketch sketch = LadderEulerSketch.ofAccuracyLevel(level.intValue());
+          if (!out.get("m").equals(Integer.toString(sketch.scalingFactor()))
+              || !out.get("accuracy").equals(formatDouble(sketch.relativeAccuracy()))) {
+            throw new AssertionError(c.get("id") + ": the ladder class disagrees with " + out);
+          }
+          return out;
+        } catch (IllegalArgumentException e) {
+          return error("invalid_accuracy_level");
+        }
+      }
+      case "level_of": {
+        OptionalInt level =
+            EulerSketch.decode(parseBytes(string(c, "sketch"))).accuracyLevel();
+        return result("accuracy_level", level.isPresent() ? Integer.toString(level.getAsInt()) : null);
+      }
+      case "choose_level": {
+        try {
+          int level = LadderEulerSketch.accuracyLevelFor(parseDouble(string(c, "accuracy")));
+          return result("accuracy_level", Integer.toString(level));
+        } catch (IllegalArgumentException e) {
+          return error("invalid_accuracy");
+        }
+      }
+      case "convert_integer": {
+        BigInteger value = parseSigned(string(c, "integer"));
+        if (value.bitLength() > 63) {
+          throw new IllegalArgumentException(c.get("id") + ": integer does not fit 64 bits");
+        }
+        return result("double", finiteOrNull(DoubleConversion.ofLong(value.longValue())));
+      }
+      case "convert_decimal": {
+        BigInteger unscaled = parseSigned(string(c, "unscaled"));
+        BigInteger scale = parseSigned(string(c, "scale"));
+        if (scale.bitLength() > 31) {
+          throw new IllegalArgumentException(c.get("id") + ": scale does not fit 32 bits");
+        }
+        return result("double", finiteOrNull(DoubleConversion.ofDecimal(unscaled, scale.intValue())));
+      }
+      case "log":
+        return result("y",
+            formatDouble(finite(c, StrictMath.log(finite(c, parseDouble(string(c, "x")))))));
+      case "exp":
+        return result("y",
+            formatDouble(finite(c, StrictMath.exp(finite(c, parseDouble(string(c, "x")))))));
       default:
         throw new IllegalArgumentException(c.get("id") + ": unknown op \"" + op + "\"");
     }
@@ -238,7 +352,7 @@ final class ConformanceRunner {
     }
     @SuppressWarnings("unchecked")
     Map<String, Object> expect = (Map<String, Object>) c.get("expect");
-    if (!expect.keySet().equals(Set.of("error")) && !expect.keySet().equals(RESULT_KEYS.get(op))) {
+    if (!expect.keySet().equals(setOf("error")) && !expect.keySet().equals(RESULT_KEYS.get(op))) {
       throw new AssertionError(id + ": unexpected \"expect\" keys " + expect.keySet());
     }
 
@@ -287,7 +401,7 @@ final class ConformanceRunner {
       @SuppressWarnings("unchecked")
       Map<String, Object> envelope =
           (Map<String, Object>) Json.parse(new String(Files.readAllBytes(file), StandardCharsets.UTF_8));
-      if (!envelope.keySet().equals(Set.of("suite", "format", "sketch_version", "cases"))
+      if (!envelope.keySet().equals(setOf("suite", "format", "sketch_version", "cases"))
           || !SUITE.equals(envelope.get("suite"))
           || !Long.valueOf(FORMAT).equals(envelope.get("format"))
           || !Long.valueOf(SKETCH_VERSION).equals(envelope.get("sketch_version"))) {

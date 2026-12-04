@@ -46,7 +46,7 @@ A quantile query walks the counts in index order until the running total reaches
 - **Merges are exact.** Sketches with the same m share bucket boundaries, so merging adds counts bucket by bucket and matches a sketch built from all the values at once. Because the result does not depend on the order in which values arrive or how the data is split, a large dataset can be sketched in parallel across a cluster and the partial sketches merged at the end.
 - **Signs and zero are handled separately.** Negative values go in a mirror store keyed on |v|, and zero gets its own count.
 
-EulerSketch keeps this mapping unchanged (see [Index mapping](#index-mapping)). What it changes serves two aims. First, several small storage savings add up: integer counts instead of doubles, bit-packing in blocks of 16, a dense or sparse layout per store and a header of only 3 bytes at common accuracies together make a sketch about 6.8× smaller than DDSketch's protobuf encoding. Second, the design favors general-purpose use and interoperability: a whole-number m, with every power of two an accuracy level (16 is 1%), lets sketches at levels that divide each other merge, and one byte format with one portable logarithm lets Spark, Trino and other big data engines read, write and merge each other's sketches identically.
+EulerSketch keeps this mapping unchanged (see [Index mapping](#index-mapping)). What it changes serves two aims. First, several small storage savings add up: integer counts instead of doubles, bit-packing in blocks of 16, a dense or sparse layout per store and a header of only 3 bytes at common accuracies together make a sketch about 6.8× smaller than DDSketch's protobuf encoding. Second, the design favors general-purpose use and interoperability: a whole-number m, whose powers of two form a ladder of 16 accuracy levels (level 5, m = 16, is 1%), lets any two sketches on the ladder merge, and one byte format with one portable logarithm lets Spark, Trino and other big data engines read, write and merge each other's sketches identically.
 
 ## Design decisions
 
@@ -62,13 +62,52 @@ The measured choices below were tested in the [format benchmark](https://claude.
 | Scaling factor cap | m from 1 to 32,768 (s up to 102,400, about 0.0005%) | A practical limit, not a mathematical one: the mapping works up to about m = 920,000 before indexes overflow 32 bits. Each level past the cap would need about half a million to a million buckets per decade of values, more than exact methods cost, and few measurements carry six significant digits. Raising the cap later would make v1 readers reject the new sketches, so it is set once, here. |
 | Count limit | 2⁵⁶ − 1 per bucket, no escape | That is about 72 quadrillion values in one bucket. |
 | Outliers (PFOR) | Not in v1 | On average 0–6% smaller at 1% accuracy (most at small sizes) and about 3% at 0.1%; by distribution it ranged from 24% smaller (price points) to 14% larger (small integers), for a much larger spec. |
-| Accuracy levels | Any whole m in the format; a general library class plus a ladder subclass (m = 2ᵏ, 1 to 32,768) | The ladder guarantees that any two sketches merge; the general class keeps other levels possible. |
+| Accuracy levels | Any whole m in the format; a general library class that takes m, plus a ladder class that takes an accuracy level L from 1 to 16, meaning m = 2^(L − 1) | The ladder guarantees that any two sketches merge, and a level from 1 to 16 is easier to choose and harder to get wrong than a power of two. The general class keeps other factors possible. See [Accuracy vocabulary](#accuracy-vocabulary). |
+| Numeric inputs | The library converts whole numbers and decimals to doubles itself: the exact value, rounded once to the nearest double, ties to even | Engines round large integers and decimals differently in their own casts, and a one-bit difference can move a value to the next bucket. One conversion, in the library, keeps every engine on the same bytes. |
+| Text form | Standard Base64 with padding, on one line | One form to copy a sketch between engines, languages and tickets. Every platform has Base64 built in, and it is a third shorter than hex. |
 | Summary values | None in v1: no exact min, max or sum | Keeps every sketch minimal. Quantiles 0 and 1 still return bucket estimates within the accuracy guarantee, and a later version can add summary values behind reserved flag bits. |
 | Validation | No magic byte; readers accept non-canonical sketches, writers produce only canonical ones | The version byte and strict checks already reject stray data, and lenient readers stay robust to other implementations. |
 | Name and license | EulerSketch, with euler_sketch_ functions; Apache 2.0 | The prefix follows Spark's hll_sketch_ functions. Apache 2.0 matches Spark, Trino, Iceberg and DataSketches and includes a patent grant. |
 | Logarithm | fdlibm's log and exp everywhere: StrictMath.log and StrictMath.exp in Java, a port of the same algorithm in every other language | On JDK 21 it adds about 1 ns per value: 8.0 against 7.0 ns per ingested value with Math.log (13%). Over 50M test values the two logs differed in the last bit 0.45% of the time; no bucket changed, but agreement was not guaranteed. A fast log with an exact recheck near boundaries was slower, at 9.3 ns. |
 
 Decoding takes about 2–3 µs per sketch in Go for every candidate format except DDSketch's compact encoding (about 4 µs), so these choices trade storage and simplicity, not read speed. Adding values costs about 11–12 ns per value in Go and about 8 ns in Java with StrictMath.log, whatever the storage format, since counts stay in memory and are encoded once.
+
+## Accuracy vocabulary
+
+Three terms describe one thing, the maximum relative error of a sketch. They are three views of the same setting, each for a different reader, and they convert into one another exactly.
+
+| Term | What it is | Who uses it | Where it appears |
+| --- | --- | --- | --- |
+| **Accuracy level** | A whole number L from 1 to 16. Each level is twice as accurate as the one before; level 5 is about 1% and is the default | Anyone building sketches, in SQL or in code | The `accuracy_level` argument of `euler_sketch_agg`, the result of `euler_sketch_accuracy_level`, and the ladder class of every library |
+| **Accuracy** | The relative error itself as a number α, such as 0.01 for 1% | Anyone reasoning about how far a result can be from the truth | The result of `euler_sketch_accuracy`, and the libraries' by-accuracy constructors |
+| **Scaling factor m** | The whole number from 1 to 32,768 stored in a sketch's header, which sets the bucket width through s = 3.125 m | Implementers of the format | The byte format and the general class of every library. No SQL function takes or returns m |
+
+- **Level to scaling factor:** level L means m = 2^(L − 1). The factor of a ladder sketch gives its level back as L = log₂(m) + 1. A sketch whose m is not a power of two has no level.
+- **Scaling factor to accuracy:** α(m) = (γ − 1) / (γ + 1) with γ = exp(1 / (3.125 m)), which is tanh(0.16 / m) on paper. The exact floating-point steps are under [Index mapping](#index-mapping).
+- **Accuracy to level:** asked for an accuracy α, the ladder uses the lowest level whose own accuracy is at most α. That is the level of the smallest power of two at or above the m that Choosing m (under Index mapping) gives, so the same requests are errors: NaN, 0 or less, 1 or more, or finer than level 16.
+- **A level is not a scaling factor.** Level 16 is the finest level, about 0.0005%; the scaling factor 16 is level 5, about 1%. Everything a user touches takes a level, so that the two are never confused: the SQL functions and the ladder classes accept only levels, and a level outside 1 to 16 is an error, never a factor in disguise.
+- **Why three terms:** the level is what people choose, because 16 evenly spaced steps are easy to remember and every pair of levels merges. The accuracy is what people reason with. The scaling factor is what the bytes hold, because a whole number gives every implementation identical bucket boundaries and leaves room for factors off the ladder.
+
+| Accuracy level L | Scaling factor m | s = 3.125 m | Accuracy α |
+| --- | --- | --- | --- |
+| 1 | 1 | 3.125 | about 15.86% |
+| 2 | 2 | 6.25 | about 7.98% |
+| 3 | 4 | 12.5 | about 4.00% |
+| 4 | 8 | 25 | about 2.00% |
+| 5 (default) | 16 | 50 | about 1.00% |
+| 6 | 32 | 100 | about 0.500% |
+| 7 | 64 | 200 | about 0.250% |
+| 8 | 128 | 400 | about 0.125% |
+| 9 | 256 | 800 | about 0.0625% |
+| 10 | 512 | 1,600 | about 0.0313% |
+| 11 | 1,024 | 3,200 | about 0.0156% |
+| 12 | 2,048 | 6,400 | about 0.0078% |
+| 13 | 4,096 | 12,800 | about 0.0039% |
+| 14 | 8,192 | 25,600 | about 0.0020% |
+| 15 | 16,384 | 51,200 | about 0.00098% |
+| 16 | 32,768 | 102,400 | about 0.00049% |
+
+The byte format is the same whichever term a sketch was created from: the header stores m. The general library class accepts any whole m from 1 to 32,768, on the ladder or off it, and sketches off the ladder are valid in every reader.
 
 ## Index mapping
 
@@ -86,13 +125,14 @@ Bucket i holds the values with γ^i ≤ |v| < γ^(i+1). A query that lands in bu
 
 - **Scaling factor range:** m is a whole number from 1 to 32,768 (s up to 102,400), which is α from about 16% down to 0.0005%. The cap is a practical choice, not a mathematical one (see Design decisions). Indexes stay within about ±73 million, far inside a signed 32-bit integer; at m = 16 (s = 50, α ≈ 1%) they run from about −35,400 to +35,500.
 - **Index range:** for a given m, every valid index lies from lo = floor(log(2.2250738585072014e-308) × s) to hi = floor(log(1.7976931348623157e308) × s), the smallest normal and the largest finite double, each computed as one fdlibm log, one multiply and then floor. At m = 16 that is −35,420 to 35,489. No finite value maps above hi. A value added directly never maps below lo + 1, but folding a finer sketch into a coarser one during a merge can reach lo, which is why the range starts there. Readers reject any index outside lo to hi (see Decoding).
-- **Choosing m:** a writer asked for accuracy α uses the smallest whole m from 1 to 32,768 whose own accuracy α(m) is at most α. α(m) is the accuracy a sketch with that factor reports, computed by the exact steps below: s = m × 3.125, γ = exp(1.0 / s), α(m) = (γ − 1.0) / (γ + 1.0). The test is the plain double comparison α(m) ≤ α, so asking for the accuracy a level itself reports gives back that level. α(m) falls strictly as m grows, in double arithmetic as well as on paper, so any search finds the same m; a binary search takes about 15 calls to exp. The closed form ceil(0.32 / ln((1 + α) / (1 − α))) describes the math and makes a good first guess, but it is not the rule: rounding inside it lands one too high for 10 of the 16 ladder levels' own accuracies, m = 16 included. A requested α that is NaN, 0 or less, or 1 or more is an error, and so is one below α(32,768), about 0.00049%, which no allowed m satisfies; a writer never clamps the request to the nearest allowed m. Any α from α(1), about 15.9%, up to just under 1 gives m = 1. The recommended ladder is the powers of two, m = 1, 2, 4 … 32,768: about 16%, 8%, 4%, 2%, 1% (m = 16), 0.5%, 0.25% and finer, 16 levels in all. Each divides the next, so every level merges into every coarser one. Because levels differ by powers of two, s scales exactly too, so folding a sketch to a coarser level puts every value in the same bucket that a sketch built at that level would (apart from values near 10⁻³⁰⁸). The shared library has a general sketch class that accepts any whole m, and a ladder subclass built on it that accepts only the ladder levels, so any two of its sketches can merge.
+- **Choosing m:** a writer asked for accuracy α uses the smallest whole m from 1 to 32,768 whose own accuracy α(m) is at most α. α(m) is the accuracy a sketch with that factor reports, computed by the exact steps below: s = m × 3.125, γ = exp(1.0 / s), α(m) = (γ − 1.0) / (γ + 1.0). The test is the plain double comparison α(m) ≤ α, so asking for the accuracy a level itself reports gives back that level. α(m) falls strictly as m grows, in double arithmetic as well as on paper, so any search finds the same m; a binary search takes about 15 calls to exp. The closed form ceil(0.32 / ln((1 + α) / (1 − α))) describes the math and makes a good first guess, but it is not the rule: rounding inside it lands one too high for 10 of the 16 ladder levels' own accuracies, m = 16 included. A requested α that is NaN, 0 or less, or 1 or more is an error, and so is one below α(32,768), about 0.00049%, which no allowed m satisfies; a writer never clamps the request to the nearest allowed m. Any α from α(1), about 15.9%, up to just under 1 gives m = 1. The ladder is the powers of two, m = 1, 2, 4 … 32,768, which are accuracy levels 1 to 16: about 16%, 8%, 4%, 2%, 1% (level 5, m = 16), 0.5%, 0.25% and finer (see [Accuracy vocabulary](#accuracy-vocabulary)). Each divides the next, so every level merges into every coarser one. Because levels differ by powers of two, s scales exactly too, so folding a sketch to a coarser level puts every value in the same bucket that a sketch built at that level would (apart from values near 10⁻³⁰⁸). Each library has a general sketch class that accepts any whole m, and a ladder class built on it that is created from an accuracy level from 1 to 16 and never from m, so any two of its sketches can merge. Asked for an accuracy α, the ladder class uses the lowest level whose own accuracy is at most α.
 - **Negative values:** v < 0 goes to bucket floor(ln|v| × s) of a separate negative store.
 - **Zero:** any |v| ≤ γ × 2.2250738585072014 × 10⁻³⁰⁸ (the smallest normal double times γ) counts in the zero count, including exact 0 and −0.
 - **NaN and infinities:** never counted. Engines skip them as they skip NULL.
+- **Whole numbers and decimals:** converted to the nearest double by the library before any of the steps here (see [Numeric inputs](#numeric-inputs)).
 - **The logarithm:** JVM implementations use `StrictMath.log`, not `Math.log`, so Spark and Trino assign every value to the same bucket. A last-bit difference in the log only matters for values within one rounding step of a bucket boundary; it can move them to the adjacent bucket but never breaks a merge. Every other language implements fdlibm's log, the algorithm behind StrictMath.log, with plain IEEE arithmetic in the same order and no fused multiply-add, so all implementations agree bit for bit.
 - **Quantile values:** each sketch computes c = (2 × γ) / (γ + 1) once, then v̂(i) = exp(i / s) × c, with i converted exactly to a double and i / s a single division; α is (γ − 1) / (γ + 1). exp is fdlibm's (StrictMath.exp in Java). The zero threshold uses the same γ. In the highest buckets the product can overflow: for about half of all m, m = 16 included, exp(hi / s) × c is infinite even though the bucket holds finite values. Whenever the product is infinite, v̂(i) is the largest finite double, 1.7976931348623157 × 10³⁰⁸, which is still within α of every value in the bucket. Quantile results and the reported accuracy then also agree bit for bit across implementations.
-- **Exact steps (normative):** all arithmetic is IEEE 754 double precision, rounding to nearest even, with no fused multiply-add. Per sketch: s = m × 3.125; γ = exp(1.0 / s); the zero threshold t = γ × 2.2250738585072014e-308; c = (2.0 × γ) / (γ + 1.0). Per value: skip NaN and infinities; if |v| ≤ t, count it as zero; otherwise i = floor(log(|v|) × s), one multiply and then floor, in the positive or negative store by sign. Per query: v̂(i) = exp(i / s) × c, replaced by 1.7976931348623157e308 when that product is infinite. The reported accuracy is α(m) = (γ − 1.0) / (γ + 1.0), and a requested accuracy α maps to the smallest m from 1 to 32,768 with α(m) ≤ α. The valid index range is lo = floor(log(2.2250738585072014e-308) × s) to hi = floor(log(1.7976931348623157e308) × s). log and exp are fdlibm 5.3's e_log.c and e_exp.c, which Java's StrictMath.log and StrictMath.exp implement. The interval γ^i ≤ |v| < γ^(i+1) and the form γ^i(1 + α) only describe the math: assigning buckets by comparing against bucket edges, or computing v̂ with a power function, gives different last bits.
+- **Exact steps (normative):** all arithmetic is IEEE 754 double precision, rounding to nearest even, with no fused multiply-add. Per sketch: s = m × 3.125; γ = exp(1.0 / s); the zero threshold t = γ × 2.2250738585072014e-308; c = (2.0 × γ) / (γ + 1.0). Per value: skip NaN and infinities; if |v| ≤ t, count it as zero; otherwise i = floor(log(|v|) × s), one multiply and then floor, in the positive or negative store by sign. Per query: v̂(i) = exp(i / s) × c, replaced by 1.7976931348623157e308 when that product is infinite. The reported accuracy is α(m) = (γ − 1.0) / (γ + 1.0), and a requested accuracy α maps to the smallest m from 1 to 32,768 with α(m) ≤ α. Accuracy level L, a whole number from 1 to 16, is m = 2^(L − 1). The valid index range is lo = floor(log(2.2250738585072014e-308) × s) to hi = floor(log(1.7976931348623157e308) × s). log and exp are fdlibm 5.3's e_log.c and e_exp.c, which Java's StrictMath.log and StrictMath.exp implement. The interval γ^i ≤ |v| < γ^(i+1) and the form γ^i(1 + α) only describe the math: assigning buckets by comparing against bucket edges, or computing v̂ with a power function, gives different last bits.
 
 ## Binary layout
 
@@ -212,6 +252,31 @@ An implementation may walk in the other direction, for example from the top for 
 
 This matches DDSketch's quantile definition, so results agree with the library for the same values, apart from values within one rounding step of a bucket boundary, where the library's own logarithm and multiplier can differ in the last bit.
 
+## Numeric inputs
+
+Every value enters a sketch as a double. Whole numbers and decimals are converted by the library itself, never by an engine's cast, so the same number lands in the same bucket in every engine and language.
+
+- **The rule:** the result is the input's exact value rounded once to the nearest double, ties to even (IEEE 754 roundTiesToEven). There is no intermediate type and no second rounding.
+- **Whole numbers:** every library has a typed add for signed 64-bit integers. For example 2⁵³ + 1 is a tie between 2⁵³ and 2⁵³ + 2 and becomes 2⁵³, the even one.
+- **Decimals:** every library has a typed add for a decimal given as an unscaled whole number u and a scale e, meaning u × 10^(−e). It must accept at least 38 digits of u, the widest decimal in Spark and Trino, and any scale that fits a signed 32-bit integer; an implementation is free to accept longer u. The conversion works on the exact value in whole-number arithmetic. Parsing the decimal's text with a platform routine is allowed only where that routine is known to round correctly.
+- **Too large:** a finite input whose magnitude is at or above 2¹⁰²⁴ − 2⁹⁷⁰, halfway between the largest finite double and 2¹⁰²⁴, has no finite nearest double. It is skipped, exactly as an infinity is.
+- **Too small:** an input that rounds to zero is counted as zero. So is any input at or below the zero threshold, as for doubles.
+- **Floats:** a 32-bit float converts to a double exactly, so it needs no rule.
+- **Text:** a port may also take a decimal as text, for engines whose decimals have no fixed width, such as PostgreSQL's `numeric`. The same rule applies to the number the text spells.
+
+Engine connectors call these typed adds for integer and decimal columns. The conformance suite's `convert` cases pin the results bit for bit.
+
+## Text form
+
+A sketch has one text form, for copying it between engines, languages, logs and tickets: its canonical bytes in standard Base64.
+
+- **Alphabet:** the standard alphabet of RFC 4648 section 4, `A` to `Z`, `a` to `z`, `0` to `9`, `+` and `/`, with `=` padding. It is not the URL-safe alphabet.
+- **Writers** emit the Base64 of the canonical bytes on a single line: no line breaks, no spaces, padding always present. Because the bytes are canonical, equal sketches have equal text.
+- **Readers** first remove every space (U+0020), line feed (U+000A) and carriage return (U+000D), wherever they appear. What remains must be exactly the padded Base64 of some bytes: only alphabet characters, a length that is a multiple of 4, `=` only as the last one or two characters, and no stray bits in the last character before the padding. Anything else is an error.
+- **Then the bytes are read as usual.** Every reject rule under Decoding applies, and so does the leniency: text that holds well-formed but non-canonical bytes is accepted. Empty text holds no bytes, which is a sketch that ends early.
+
+The worked example's 14 bytes are `ASoQAQQABQB8AgcBKAA=` as text, and an empty sketch at m = 16 is `AQAQ`.
+
 ## Worked example
 
 Ten values at m = 16 (s = 50, α ≈ 1%) encode to 14 bytes, with both stores in the sparse layout. The values are 1.0, 1.0, 1.0, 1.01, 1.03, 1.03, 1.05, 2.0, 0 and −1.5. With s = 50 they land in positive buckets 0 (four values), 1 (two), 2 (one) and 34 (one), negative bucket 20 (one), and the zero count (one).
@@ -234,35 +299,50 @@ The dense layouts would have taken 12 bytes for the positive store (`23 00 03 54
 
 The median query has N = 10 and rank r = 0.5 × 9 = 4.5. The walk passes the negative bucket (running total 1) and the zero count (2), then stops at positive bucket 0 (6). It returns v̂(0) ≈ 1.01; the true median lies between 1.0 and 1.01. Bucket 34 would return 1.9936 for the value 2.0, an error of 0.3%.
 
+The sketch is at accuracy level 5, and its text form is `ASoQAQQABQB8AgcBKAA=`.
+
 ## Engine integration
 
 Both engines store a sketch as plain bytes (BINARY in Spark, VARBINARY in Trino), and both run on the JVM, so one shared Java library can own the format and the two engines only wrap it. A sketch written by a Spark job is then readable by Trino byte for byte, which is the cross-engine gap that DataSketches users run into today. Spark 4.1 added DataSketches KLL quantile sketches, but Trino's DataSketches functions read only theta sketches, and KLL bounds the error in rank, not in value.
 
-| Function | Kind | What it does |
-| --- | --- | --- |
-| `euler_sketch_agg(value [, m])` | Aggregate | Builds a sketch from a numeric column; m defaults to 16 (about 1%) and must be a power of two from 1 to 32,768 |
-| `euler_sketch_merge_agg(sketch)` | Aggregate | Merges stored sketches, for example daily into monthly |
-| `euler_sketch_merge(a, b)` | Scalar | Merges two sketches |
-| `euler_sketch_quantile(sketch, q)` | Scalar | Value at quantile q, such as 0.5 for the median |
-| `euler_sketch_quantiles(sketch, array)` | Scalar | Several quantiles in one decode |
-| `euler_sketch_count(sketch)` | Scalar | Total number of values counted |
-| `euler_sketch_accuracy(sketch)` | Scalar | The relative accuracy recovered from the stored factor |
+| Function | Kind | Returns | What it does |
+| --- | --- | --- | --- |
+| `euler_sketch_agg(value [, accuracy_level])` | Aggregate | Sketch | Builds a sketch from a numeric column. `accuracy_level` is a whole number from 1 to 16 and defaults to 5 (about 1%) |
+| `euler_sketch_merge_agg(sketch)` | Aggregate | Sketch | Merges stored sketches, for example daily into monthly |
+| `euler_sketch_merge(a, b)` | Scalar | Sketch | Merges two sketches |
+| `euler_sketch_quantile(sketch, q)` | Scalar | DOUBLE | Value at quantile q, such as 0.5 for the median |
+| `euler_sketch_quantiles(sketch, array)` | Scalar | Array of DOUBLE | Several quantiles in one decode |
+| `euler_sketch_count(sketch)` | Scalar | BIGINT | Total number of values counted |
+| `euler_sketch_accuracy(sketch)` | Scalar | DOUBLE | The relative accuracy α recovered from the stored factor, such as 0.0099997 at level 5 |
+| `euler_sketch_accuracy_level(sketch)` | Scalar | INTEGER | The sketch's accuracy level, 1 to 16 |
+| `euler_sketch_to_text(sketch)` | Scalar | Text | The sketch's text form: Base64 on one line |
+| `euler_sketch_from_text(text)` | Scalar | Sketch | Reads a sketch back from its text form |
 
-- **NULLs, inputs and errors (every engine):** inputs of any numeric type are converted to the nearest double first. NULL, NaN and infinite inputs are skipped, and `euler_sketch_agg` over no countable values returns NULL, not an empty sketch. `euler_sketch_merge_agg` skips NULL sketches. Scalar functions, `euler_sketch_merge` included, return NULL when any argument is NULL. A q that is NaN or outside 0 to 1, or a merge of factors that do not divide, raises an error.
+The same ten functions exist in every engine, with the same names, arguments and results.
+
+- **Accuracy level, not scaling factor:** `euler_sketch_agg` takes an accuracy level, never m, and every connector's documentation shows the level table from [Accuracy vocabulary](#accuracy-vocabulary) next to the function. `euler_sketch_agg(x, 16)` asks for level 16, about 0.0005%, not for the scaling factor 16. The level must be a constant whole number from 1 to 16: a NULL level, a level that varies by row, or a value outside 1 to 16 is an error. Connectors build only ladder sketches, but they read, merge and query any valid sketch, on the ladder or off it.
+- **Inputs:** `euler_sketch_agg` accepts any numeric type. Integer and decimal values go through the library's own conversion (see [Numeric inputs](#numeric-inputs)), never the engine's cast to double. NULL, NaN and infinite inputs are skipped, and so is a decimal too large for a double.
+- **Building over nothing:** `euler_sketch_agg` over no rows, or over no countable values, returns NULL, not an empty sketch.
+- **Merging:** `euler_sketch_merge_agg` skips NULL sketches. Over no rows, or only NULL sketches, it returns NULL, because there is no m to give an empty result. If at least one sketch went in, even an empty one, it returns a sketch merged by the usual rule, so empty inputs give an empty sketch that carries the coarsest m among them. A merge of factors that do not divide one another is an error.
+- **Scalar functions and NULL:** every scalar function, `euler_sketch_merge` included, returns NULL when any argument is NULL.
+- **Quantiles:** a q that is NaN or outside 0 to 1 is an error, even for an empty sketch. `euler_sketch_quantile` on an empty sketch returns NULL. `euler_sketch_quantiles` returns an array with the input array's length and order: a NULL element gives NULL in that position, an empty array gives an empty array, an empty sketch gives NULL in every position, and a NaN or out-of-range element is an error for the whole call.
+- **Malformed sketches:** bytes that a reader must reject (see Decoding) raise an error in every function that takes a sketch. They are never treated as NULL or as an empty sketch. `euler_sketch_from_text` raises the same error for text that is not valid Base64 or whose bytes are malformed.
+- **Result types:** `euler_sketch_count` returns a signed 64-bit integer, which always fits because the format caps a sketch's total at 2⁶³ − 1. `euler_sketch_quantile` and `euler_sketch_accuracy` return a double, and `euler_sketch_quantiles` an array of doubles. `euler_sketch_accuracy_level` returns a 32-bit integer, or NULL for a sketch whose scaling factor is not a power of two, since such a sketch has no level.
+- **Text:** `euler_sketch_to_text` returns the form under [Text form](#text-form), and `euler_sketch_from_text` returns the canonical bytes of the sketch it reads. In PostgreSQL the `eulersketch` type prints and parses this same form, and casts to and from `bytea`.
 - **Spark:** a native aggregate in the style of `approx_percentile`, which keeps the sketch in memory across rows and serializes it only between stages. A typed `Aggregator` registered with `functions.udaf` works the same way and is a simpler option; only the deprecated `UserDefinedAggregateFunction` re-serialized its buffer on every row.
 - **Trino:** a plugin registering the functions, with the aggregation state serialized in this format between stages.
 - **PostgreSQL (planned):** an extension built on the Rust core with pgrx, adding an `eulersketch` column type and the same functions. Its aggregates include a combine function, so parallel queries merge partial sketches. Self-hosted Postgres can install it; managed services such as RDS and Cloud SQL allow only extensions on their approved lists.
 - **BigQuery (planned):** BigQuery runs no native code, but its JavaScript aggregate functions (initialState, aggregate, merge, finalize) can call WebAssembly. The Rust core compiles to WebAssembly and a JavaScript aggregate wraps it, over BYTES columns. WebAssembly's floating-point maths is exact IEEE 754, so it lands values in the same buckets as the JVM.
-- **Declared accuracy:** neither Spark nor Trino has a parameterized type for this, so the accuracy is an argument when building and lives in each sketch's header. A table property or column comment can record the intended accuracy; sketches merge across levels only when one factor divides the other, so the power-of-two ladder 1, 2, 4 … 32,768 keeps every level mergeable.
-- **Parquet and Iceberg:** the sketches go in an ordinary binary column. On a test table of 20,000 sketches averaging 199 bytes, page-level zstd shrank the sketch column by 12% at levels 1 to 9, against 5% for Snappy and 6% for LZ4, and reads stayed fast with every codec. zstd at its default level is the recommended codec. Iceberg's Puffin statistics files could later carry this format as a registered blob type.
+- **Declared accuracy:** neither Spark nor Trino has a parameterized type for this, so the accuracy level is an argument when building and lives in each sketch's header as m. A table property or column comment can record the intended level. Every level's factor divides the next one's, so sketches built at any two levels merge, at the coarser level.
+- **Parquet and Iceberg:** the sketches go in an ordinary binary column. On a test table of 20,000 sketches averaging 199 bytes, page-level zstd shrank the sketch column by 12% at zstd compression levels 1 to 9, against 5% for Snappy and 6% for LZ4, and reads stayed fast with every codec. zstd at its default level is the recommended codec. Iceberg's Puffin statistics files could later carry this format as a registered blob type.
 
 ## Repository and implementations
 
-EulerSketch will ship as a new public repository under the author's company GitHub organization, licensed Apache 2.0, with the core libraries and the engine plugins side by side.
+EulerSketch lives in one public repository, [Dimensional-Strategy-Associates/euler-sketch](https://github.com/Dimensional-Strategy-Associates/euler-sketch), licensed Apache 2.0, with the core libraries and the engine plugins side by side. Every part depends on as little as it can: the core libraries use only their language's standard library.
 
 | Part | Language | Role |
 | --- | --- | --- |
-| Core library | Java | Reference implementation: the general and ladder sketch classes, encoding, decoding, merging and queries |
+| Core library | Java 8 or later | Reference implementation: the general and ladder sketch classes, encoding, decoding, merging, queries, numeric conversion and the text form |
 | Rust port | Rust | Native speed outside the JVM; the base of the PostgreSQL extension and, compiled to WebAssembly, of the BigQuery functions |
 | Python port (pure) | Pure Python, standard library only | Not built for speed. It runs anywhere Python does, for emergency portability, and is the easiest way to read how the code and the byte format work |
 | Python port (high-performance) | Python bindings over the Rust port (PyO3), shipped as prebuilt wheels | For Python in high-performance computing: builds, merges and queries sketches from whole NumPy arrays in one call, with no per-value Python loop. Less portable, since each platform needs a compiled wheel. Same API as the pure port, so code can switch between them |
@@ -270,7 +350,7 @@ EulerSketch will ship as a new public repository under the author's company GitH
 | Trino plugin | Java, on the core library | The same functions over VARBINARY |
 | PostgreSQL extension (planned) | Rust with pgrx, on the Rust port | An eulersketch column type and the same functions |
 | BigQuery functions (planned) | JavaScript wrapping the Rust port compiled to WebAssembly | The same aggregates and functions over BYTES |
-| Conformance suite | Language-neutral files | Inputs, encoded sketches and expected quantiles that every implementation must reproduce byte for byte |
+| Conformance suite | Language-neutral files | Inputs, encoded sketches, expected quantiles, conversions, text forms and raw `log` and `exp` vectors that every implementation must reproduce bit for bit |
 
 - **One format, many implementations:** the Java library is the reference. A port counts as compliant only when it passes the whole conformance suite, in both directions: it decodes the reference bytes and its own encoder writes them back identically.
 - **The logarithm outside the JVM:** Java's `StrictMath.log` follows fdlibm, while Python's `math.log` and Rust's `ln` call the platform math library, which can differ in the last bit. A value sitting on a bucket boundary could then land in the neighbouring bucket. So each port carries its own copy of fdlibm's log, built without fast-math or fused multiply-add, and the conformance suite includes boundary values to prove the match. Pure Python suits this well: every float operation is a correctly rounded IEEE 754 double with no fused multiply-add, so a line-for-line port of fdlibm matches StrictMath.log exactly.

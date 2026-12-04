@@ -1,0 +1,46 @@
+name: Java
+
+# The Java reference core and the shared conformance suite, on every Java version the engines
+# run on. Spark 3.5 runs on Java 8, 11 and 17; Spark 4 on 17 and 21; Trino on the newest.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: java-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Java ${{ matrix.java }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        java: ['8', '11', '17', '21', '25']
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+          cache: maven
+      # Compiles as Java 8 bytecode, runs the unit tests and every conformance case, and fails
+      # if conformance/v1/ is not exactly what the reference generates.
+      - name: Build and test
+        run: mvn --batch-mode --no-transfer-progress verify
+
+  # One name to mark as required in branch protection, whatever the matrix holds.
+  java:
+    name: Java (all versions)
+    if: always()
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the matrix result
+        run: test "${{ needs.test.result }}" = "success"

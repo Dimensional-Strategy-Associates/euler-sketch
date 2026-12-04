@@ -339,7 +339,7 @@ class CodecTest {
     // 129 sparse buckets of 2^56 − 1 each total more than 2^63 − 1.
     int k = 129;
     java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
-    out.writeBytes(Hex.bytes("01 02 10 81 01 00"));
+    out.write(Hex.bytes("01 02 10 81 01 00"), 0, 6);
     for (int left = k - 1; left > 0; left -= Math.min(16, left)) {
       out.write(0); // gaps, width 0
     }
@@ -349,7 +349,7 @@ class CodecTest {
       byte[] data = new byte[len * 7];
       java.util.Arrays.fill(data, (byte) 0xff);
       data[0] = (byte) 0xfe; // first value of each block is 2^56 − 2, the rest 2^56 − 1
-      out.writeBytes(data);
+      out.write(data, 0, data.length);
     }
     MalformedSketchException e =
         assertThrows(MalformedSketchException.class, () -> EulerSketch.decode(out.toByteArray()));
