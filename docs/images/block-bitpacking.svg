@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 440" width="760" height="440" font-size="13" role="img" aria-labelledby="t d">
+<title id="t">Block bit-packing</title>
+<desc id="d">A block is one width byte followed by its values packed at that width. The example block holds 16 counts (4, 2, 1, then thirteen zeros); the largest is 4, so the width is 3 bits. Packed lowest bit first, the stream sets bits 2, 4 and 6, giving data byte 0 = 0x54 and five zero bytes. Stored bytes: 03 54 00 00 00 00 00, seven bytes in all.</desc>
+<style>
+  .bg{fill:#ffffff} .ink{fill:#1f2328} .quiet{fill:#59636e}
+  .edge{stroke:#8c959f} .edgeline{stroke:#8c959f} .tint{fill:#eaeef2;stroke:#8c959f} .gridseg{fill:#d0d7de}
+  .c1f{fill:#0969da;fill-opacity:.12;stroke:#0969da} .c1s{fill:#0969da;fill-opacity:.14;stroke:#8c959f} .c1seg{fill:#0969da} .c1line{stroke:#0969da}
+  .c2f{fill:#bf8700;fill-opacity:.12;stroke:#bf8700} .c2s{fill:#bf8700;fill-opacity:.14;stroke:#8c959f} .c2seg{fill:#bf8700} .c2line{stroke:#bf8700}
+  .c3f{fill:#1a7f37;fill-opacity:.12;stroke:#1a7f37} .c3s{fill:#1a7f37;fill-opacity:.14;stroke:#8c959f} .c3seg{fill:#1a7f37} .c3line{stroke:#1a7f37}
+  .boundary{stroke:#59636e}
+  @media (prefers-color-scheme: dark){
+    .bg{fill:#0d1117} .ink{fill:#e6edf3} .quiet{fill:#9198a1}
+    .edge,.edgeline{stroke:#6e7681} .tint{fill:#21262d;stroke:#6e7681} .gridseg{fill:#30363d}
+    .c1f{fill:#4493f8;stroke:#4493f8} .c1s{fill:#4493f8;stroke:#6e7681} .c1seg{fill:#4493f8} .c1line{stroke:#4493f8}
+    .c2f{fill:#d29922;stroke:#d29922} .c2s{fill:#d29922;stroke:#6e7681} .c2seg{fill:#d29922} .c2line{stroke:#d29922}
+    .c3f{fill:#3fb950;stroke:#3fb950} .c3s{fill:#3fb950;stroke:#6e7681} .c3seg{fill:#3fb950} .c3line{stroke:#3fb950}
+    .boundary{stroke:#9198a1}
+  }
+  text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif}
+</style>
+<rect class="bg" x="0" y="0" width="760" height="440" rx="12"/>
+<text x="24" y="28" class="ink" font-size="15" font-weight="600">A block is one width byte, then its values packed at that width</text>
+<text x="24" y="48" class="quiet" font-size="11.5">The example block: 16 counts, largest 4, so w = 3 bits and 48 bits of data</text>
+<text x="24" y="80" class="ink" font-weight="600">1 · The block's 16 counts, each written in 3 bits</text>
+<rect x="24" y="92" width="72" height="36" rx="8" class="c1f" stroke-width="1.5"/>
+<rect x="104" y="92" width="72" height="36" rx="8" class="c2f" stroke-width="1.5"/>
+<rect x="184" y="92" width="72" height="36" rx="8" class="c3f" stroke-width="1.5"/>
+<rect x="264" y="92" width="72" height="36" rx="8" class="edge" fill="none" stroke-width="1.25"/>
+<rect x="344" y="92" width="256" height="36" rx="8" class="edge" fill="none" stroke-width="1.25"/>
+<text x="60" y="114" class="ink" text-anchor="middle">v0 = 4</text>
+<text x="140" y="114" class="ink" text-anchor="middle">v1 = 2</text>
+<text x="220" y="114" class="ink" text-anchor="middle">v2 = 1</text>
+<text x="300" y="114" class="ink" text-anchor="middle">v3 = 0</text>
+<text x="472" y="114" class="ink" text-anchor="middle">v4 to v15 = 0</text>
+<text x="60" y="146" class="quiet" font-size="11.5" text-anchor="middle">100</text>
+<text x="140" y="146" class="quiet" font-size="11.5" text-anchor="middle">010</text>
+<text x="220" y="146" class="quiet" font-size="11.5" text-anchor="middle">001</text>
+<text x="300" y="146" class="quiet" font-size="11.5" text-anchor="middle">000</text>
+<text x="472" y="146" class="quiet" font-size="11.5" text-anchor="middle">000 each</text>
+<text x="24" y="184" class="ink" font-weight="600">2 · Packed into one bit stream, lowest bit of each value first</text>
+<path d="M27 214V208H129V214" fill="none" class="c1line" stroke-width="1.5"/>
+<path d="M135 214V208H237V214" fill="none" class="c2line" stroke-width="1.5"/>
+<path d="M243 214V208H345V214" fill="none" class="c3line" stroke-width="1.5"/>
+<path d="M351 214V208H453V214" fill="none" class="edgeline" stroke-width="1"/>
+<path d="M459 214V208H561V214" fill="none" class="edgeline" stroke-width="1"/>
+<path d="M567 214V208H597V214" fill="none" class="edgeline" stroke-width="1"/>
+<text x="78" y="202" class="quiet" font-size="11.5" text-anchor="middle">v0</text>
+<text x="186" y="202" class="quiet" font-size="11.5" text-anchor="middle">v1</text>
+<text x="294" y="202" class="quiet" font-size="11.5" text-anchor="middle">v2</text>
+<text x="402" y="202" class="quiet" font-size="11.5" text-anchor="middle">v3</text>
+<text x="510" y="202" class="quiet" font-size="11.5" text-anchor="middle">v4</text>
+<text x="582" y="202" class="quiet" font-size="11.5" text-anchor="middle">v5…</text>
+<rect x="24" y="224" width="36" height="36" class="c1s" stroke-width="1"/>
+<rect x="60" y="224" width="36" height="36" class="c1s" stroke-width="1"/>
+<rect x="96" y="224" width="36" height="36" class="c1s" stroke-width="1"/>
+<rect x="132" y="224" width="36" height="36" class="c2s" stroke-width="1"/>
+<rect x="168" y="224" width="36" height="36" class="c2s" stroke-width="1"/>
+<rect x="204" y="224" width="36" height="36" class="c2s" stroke-width="1"/>
+<rect x="240" y="224" width="36" height="36" class="c3s" stroke-width="1"/>
+<rect x="276" y="224" width="36" height="36" class="c3s" stroke-width="1"/>
+<rect x="312" y="224" width="36" height="36" class="c3s" stroke-width="1"/>
+<rect x="348" y="224" width="36" height="36" class="edge" fill="none" stroke-width="1"/>
+<rect x="384" y="224" width="36" height="36" class="edge" fill="none" stroke-width="1"/>
+<rect x="420" y="224" width="36" height="36" class="edge" fill="none" stroke-width="1"/>
+<rect x="456" y="224" width="36" height="36" class="edge" fill="none" stroke-width="1"/>
+<rect x="492" y="224" width="36" height="36" class="edge" fill="none" stroke-width="1"/>
+<rect x="528" y="224" width="36" height="36" class="edge" fill="none" stroke-width="1"/>
+<rect x="564" y="224" width="36" height="36" class="edge" fill="none" stroke-width="1"/>
+<line x1="312" x2="312" y1="218" y2="266" class="boundary" stroke-width="3"/>
+<text x="42" y="246" class="ink" text-anchor="middle">0</text>
+<text x="78" y="246" class="ink" text-anchor="middle">0</text>
+<text x="114" y="246" class="ink" font-weight="600" text-anchor="middle">1</text>
+<text x="150" y="246" class="ink" text-anchor="middle">0</text>
+<text x="186" y="246" class="ink" font-weight="600" text-anchor="middle">1</text>
+<text x="222" y="246" class="ink" text-anchor="middle">0</text>
+<text x="258" y="246" class="ink" font-weight="600" text-anchor="middle">1</text>
+<text x="294" y="246" class="ink" text-anchor="middle">0</text>
+<text x="330" y="246" class="ink" text-anchor="middle">0</text>
+<text x="366" y="246" class="ink" text-anchor="middle">0</text>
+<text x="402" y="246" class="ink" text-anchor="middle">0</text>
+<text x="438" y="246" class="ink" text-anchor="middle">0</text>
+<text x="474" y="246" class="ink" text-anchor="middle">0</text>
+<text x="510" y="246" class="ink" text-anchor="middle">0</text>
+<text x="546" y="246" class="ink" text-anchor="middle">0</text>
+<text x="582" y="246" class="ink" text-anchor="middle">0</text>
+<text x="168" y="282" class="ink" text-anchor="middle">data byte 0 = 0x54</text>
+<text x="456" y="282" class="ink" text-anchor="middle">data byte 1 = 0x00</text>
+<text x="24" y="304" class="quiet" font-size="11.5">Drawn in stream order: each byte's bit 0 is on its left. The bold line is the byte boundary.</text>
+<text x="616" y="238" class="quiet" font-size="11.5"><tspan x="616" dy="0">v2 runs across</tspan><tspan x="616" dy="16">the byte boundary</tspan></text>
+<text x="24" y="330" class="ink" font-weight="600">3 · Stored: the width byte, then ceil(16 × 3 / 8) = 6 data bytes</text>
+<rect x="24" y="338" width="64" height="36" rx="8" class="tint" stroke-width="1.25"/>
+<rect x="96" y="338" width="64" height="36" rx="8" class="edge" fill="none" stroke-width="1.25"/>
+<rect x="168" y="338" width="64" height="36" rx="8" class="edge" fill="none" stroke-width="1.25"/>
+<rect x="240" y="338" width="64" height="36" rx="8" class="edge" fill="none" stroke-width="1.25"/>
+<rect x="312" y="338" width="64" height="36" rx="8" class="edge" fill="none" stroke-width="1.25"/>
+<rect x="384" y="338" width="64" height="36" rx="8" class="edge" fill="none" stroke-width="1.25"/>
+<rect x="456" y="338" width="64" height="36" rx="8" class="edge" fill="none" stroke-width="1.25"/>
+<rect x="104" y="380" width="18" height="6" rx="1" class="c1seg"/>
+<rect x="122" y="380" width="18" height="6" rx="1" class="c2seg"/>
+<rect x="140" y="380" width="12" height="6" rx="1" class="c3seg"/>
+<rect x="176" y="380" width="6" height="6" rx="1" class="c3seg"/>
+<rect x="182" y="380" width="42" height="6" rx="1" class="gridseg"/>
+<rect x="248" y="380" width="48" height="6" rx="1" class="gridseg"/>
+<rect x="320" y="380" width="48" height="6" rx="1" class="gridseg"/>
+<rect x="392" y="380" width="48" height="6" rx="1" class="gridseg"/>
+<rect x="464" y="380" width="48" height="6" rx="1" class="gridseg"/>
+<text x="56" y="360" class="ink" font-weight="600" text-anchor="middle">03</text>
+<text x="128" y="360" class="ink" text-anchor="middle">54</text>
+<text x="200" y="360" class="ink" text-anchor="middle">00</text>
+<text x="272" y="360" class="ink" text-anchor="middle">00</text>
+<text x="344" y="360" class="ink" text-anchor="middle">00</text>
+<text x="416" y="360" class="ink" text-anchor="middle">00</text>
+<text x="488" y="360" class="ink" text-anchor="middle">00</text>
+<text x="544" y="360" class="ink" font-weight="600">7 bytes in all</text>
+<text x="56" y="402" class="quiet" font-size="11.5" text-anchor="middle">width</text>
+<text x="128" y="402" class="quiet" font-size="11.5" text-anchor="middle">data byte 0</text>
+<text x="344" y="402" class="quiet" font-size="11.5" text-anchor="middle">data bytes 1 to 5</text>
+<text x="24" y="428" class="quiet" font-size="11.5">Colours follow each value to its bits and bytes; the strip under a byte shows whose bits it holds.</text>
+</svg>

@@ -1,0 +1,309 @@
+package com.dimensionalstrategy.eulersketch;
+
+import java.util.Objects;
+import java.util.OptionalDouble;
+
+/**
+ * EulerSketch v1: a relative-error quantile sketch with exact merges and one canonical byte
+ * format. This is the general class, which accepts any whole scaling factor m from 1 to 32,768;
+ * {@link LadderEulerSketch} restricts m to powers of two.
+ *
+ * <p>The arithmetic in this class follows the "Exact steps (normative)" of docs/SPEC.md and must
+ * not be rearranged: every implementation has to agree bit for bit. {@code StrictMath.log} and
+ * {@code StrictMath.exp} are fdlibm's; {@code Math.log}, {@code Math.exp}, {@code Math.pow} and
+ * {@code Math.fma} must never be used here.
+ *
+ * <p>Instances are mutable and not thread-safe.
+ */
+public class EulerSketch {
+  public static final int MIN_SCALING_FACTOR = 1;
+  public static final int MAX_SCALING_FACTOR = 32_768;
+  /** m = 16, about 1% relative accuracy. */
+  public static final int DEFAULT_SCALING_FACTOR = 16;
+
+  /** The largest count a single bucket, or the zero count, may hold: 2^56 − 1. */
+  static final long MAX_BUCKET_COUNT = (1L << 56) - 1;
+
+  /** The smallest normal double, 2^−1022. */
+  private static final double MIN_NORMAL = 2.2250738585072014e-308;
+
+  private int m;
+  private double s;
+  private double gamma;
+  private double zeroThreshold;
+  private double c;
+  private int minIndex;
+  private int maxIndex;
+
+  // Package-private so the codec can read and fill them.
+  long zeroCount;
+  Store positive = new Store();
+  Store negative = new Store();
+  long total;
+
+  /** Creates an empty sketch at the default scaling factor, m = 16 (about 1%). */
+  public EulerSketch() {
+    this(DEFAULT_SCALING_FACTOR);
+  }
+
+  /**
+   * Creates an empty sketch.
+   *
+   * @param scalingFactor the whole-number scaling factor m, from 1 to 32,768
+   */
+  public EulerSketch(int scalingFactor) {
+    setScalingFactor(scalingFactor);
+  }
+
+  /** Creates an empty sketch with the smallest m that is at least as accurate as requested. */
+  public static EulerSketch forAccuracy(double relativeAccuracy) {
+    return new EulerSketch(scalingFactorFor(relativeAccuracy));
+  }
+
+  /**
+   * The smallest scaling factor at least as accurate as {@code relativeAccuracy}:
+   * m = ceil(0.32 / ln((1 + α) / (1 − α))).
+   *
+   * @throws IllegalArgumentException if α is NaN, 0 or less, or 1 or more, or so small that m
+   *     would be above 32,768 or not finite; the request is never clamped
+   */
+  public static int scalingFactorFor(double relativeAccuracy) {
+    double a = relativeAccuracy;
+    if (!(a > 0.0 && a < 1.0)) {
+      throw new IllegalArgumentException(
+          "relative accuracy must be strictly between 0 and 1, got " + a);
+    }
+    double m = Math.ceil(0.32 / StrictMath.log((1.0 + a) / (1.0 - a)));
+    if (m > MAX_SCALING_FACTOR) {
+      throw new IllegalArgumentException(
+          "relative accuracy " + a + " needs a scaling factor above " + MAX_SCALING_FACTOR);
+    }
+    return Math.max(MIN_SCALING_FACTOR, (int) m);
+  }
+
+  private void setScalingFactor(int scalingFactor) {
+    if (scalingFactor < MIN_SCALING_FACTOR || scalingFactor > MAX_SCALING_FACTOR) {
+      throw new IllegalArgumentException(
+          "scaling factor must be from 1 to 32768, got " + scalingFactor);
+    }
+    m = scalingFactor;
+    s = m * 3.125;
+    gamma = StrictMath.exp(1.0 / s);
+    zeroThreshold = gamma * MIN_NORMAL;
+    c = (2.0 * gamma) / (gamma + 1.0);
+    minIndex = (int) Math.floor(StrictMath.log(MIN_NORMAL) * s);
+    maxIndex = (int) Math.floor(StrictMath.log(Double.MAX_VALUE) * s);
+  }
+
+  /** lo: the lowest valid bucket index for this m, floor(log(smallest normal double) × s). */
+  int minIndex() {
+    return minIndex;
+  }
+
+  /** hi: the highest valid bucket index for this m, floor(log(largest finite double) × s). */
+  int maxIndex() {
+    return maxIndex;
+  }
+
+  /** The scaling factor m. A merge with a coarser sketch lowers it. */
+  public int scalingFactor() {
+    return m;
+  }
+
+  /** The relative accuracy α = (γ − 1) / (γ + 1). */
+  public double relativeAccuracy() {
+    return (gamma - 1.0) / (gamma + 1.0);
+  }
+
+  /** The total number of values counted. */
+  public long count() {
+    return total;
+  }
+
+  public boolean isEmpty() {
+    return total == 0;
+  }
+
+  /** The bucket index of a magnitude above the zero threshold: floor(log(|v|) × s). */
+  int index(double magnitude) {
+    return (int) Math.floor(StrictMath.log(magnitude) * s);
+  }
+
+  /**
+   * The value reported for bucket i: exp(i / s) × c, or the largest finite double when that
+   * product overflows to infinity in the highest buckets.
+   */
+  double value(int index) {
+    double v = StrictMath.exp((double) index / s) * c;
+    return Double.isInfinite(v) ? Double.MAX_VALUE : v;
+  }
+
+  /** Adds one value. NaN and infinities are skipped. */
+  public void add(double value) {
+    add(value, 1L);
+  }
+
+  /**
+   * Adds a value {@code count} times. NaN and infinities are skipped.
+   *
+   * @throws IllegalArgumentException if count is not positive
+   * @throws ArithmeticException if a bucket would reach 2^56 or the total would exceed 2^63 − 1;
+   *     the sketch is left unchanged
+   */
+  public void add(double value, long count) {
+    if (count <= 0) {
+      throw new IllegalArgumentException("count must be positive, got " + count);
+    }
+    if (Double.isNaN(value) || Double.isInfinite(value)) {
+      return;
+    }
+    if (count > Long.MAX_VALUE - total) {
+      throw new ArithmeticException("total count would exceed 2^63 - 1");
+    }
+    double magnitude = Math.abs(value);
+    if (magnitude <= zeroThreshold) {
+      if (count > MAX_BUCKET_COUNT - zeroCount) {
+        throw new ArithmeticException("zero count would reach 2^56");
+      }
+      zeroCount += count;
+    } else if (value > 0.0) {
+      positive.add(index(magnitude), count);
+    } else {
+      negative.add(index(magnitude), count);
+    }
+    total += count;
+  }
+
+  /**
+   * Merges {@code other} into this sketch. One scaling factor must be a whole multiple of the
+   * other; the result keeps the coarser (smaller) factor, so this sketch's factor drops when
+   * {@code other} is coarser. {@code other} is not modified.
+   *
+   * @throws IllegalArgumentException if neither factor divides the other
+   * @throws ArithmeticException if a count would reach 2^56 or the total would exceed 2^63 − 1;
+   *     this sketch is left unchanged
+   */
+  public void merge(EulerSketch other) {
+    Objects.requireNonNull(other, "other");
+    if (m % other.m != 0 && other.m % m != 0) {
+      throw new IllegalArgumentException(
+          "cannot merge scaling factors " + m + " and " + other.m + ": neither divides the other");
+    }
+    if (other.total > Long.MAX_VALUE - total) {
+      throw new ArithmeticException("total count would exceed 2^63 - 1");
+    }
+    if (other.zeroCount > MAX_BUCKET_COUNT - zeroCount) {
+      throw new ArithmeticException("zero count would reach 2^56");
+    }
+    int target = Math.min(m, other.m);
+    boolean foldThis = m > target;
+
+    Store pos = positive;
+    Store neg = negative;
+    if (foldThis) {
+      pos = pos.folded(m / target);
+      neg = neg.folded(m / target);
+    }
+    Store otherPos = other.positive;
+    Store otherNeg = other.negative;
+    if (other.m > target) {
+      otherPos = otherPos.folded(other.m / target);
+      otherNeg = otherNeg.folded(other.m / target);
+    }
+    if (!foldThis) {
+      // Adding in place: check everything first so a failure leaves this sketch untouched.
+      pos.checkAddAll(otherPos);
+      neg.checkAddAll(otherNeg);
+    }
+    pos.addAll(otherPos);
+    neg.addAll(otherNeg);
+
+    long otherZero = other.zeroCount;
+    long otherTotal = other.total;
+    positive = pos;
+    negative = neg;
+    zeroCount += otherZero;
+    total += otherTotal;
+    if (foldThis) {
+      setScalingFactor(target);
+    }
+  }
+
+  /**
+   * The value at quantile q, or empty for a sketch with no values.
+   *
+   * @throws IllegalArgumentException if q is NaN or outside 0 to 1
+   */
+  public OptionalDouble quantile(double q) {
+    if (!(q >= 0.0 && q <= 1.0)) {
+      throw new IllegalArgumentException("quantile must be from 0 to 1, got " + q);
+    }
+    if (total == 0) {
+      return OptionalDouble.empty();
+    }
+    double rank = q * (double) (total - 1);
+    long running = 0;
+
+    int[] neg = negative.sortedKeys();
+    for (int j = neg.length - 1; j >= 0; j--) {
+      running += negative.get(neg[j]);
+      if ((double) running > rank) {
+        return OptionalDouble.of(-value(neg[j]));
+      }
+    }
+    if (zeroCount > 0) {
+      running += zeroCount;
+      if ((double) running > rank) {
+        return OptionalDouble.of(0.0);
+      }
+    }
+    int[] pos = positive.sortedKeys();
+    for (int j = 0; j < pos.length; j++) {
+      running += positive.get(pos[j]);
+      if ((double) running > rank) {
+        return OptionalDouble.of(value(pos[j]));
+      }
+    }
+    // Only reachable when the total is above 2^53: use the last bucket of the walk.
+    if (pos.length > 0) {
+      return OptionalDouble.of(value(pos[pos.length - 1]));
+    }
+    if (zeroCount > 0) {
+      return OptionalDouble.of(0.0);
+    }
+    return OptionalDouble.of(-value(neg[0]));
+  }
+
+  /**
+   * Encodes this sketch in its canonical byte form: the same sketch always gives the same bytes.
+   *
+   * @throws ArithmeticException if a count has reached 2^56
+   */
+  public byte[] encode() {
+    return Codec.encode(this);
+  }
+
+  /**
+   * Decodes a sketch. Well-formed but non-canonical bytes are accepted.
+   *
+   * @throws MalformedSketchException if the bytes are not a well-formed v1 sketch
+   */
+  public static EulerSketch decode(byte[] bytes) {
+    return Codec.decode(bytes, EulerSketch::new);
+  }
+
+  /** An independent copy of this sketch. */
+  public EulerSketch copy() {
+    EulerSketch out = new EulerSketch(m);
+    copyInto(out);
+    return out;
+  }
+
+  /** Copies this sketch's counts into an empty sketch with the same factor. */
+  final void copyInto(EulerSketch out) {
+    out.zeroCount = zeroCount;
+    out.positive = positive.copy();
+    out.negative = negative.copy();
+    out.total = total;
+  }
+}
