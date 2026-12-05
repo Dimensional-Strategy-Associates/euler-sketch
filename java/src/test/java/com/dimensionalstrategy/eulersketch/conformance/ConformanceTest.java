@@ -3,6 +3,7 @@ package com.dimensionalstrategy.eulersketch.conformance;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -54,6 +55,20 @@ class ConformanceTest {
   void referencePassesEveryCase() throws IOException {
     int cases = ConformanceRunner.runDirectory(SUITE_DIR);
     System.out.println("conformance: " + cases + " cases passed");
+    assertTrue(cases > 0);
+  }
+
+  /**
+   * Runs case files from one more directory when {@code -Dconformance.extraDir=<directory>} names
+   * it. A port's random case generator writes such files with the results the port computed, so
+   * this checks the port against the reference on inputs nobody wrote by hand.
+   */
+  @Test
+  void referencePassesExtraCases() throws IOException {
+    String extraDir = System.getProperty("conformance.extraDir");
+    assumeTrue(extraDir != null && !extraDir.isEmpty(), "no -Dconformance.extraDir given");
+    int cases = ConformanceRunner.runDirectory(Paths.get(extraDir));
+    System.out.println("conformance: " + cases + " extra cases passed");
     assertTrue(cases > 0);
   }
 

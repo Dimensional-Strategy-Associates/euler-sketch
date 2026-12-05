@@ -38,6 +38,13 @@ adding one, regenerate the files with:
 mvn test -Dconformance.regenerate=true
 ```
 
+To run case files from one more directory, such as the random cases the Rust port writes
+(see `../rust/README.md`), name it:
+
+```
+mvn test -Dtest=ConformanceTest -Dconformance.extraDir=/path/to/cases
+```
+
 See `docs/CONFORMANCE.md` for the file format and the runner contract.
 
 ## Conventions

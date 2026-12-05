@@ -1,0 +1,127 @@
+name: Rust
+
+# The Rust port against the shared conformance suite, on Linux, macOS and Windows, on x86-64 and
+# ARM64. ARM64 has a fused multiply-add instruction, so passing there shows the port's log and
+# exp never use it.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rust-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+    working-directory: rust
+
+jobs:
+  test:
+    name: Rust ${{ matrix.toolchain }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-latest # Linux x86-64
+          - ubuntu-24.04-arm # Linux ARM64
+          - macos-latest # macOS ARM64
+          - macos-15-intel # macOS x86-64
+          - windows-latest # Windows x86-64
+          - windows-11-arm # Windows ARM64
+        toolchain: [stable]
+        include:
+          # The oldest Rust the crate supports: rust-version in rust/Cargo.toml.
+          - os: ubuntu-latest
+            toolchain: '1.85'
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Rust ${{ matrix.toolchain }}
+        run: |
+          if ! command -v rustup > /dev/null; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+              | sh -s -- -y --default-toolchain none --profile minimal
+            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+            export PATH="$HOME/.cargo/bin:$PATH"
+          fi
+          rustup toolchain install ${{ matrix.toolchain }} --profile minimal --no-self-update
+          rustup default ${{ matrix.toolchain }}
+          rustc --version --verbose
+      # Unit tests, every conformance case in both directions, and the damaged-input tests.
+      - name: Test
+        run: cargo test --locked -- --nocapture
+      # Again as an optimized build, which is where a compiler would fuse or reorder arithmetic.
+      - name: Test (optimized)
+        run: cargo test --locked --release -- --nocapture
+
+  lint:
+    name: Rust format, lints, docs and WebAssembly
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      RUSTDOCFLAGS: -D warnings
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update \
+            --component rustfmt,clippy --target wasm32-unknown-unknown
+          rustup default stable
+      - name: Format
+        run: cargo fmt --check
+      - name: Lints
+        run: cargo clippy --locked --all-targets -- -D warnings
+      - name: Docs
+        run: cargo doc --locked --no-deps
+      # The BigQuery functions will run this crate as WebAssembly, so it must keep building there.
+      - name: Build for WebAssembly
+        run: cargo build --locked --release --target wasm32-unknown-unknown
+
+  # Rust writes random cases with the results it computed, and the Java reference checks them
+  # with its own conformance runner: bytes, quantiles, merges, conversions, log and exp.
+  differential:
+    name: Rust against the Java reference
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+      # A new seed on every run widens the coverage over time; the log names it, so a failure
+      # can be repeated exactly.
+      - name: Write random cases
+        run: cargo run --locked --release --example random_cases -- "$RUNNER_TEMP/random-cases" "$GITHUB_RUN_ID" 3000
+      - name: Check them against the Java reference
+        working-directory: .
+        run: >
+          mvn --batch-mode --no-transfer-progress -pl java test
+          -Dtest=ConformanceTest "-Dconformance.extraDir=$RUNNER_TEMP/random-cases"
+
+  # One name to mark as required in branch protection, whatever the matrix holds.
+  rust:
+    name: Rust (all platforms)
+    if: always()
+    needs: [test, lint, differential]
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - name: Check the results
+        run: >
+          test "${{ needs.test.result }}" = "success"
+          && test "${{ needs.lint.result }}" = "success"
+          && test "${{ needs.differential.result }}" = "success"
