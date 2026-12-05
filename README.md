@@ -15,7 +15,7 @@ EulerSketch is in development and has not been released. Until the first release
 | Specification | [`docs/SPEC.md`](docs/SPEC.md) | Written |
 | Conformance suite | [`conformance/v1/`](conformance/v1), format in [`docs/CONFORMANCE.md`](docs/CONFORMANCE.md) | 1,105 cases |
 | Java core (reference) | [`java/`](java) | Working; Java 8 or later |
-| Rust port | [`rust/`](rust) | Planned |
+| Rust port | [`rust/`](rust) | Working; Rust 1.85 or later |
 | Python port | [`python/`](python) | Planned |
 | Spark plugin | [`spark/`](spark) | Planned |
 | Trino plugin | [`trino/`](trino) | Planned |
@@ -62,6 +62,14 @@ mvn verify
 ```
 
 This compiles the Java core as Java 8 bytecode, runs its tests and runs every conformance case. Continuous integration does the same on Java 8, 11, 17, 21 and 25.
+
+The Rust port builds with Cargo from `rust/`:
+
+```
+cargo test
+```
+
+This runs its tests and every conformance case. Continuous integration does the same on Linux, macOS and Windows, on x86-64 and ARM64, and checks the port against the Java core on random inputs.
 
 ## Where things are
 
