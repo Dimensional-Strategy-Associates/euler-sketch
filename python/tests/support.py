@@ -28,6 +28,18 @@ from eulersketch import _convert, _fdlibm
 
 assert eulersketch.__version__
 
+# The compiled package's module when its classes are the ones in use, else None. It converts
+# numbers and computes log and exp in Rust, so the cases for those are checked against it too.
+_NATIVE = sys.modules.get("_eulersketch_native") if eulersketch.IMPLEMENTATION == "native" else None
+
+# A run that is meant to test one implementation says which, so that it cannot quietly test the
+# other: "pure" or "native".
+_EXPECTED = os.environ.get("EULERSKETCH_EXPECT_IMPLEMENTATION")
+if _EXPECTED and _EXPECTED != eulersketch.IMPLEMENTATION:
+    raise AssertionError(
+        f"expected the {_EXPECTED} implementation, but {eulersketch.IMPLEMENTATION} is in use"
+    )
+
 
 def suite_dir() -> str:
     """The shared suite: ``conformance/v1/`` at the repository root."""
@@ -87,6 +99,14 @@ def signed(text: str) -> int:
 
 def same_bits(a: float, b: float) -> bool:
     return _fdlibm.to_bits(a) == _fdlibm.to_bits(b)
+
+
+def _to_double(value) -> float:
+    """The double a sketch counts for a value, which the compiled package must agree on."""
+    d = _convert.to_double(value)
+    if _NATIVE is not None and not same_bits(_NATIVE._to_double(value), d):
+        raise AssertionError(f"the compiled package converts {value!r} differently")
+    return d
 
 
 # ---------------------------------------------------------------- evaluating a case
@@ -240,7 +260,7 @@ def evaluate(case: dict) -> dict:
         value = signed(case["integer"])
         if not -(1 << 63) <= value < (1 << 63):
             raise ValueError("integer does not fit 64 bits")
-        return {"double": _finite_or_null(_convert.to_double(value))}
+        return {"double": _finite_or_null(_to_double(value))}
 
     if op == "convert_decimal":
         unscaled = signed(case["unscaled"])
@@ -250,7 +270,7 @@ def evaluate(case: dict) -> dict:
         d = _convert.decimal_to_double(unscaled, scale)
         # A Decimal built from the same digits must agree bit for bit.
         digits = tuple(int(ch) for ch in str(abs(unscaled)))
-        through_decimal = _convert.to_double(Decimal((1 if unscaled < 0 else 0, digits, -scale)))
+        through_decimal = _to_double(Decimal((1 if unscaled < 0 else 0, digits, -scale)))
         if not same_bits(through_decimal, d):
             raise AssertionError(
                 f"decimal_to_double gave {d!r} but a Decimal gave {through_decimal!r}"
@@ -260,6 +280,10 @@ def evaluate(case: dict) -> dict:
     if op in ("log", "exp"):
         x = parse_double(case["x"])
         y = (_fdlibm.log if op == "log" else _fdlibm.exp)(x)
+        if _NATIVE is not None:
+            native_y = (_NATIVE._log if op == "log" else _NATIVE._exp)(x)
+            if not same_bits(native_y, y):
+                raise AssertionError(f"the compiled package computes {op}({x!r}) differently")
         if x != x or y != y or abs(x) == float("inf") or abs(y) == float("inf"):
             raise ValueError("math vectors must be finite")
         return {"y": format_double(y)}

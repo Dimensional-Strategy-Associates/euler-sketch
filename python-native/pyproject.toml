@@ -1,0 +1,37 @@
+# maturin is the package's only tool, and it runs only when a wheel is built. Ask John Souza
+# before adding any dependency, for building, testing or running.
+[build-system]
+requires = ["maturin>=1.9.4,<2"]
+build-backend = "maturin"
+
+[project]
+name = "eulersketch-native"
+# Always the version of the pure package, which this one pins below. A test keeps the two, and
+# VERSION in src/lib.rs, in step.
+version = "0.1.0.dev0"
+description = "EulerSketch for Python, compiled: the same API as the eulersketch package, 20 to 50 times faster"
+readme = "README.md"
+requires-python = ">=3.9"
+license = "Apache-2.0"
+authors = [{ name = "John Souza" }]
+keywords = ["sketch", "quantile", "percentile", "ddsketch", "statistics"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Rust",
+    "Topic :: Scientific/Engineering :: Mathematics",
+]
+# The pure package is the one users import. It holds the error classes, and it hands its two
+# sketch classes over to this package when both are installed.
+dependencies = ["eulersketch==0.1.0.dev0"]
+
+[project.urls]
+Repository = "https://github.com/Dimensional-Strategy-Associates/euler-sketch"
+Specification = "https://github.com/Dimensional-Strategy-Associates/euler-sketch/blob/main/docs/SPEC.md"
+
+[tool.maturin]
+module-name = "_eulersketch_native"
+# The lock file pins PyO3 and what it needs, so a build never picks up a version nobody tested.
+locked = true

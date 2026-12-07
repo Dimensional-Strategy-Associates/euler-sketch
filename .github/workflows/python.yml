@@ -19,6 +19,10 @@ defaults:
     shell: bash
     working-directory: python
 
+env:
+  # Every test run here must be testing the pure classes, and fails if it is not.
+  EULERSKETCH_EXPECT_IMPLEMENTATION: pure
+
 jobs:
   test:
     name: Python ${{ matrix.python }} on ${{ matrix.os }}

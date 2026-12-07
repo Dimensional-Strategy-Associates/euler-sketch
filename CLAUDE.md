@@ -38,11 +38,16 @@ Never let an API accept a level and a scaling factor in the same position, and n
 
 ## Layout and builds
 
-- One top-level folder per implementation: `java/` (the reference core), `rust/`, `python/`, `spark/`, `trino/`, `postgres/`. The suite is in `conformance/v1/` and the docs in `docs/`.
+- One top-level folder per implementation: `java/` (the reference core), `rust/`, `python/`, `python-native/`, `spark/`, `trino/`, `postgres/`. The suite is in `conformance/v1/` and the docs in `docs/`.
 - The JVM modules build from the root `pom.xml` with `mvn verify`. The Java core compiles as Java 8 bytecode and its tests must compile and pass on Java 8, so use no newer language feature or API there.
 - The Rust port builds from `rust/` with `cargo test`. It has no dependencies, not even for tests: the JSON reader, Base64 and the big-number arithmetic for decimals are written in the crate. `rust-version` in `rust/Cargo.toml` is the oldest Rust it supports, and CI tests it.
 - The pure Python port is in `python/` and tests from there with `python -m unittest discover -s tests`. It uses only the standard library, for tests too, and must run on Python 3.9, so use no newer language feature or API. Its only tool is the `setuptools` build backend. `accuracy_level` and `scaling_factor` are keyword-only in its API.
-- CI (`.github/workflows/`) runs the Java core on Java 8, 11, 17, 21 and 25, the Rust port on Linux, macOS and Windows, on x86-64 and ARM64, and the Python port on every Python release from 3.9 up. It also checks Rust and Python against Java on random cases (`rust/examples/random_cases.rs`, `python/tests/random_cases.py`). Add a job for each new implementation.
+- The compiled Python package is in `python-native/`: PyO3 bindings over the crate in `rust/`, built with maturin as the distribution `eulersketch-native`. Users still write `import eulersketch`, which uses the compiled classes when that package is installed.
+  - `python/` defines the API. Any change to it must be made in `python-native/src/lib.rs` too, with the same names, arguments, docstrings and error messages. `python-native/tests` compares the two call by call.
+  - The bindings hold no sketch arithmetic and no number conversions of their own; those stay in `rust/`.
+  - PyO3 is its only dependency and maturin its only build tool. The two Python packages always have the same version and pin each other.
+  - Test it by installing both (`pip install ./python ./python-native`), then running `python/tests` with `EULERSKETCH_EXPECT_IMPLEMENTATION=native` and `python-native/tests`.
+- CI (`.github/workflows/`) runs the Java core on Java 8, 11, 17, 21 and 25, the Rust port on Linux, macOS and Windows, on x86-64 and ARM64, the Python port on every Python release from 3.9 up, and the compiled Python package on Linux, macOS and Windows. It also checks Rust, Python and the compiled package against Java on random cases (`rust/examples/random_cases.rs`, `python/tests/random_cases.py`). Add a job for each new implementation.
 - Never publish a package or tag a release. Releases need John Souza's explicit approval.
 
 ## Conformance

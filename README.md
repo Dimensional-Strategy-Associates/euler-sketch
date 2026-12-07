@@ -17,6 +17,7 @@ EulerSketch is in development and has not been released. Until the first release
 | Java core (reference) | [`java/`](java) | Working; Java 8 or later |
 | Rust port | [`rust/`](rust) | Working; Rust 1.85 or later |
 | Python port (pure) | [`python/`](python) | Working; Python 3.9 or later |
+| Python package (compiled) | [`python-native/`](python-native) | Working; the Rust port behind the Python API |
 | Spark plugin | [`spark/`](spark) | Planned |
 | Trino plugin | [`trino/`](trino) | Planned |
 | PostgreSQL extension | [`postgres/`](postgres) | Planned |
@@ -78,6 +79,14 @@ python -m unittest discover -s tests
 ```
 
 This runs its tests and every conformance case. Continuous integration does the same on every Python release from 3.9 up, on Linux, macOS and Windows, and checks the port against the Java core on random inputs.
+
+The compiled Python package builds with Rust, from the repository root into a virtual environment:
+
+```
+pip install ./python ./python-native
+```
+
+The same Python tests then run against the compiled classes, and the tests in `python-native/` compare them with the pure ones call by call. Continuous integration does both on Linux, macOS and Windows, and checks the compiled classes against the Java core on random inputs.
 
 ## Where things are
 
