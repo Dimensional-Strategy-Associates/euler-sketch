@@ -2,3 +2,9 @@ target/
 *.class
 .idea/
 *.iml
+
+# Python
+__pycache__/
+*.egg-info/
+build/
+dist/

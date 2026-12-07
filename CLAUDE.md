@@ -41,7 +41,8 @@ Never let an API accept a level and a scaling factor in the same position, and n
 - One top-level folder per implementation: `java/` (the reference core), `rust/`, `python/`, `spark/`, `trino/`, `postgres/`. The suite is in `conformance/v1/` and the docs in `docs/`.
 - The JVM modules build from the root `pom.xml` with `mvn verify`. The Java core compiles as Java 8 bytecode and its tests must compile and pass on Java 8, so use no newer language feature or API there.
 - The Rust port builds from `rust/` with `cargo test`. It has no dependencies, not even for tests: the JSON reader, Base64 and the big-number arithmetic for decimals are written in the crate. `rust-version` in `rust/Cargo.toml` is the oldest Rust it supports, and CI tests it.
-- CI (`.github/workflows/`) runs the Java core on Java 8, 11, 17, 21 and 25, and the Rust port on Linux, macOS and Windows, on x86-64 and ARM64. It also checks Rust against Java on random cases (`rust/examples/random_cases.rs`). Add a job for each new implementation.
+- The pure Python port is in `python/` and tests from there with `python -m unittest discover -s tests`. It uses only the standard library, for tests too, and must run on Python 3.9, so use no newer language feature or API. Its only tool is the `setuptools` build backend. `accuracy_level` and `scaling_factor` are keyword-only in its API.
+- CI (`.github/workflows/`) runs the Java core on Java 8, 11, 17, 21 and 25, the Rust port on Linux, macOS and Windows, on x86-64 and ARM64, and the Python port on every Python release from 3.9 up. It also checks Rust and Python against Java on random cases (`rust/examples/random_cases.rs`, `python/tests/random_cases.py`). Add a job for each new implementation.
 - Never publish a package or tag a release. Releases need John Souza's explicit approval.
 
 ## Conformance

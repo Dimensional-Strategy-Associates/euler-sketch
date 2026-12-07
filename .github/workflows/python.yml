@@ -1,0 +1,107 @@
+name: Python
+
+# The pure Python port against the shared conformance suite, on every Python release from the
+# oldest it supports, 3.9, and on Linux, macOS and Windows.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: python-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+    working-directory: python
+
+jobs:
+  test:
+    name: Python ${{ matrix.python }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        python: ['3.10', '3.11', '3.12', '3.13', '3.14', '3.15']
+        include:
+          # Python 3.9 has no build for the newest Ubuntu image, so it runs on the one before.
+          - os: ubuntu-24.04
+            python: '3.9'
+          # The oldest and the newest release on the other systems.
+          - os: macos-latest # macOS ARM64
+            python: '3.9'
+          - os: macos-latest
+            python: '3.15'
+          - os: windows-latest # Windows x86-64
+            python: '3.9'
+          - os: windows-latest
+            python: '3.15'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+          allow-prereleases: true
+      # The API tests, every conformance case in both directions, and the damaged-input tests,
+      # straight from the checkout. Warnings are errors, so a deprecated call fails here first.
+      - name: Test
+        run: python -W error -m unittest discover -s tests -v
+      # Build the wheel, to prove it builds, and run the same tests against the installed
+      # package from a folder that cannot see src/. Nothing is uploaded.
+      - name: Build the wheel and test it installed
+        run: |
+          python -m pip wheel --no-deps --wheel-dir "$RUNNER_TEMP/wheel" .
+          python -m pip install --no-deps --no-index --find-links "$RUNNER_TEMP/wheel" eulersketch
+          mkdir "$RUNNER_TEMP/installed"
+          cp -r tests "$RUNNER_TEMP/installed/tests"
+          cd "$RUNNER_TEMP/installed"
+          EULERSKETCH_CONFORMANCE_DIR="$GITHUB_WORKSPACE/conformance/v1" \
+            python -W error -m unittest discover -s tests
+          python -c "import eulersketch, os; print(eulersketch.__version__, os.path.dirname(eulersketch.__file__))"
+
+  # Python writes random cases with the results it computed, and the Java reference checks them
+  # with its own conformance runner: bytes, quantiles, merges, conversions, log and exp.
+  differential:
+    name: Python against the Java reference
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      # A new seed on every run widens the coverage over time; the log names it, so a failure
+      # can be repeated exactly.
+      - name: Write random cases
+        run: python tests/random_cases.py "$RUNNER_TEMP/random-cases" "$GITHUB_RUN_ID" 1000
+      - name: Check them against the Java reference
+        working-directory: .
+        run: >
+          mvn --batch-mode --no-transfer-progress -pl java test
+          -Dtest=ConformanceTest "-Dconformance.extraDir=$RUNNER_TEMP/random-cases"
+
+  # One name to mark as required in branch protection, whatever the matrix holds.
+  python:
+    name: Python (all versions)
+    if: always()
+    needs: [test, differential]
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - name: Check the results
+        run: >
+          test "${{ needs.test.result }}" = "success"
+          && test "${{ needs.differential.result }}" = "success"
