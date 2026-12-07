@@ -1,0 +1,21 @@
+[package]
+name = "eulersketch"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+description = "EulerSketch: a relative-error quantile sketch with exact merges and one compact byte format shared by every implementation"
+license = "Apache-2.0"
+repository = "https://github.com/Dimensional-Strategy-Associates/euler-sketch"
+readme = "README.md"
+keywords = ["sketch", "quantile", "percentile", "ddsketch", "statistics"]
+categories = ["algorithms", "data-structures", "mathematics"]
+# Releases need John Souza's explicit approval. Remove this line only as part of an approved
+# release.
+publish = false
+
+# No dependencies, at run time or for tests: the library and its conformance runner use only the
+# standard library.
+[dependencies]
+
+[lints.rust]
+unsafe_code = "forbid"
