@@ -1,0 +1,64 @@
+name: Spark
+
+# The Spark plugin on every supported Spark line, with each Java version that line runs on:
+# Spark 3.5 on Java 8, 11 and 17 (for Scala 2.12 and 2.13), Spark 4.0 and 4.1 on 17 and 21, and
+# Spark 4.2 and 4.3 on 17, 21 and 25. Each job builds the Java core and the plugin for that
+# line, runs the shared engine cases in conformance/v1/engine/ through Spark SQL, and runs the
+# plugin's own tests.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spark-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Spark ${{ matrix.spark }}, Scala ${{ matrix.scala }}, Java ${{ matrix.java }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        spark: ['4.2', '4.3']
+        scala: ['2.13']
+        java: ['17', '21', '25']
+        include:
+          - { spark: '3.5', scala: '2.12', java: '8' }
+          - { spark: '3.5', scala: '2.12', java: '11' }
+          - { spark: '3.5', scala: '2.12', java: '17' }
+          - { spark: '3.5', scala: '2.13', java: '8' }
+          - { spark: '3.5', scala: '2.13', java: '11' }
+          - { spark: '3.5', scala: '2.13', java: '17' }
+          - { spark: '4.0', scala: '2.13', java: '17' }
+          - { spark: '4.0', scala: '2.13', java: '21' }
+          - { spark: '4.1', scala: '2.13', java: '17' }
+          - { spark: '4.1', scala: '2.13', java: '21' }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+          cache: maven
+      # Spark 3.5 builds for Scala 2.12 unless the scala-2.13 profile is added. Spark 4 is
+      # Scala 2.13 only.
+      - name: Build and test
+        run: >
+          mvn --batch-mode --no-transfer-progress verify -pl spark -am
+          -P${{ matrix.spark == '3.5' && matrix.scala == '2.13' && 'spark-3.5,scala-2.13' || format('spark-{0}', matrix.spark) }}
+
+  # One name to mark as required in branch protection, whatever the matrix holds.
+  spark:
+    name: Spark (all versions)
+    if: always()
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the matrix result
+        run: test "${{ needs.test.result }}" = "success"

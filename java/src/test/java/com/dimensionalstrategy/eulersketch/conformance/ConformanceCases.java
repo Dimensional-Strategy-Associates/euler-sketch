@@ -18,7 +18,7 @@ import java.util.Random;
  * <p>Cases are only ever added. Ids are stable: never rename or reuse one.
  */
 final class ConformanceCases {
-  private static final long MAX_COUNT = (1L << 56) - 1;
+  static final long MAX_COUNT = (1L << 56) - 1;
   private static final int[] LADDER = {
     1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384, 32768
   };
@@ -54,11 +54,11 @@ final class ConformanceCases {
 
   // ------------------------------------------------------------------ helpers
 
-  private static String d(double v) {
+  static String d(double v) {
     return ConformanceRunner.formatDouble(v);
   }
 
-  private static Map<String, Object> rep(double v, long times) {
+  static Map<String, Object> rep(double v, long times) {
     Map<String, Object> out = new LinkedHashMap<>();
     out.put("value", d(v));
     out.put("times", Long.toString(times));
@@ -113,7 +113,7 @@ final class ConformanceCases {
   }
 
   /** The canonical bytes of a sketch built from values, for use as another case's input. */
-  private static String sk(int m, Object... vs) {
+  static String sk(int m, Object... vs) {
     Map<String, Object> c = new LinkedHashMap<>();
     c.put("id", "(input)");
     c.put("op", "build");
@@ -123,7 +123,7 @@ final class ConformanceCases {
   }
 
   /** Hand-assembled sketch bytes, for inputs no conforming writer produces. */
-  private static final class Bytes {
+  static final class Bytes {
     private final StringBuilder hex = new StringBuilder();
 
     Bytes raw(int... bytes) {
@@ -161,7 +161,7 @@ final class ConformanceCases {
     }
   }
 
-  private static Bytes header(int flags, int m) {
+  static Bytes header(int flags, int m) {
     return new Bytes().raw(1, flags).varint(m);
   }
 
@@ -183,7 +183,7 @@ final class ConformanceCases {
   }
 
   /** A double v with index(v) >= k whose lower neighbour has index below k. */
-  private static double flip(int m, int k) {
+  static double flip(int m, int k) {
     double x = StrictMath.exp(k / scale(m));
     long lo = Double.doubleToLongBits(x * (1 - 1e-9));
     long hi = Double.doubleToLongBits(x * (1 + 1e-9));
@@ -201,9 +201,9 @@ final class ConformanceCases {
     return Double.longBitsToDouble(hi);
   }
 
-  private static final double[] WORKED = {1.0, 1.0, 1.0, 1.01, 1.03, 1.03, 1.05, 2.0, 0.0, -1.5};
+  static final double[] WORKED = {1.0, 1.0, 1.0, 1.01, 1.03, 1.03, 1.05, 2.0, 0.0, -1.5};
 
-  private static Object[] boxed(double... vs) {
+  static Object[] boxed(double... vs) {
     Object[] out = new Object[vs.length];
     for (int i = 0; i < vs.length; i++) {
       out[i] = vs[i];
@@ -212,7 +212,7 @@ final class ConformanceCases {
   }
 
   /** A fixed spread of values used at every accuracy level. */
-  private static Object[] spread() {
+  static Object[] spread() {
     return boxed(
         1.0, 2.0, 10.0, 0.001, -3.5, 1e300, 1e-300, Double.MAX_VALUE, -Double.MAX_VALUE,
         0x1.0p-1020, Double.MIN_NORMAL, 0.0, 123456.789, -0.5, 1.0, 1.0);
@@ -583,7 +583,7 @@ final class ConformanceCases {
   }
 
   /** 128 buckets of 2^56 - 1 (2^63 - 128 in all) plus a zero count. */
-  private static String largestTotal(long zeros) {
+  static String largestTotal(long zeros) {
     List<Object> vs = new ArrayList<>();
     for (int i = 0; i < 128; i++) {
       vs.add(rep(Math.scalb(1.0, i), MAX_COUNT));

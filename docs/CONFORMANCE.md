@@ -23,10 +23,10 @@ The suite has to let a port prove compliance "in both directions" as the spec de
 - Readable by all four implementations with almost no code: Java, Rust, pure Python (standard library only) and JavaScript around WebAssembly.
 - Each case is small enough to read and check by hand, with a `note` saying which rule it exercises.
 - Stable case ids, so "add a conformance case for every bug fixed" (CLAUDE.md) means appending one entry.
+- Pin what the ten SQL functions do in every engine, such as NULL handling, numeric inputs and `euler_sketch_agg` returning NULL over no rows. Those cases are a second, separate set of files for engine plugins, described under [Engine suite](#engine-suite); a library port does not run them.
 
 **Non-goals**
 
-- Engine behaviour such as SQL NULL handling, type coercion to double, or `euler_sketch_agg` returning NULL over no rows. Those belong in each plugin's own tests. **(guess)**
 - Performance or size benchmarks.
 - Inspecting a decoder's internal state. Cases only use operations every port must expose anyway.
 - Randomized or generated inputs that would need a shared random number generator. **(guess)**
@@ -379,6 +379,117 @@ A port is compliant when its runner loads every file in `conformance/v1/` and ev
 
 **Changing the suite.** Cases are only added. A case is changed or removed only when the spec itself changes, in the same commit. New operations or keys bump `format`, as the operations added on 2026-12-04 did, from 1 to 2.
 
+## Engine suite
+
+The engine suite pins the ten SQL functions of the spec's Engine integration section. It lives in `conformance/v1/engine/`, apart from the library files, because it has different runners: each engine plugin runs it through its own SQL, and the library ports never load it. Added on 2026-12-07; the format below is a proposal for review.
+
+| File | `op` | What it proves |
+| --- | --- | --- |
+| `engine/aggregate.json` | `aggregate` | `euler_sketch_agg` and `euler_sketch_merge_agg` over a column: skipped values, every numeric type, the accuracy-level argument, building and merging over nothing, and merges that must fail |
+| `engine/scalar.json` | `scalar` | The eight scalar functions: results, NULL arguments, quantile arrays, malformed sketches and the text form |
+
+The envelope has the same four keys as the library files, with its own suite name and its own format number, so that neither set of runners can mistake the other's files for its own:
+
+```json
+{
+  "suite": "eulersketch-engine-conformance",
+  "format": 1,
+  "sketch_version": 1,
+  "cases": [ ]
+}
+```
+
+Every case has `id`, `op`, `note`, `function` and `expect`. `expect` holds exactly one key: `result`, or `error`. Values use the encodings above, and a SQL NULL is JSON `null`, as an input and as a result.
+
+### aggregate
+
+One aggregate function over one column. `type` names the column's SQL type and `values` holds one entry per row, in order; `[]` is a table with no rows.
+
+| `type` | A value is written as |
+| --- | --- |
+| `tinyint`, `smallint`, `integer`, `bigint` | A signed integer |
+| `real` | A hex float that is exactly a 32-bit float, or `NaN`, `Infinity`, `-Infinity` |
+| `double` | A hex float, or `NaN`, `Infinity`, `-Infinity` |
+| `decimal(p,s)` | Plain decimal digits with exactly s digits after the point (none, and no point, when s is 0), such as `"-1.50"` for `decimal(5,2)` |
+| `sketch` | Sketch bytes; the only type `euler_sketch_merge_agg` takes |
+
+`euler_sketch_agg` cases may carry `accuracy_level`. When the key is absent the function is called with one argument. Otherwise it is the second argument: a signed integer is that constant, JSON `null` is a constant NULL, and an array of signed integers, one per row, is a level read from a column, which is always an error.
+
+```json
+{ "id": "aggregate/agg-skips-null-nan-infinity", "op": "aggregate",
+  "note": "NULL, NaN and both infinities are skipped; 1.0 and 2.0 count",
+  "function": "euler_sketch_agg", "type": "double",
+  "values": ["0x1.0p0", null, "NaN", "Infinity", "0x1.0p1", "-Infinity", null],
+  "expect": { "result": "01 02 10 02 00 06 21 00" } },
+{ "id": "aggregate/agg-no-rows", "op": "aggregate",
+  "note": "no rows: NULL, not an empty sketch",
+  "function": "euler_sketch_agg", "type": "double", "values": [],
+  "expect": { "result": null } },
+{ "id": "aggregate/agg-error-level-32", "op": "aggregate",
+  "note": "32 is a valid scaling factor but not a level",
+  "function": "euler_sketch_agg", "type": "double", "values": ["0x1.0p0"],
+  "accuracy_level": "32",
+  "expect": { "error": "invalid_accuracy_level" } },
+{ "id": "aggregate/merge-agg-error-factors-2-4-6", "op": "aggregate",
+  "note": "the same three with 2 first: merging in row order would succeed, but 4 and 6 still conflict, so the result never depends on order",
+  "function": "euler_sketch_merge_agg", "type": "sketch",
+  "values": ["01 02 02 01 00 00", "01 02 04 01 00 00", "01 02 06 01 00 00"],
+  "expect": { "error": "incompatible_factors" } }
+```
+
+`result` is the sketch's canonical bytes, or `null`. Every level-error case has at least one countable row, because an engine may only look at the level when a row arrives.
+
+### scalar
+
+One call of a scalar function. `args` holds its arguments in order, each written by the function's own signature: a sketch as bytes, q as a hex float, the quantile array as an array of hex floats and `null`s, and text as the text itself. Any argument may be `null`.
+
+| `function` | `args` | `result` |
+| --- | --- | --- |
+| `euler_sketch_merge` | sketch, sketch | Canonical sketch bytes |
+| `euler_sketch_quantile` | sketch, q | A hex float, or `null` for an empty sketch |
+| `euler_sketch_quantiles` | sketch, array of q | An array of hex floats and `null`s |
+| `euler_sketch_count` | sketch | An integer |
+| `euler_sketch_accuracy` | sketch | A hex float |
+| `euler_sketch_accuracy_level` | sketch | A signed integer, or `null` for a sketch off the ladder |
+| `euler_sketch_to_text` | sketch | Sketch text |
+| `euler_sketch_from_text` | text | Canonical sketch bytes |
+
+```json
+{ "id": "scalar/quantiles-null-elements", "op": "scalar",
+  "note": "a NULL element gives NULL in that position",
+  "function": "euler_sketch_quantiles",
+  "args": ["01 2a 10 01 04 00 05 00 7c 02 07 01 28 00", ["0x1.0p-1", null, "0x1.ccccccccccccdp-1", null]],
+  "expect": { "result": ["0x1.028f56915c8b3p0", null, "0x1.0d1ca86cd2899p0", null] } },
+{ "id": "scalar/quantile-null-sketch-bad-q", "op": "scalar",
+  "note": "a NULL argument gives NULL before q is looked at",
+  "function": "euler_sketch_quantile", "args": [null, "0x1.8p0"],
+  "expect": { "result": null } },
+{ "id": "scalar/quantile-error-empty-bad-q", "op": "scalar",
+  "note": "an invalid q is an error even on an empty sketch",
+  "function": "euler_sketch_quantile", "args": ["01 00 10", "0x1.0p1"],
+  "expect": { "error": "invalid_quantile" } }
+```
+
+A NULL argument gives NULL before anything else is checked, as a strict function does in every engine. So a NULL sketch with an invalid q is NULL, and so is a malformed sketch with a NULL q.
+
+### Engine error codes
+
+`malformed_sketch` (bytes or text that a reader must reject, for any of the decode reasons), `invalid_quantile`, `invalid_accuracy_level`, `incompatible_factors`, `count_limit` and `total_overflow`. As in the library suite, the code is advisory: the query must fail, and a plugin that reports categories should match. No case breaks two rules at once.
+
+### Engine runner contract
+
+A plugin is compliant when its runner loads every file in `conformance/v1/engine/` and every case passes.
+
+1. **Real queries.** Every case runs as SQL in the engine, with the function called by its SQL name. Calling the library directly does not count.
+2. **Exact comparison.** Sketch results are compared as bytes, doubles by their 64 bits, and a NULL is only ever equal to a NULL. An empty sketch, an empty array and NULL are three different results.
+3. **Errors.** A case expecting `error` passes only if the query fails. Whether it fails when the query is analysed or when it runs is the engine's choice.
+4. **Rows in any order.** An aggregate's result must not depend on row order or on how the engine splits the rows. A runner should run each aggregate case more than one way where the engine allows, such as in one partition, across several, and in reverse order, and expect the same result each time.
+5. **Columns and constants.** Where an engine treats constant arguments differently from column values, for example by evaluating them while planning, a runner should run each scalar case both ways.
+6. **Types the engine lacks.** A runner may leave out the cases of a column `type` its engine does not have, such as `tinyint` in PostgreSQL, and must print how many it left out. Nothing else is skipped.
+7. **No silent passes.** An unknown `op`, key, `function`, `type` or `format` fails the run, and the runner prints the number of cases run.
+
+**How the files are produced.** `EngineCases.java` in the Java module's tests lists the inputs, and `EngineRunner.java` beside it is the reference model: the spec's engine rules written on the Java library's public API, with no engine involved. `mvn test` regenerates both files in memory and fails on any diff, and `mvn test -Dconformance.regenerate=true` rewrites them. Each plugin then proves that its engine agrees with the model.
+
 ## Guesses and open questions
 
 Each row is a choice the spec does not settle. The draft assumes my recommendation; tell me which ones to change.
@@ -390,7 +501,7 @@ Each row is a choice the spec does not settle. The draft assumes my recommendati
 | 3 | Are reject error codes binding? | Advisory: a port must reject, the code is a hint | Binding: every port must report the same category, which fixes the order decoders check rules in |
 | 4 | Repeated inputs | `{"value", "times"}` objects inside `values` | Plain arrays only; large counts reached only through hand-built sketches and merges |
 | 5 | `build` over no countable values | Library returns the 3-byte empty sketch; NULL is an engine concern | Library returns no sketch, and the case expects `null` |
-| 6 | Engine behaviour (NULLs, numeric coercion) | Out of the suite, tested per plugin | A SQL-level section of the suite shared by Spark and Trino |
+| 6 | Engine behaviour (NULLs, numeric coercion) | A separate engine suite shared by every plugin (see Engine suite), added with the Spark plugin | Out of the suite, tested per plugin |
 | 7 | Generated or random inputs | None; every input is listed | A specified generator for large smooth-distribution cases |
 | 8 | Who writes the expectations | Java reference generates them; CI fails on a diff | Hand-maintained files |
 
@@ -400,4 +511,4 @@ Three spec readings also need a yes or no, because the cases depend on them:
 - [ ] **Long varints apply to every varint**, including m (`90 00` for 16), k, n and the zero count, up to 10 bytes. I assumed yes, which means a non-canonical header can exceed 5 bytes.
 - [ ] **Accuracy of an empty sketch.** I assumed `euler_sketch_accuracy` works on an empty sketch and returns α from the stored m, and that count returns 0.
 
-Done since: accuracy levels, numeric conversion, the text form and raw `log` and `exp` vectors joined the suite as format 2, taking it from 370 to 1,105 cases. The generator runs against the Java reference, and coverage includes every power-of-two m, negative-index folding, the N above 2⁵³ walk, the 2⁵⁶ and 2⁶³ limits, multi-block stores, and sparse and dense ties.
+Done since: accuracy levels, numeric conversion, the text form and raw `log` and `exp` vectors joined the suite as format 2, taking it from 370 to 1,105 cases. The generator runs against the Java reference, and coverage includes every power-of-two m, negative-index folding, the N above 2⁵³ walk, the 2⁵⁶ and 2⁶³ limits, multi-block stores, and sparse and dense ties. The engine suite followed on 2026-12-07 with 142 SQL-level cases, which the Spark plugin runs on every supported Spark line.

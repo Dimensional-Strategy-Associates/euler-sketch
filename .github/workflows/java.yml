@@ -31,9 +31,10 @@ jobs:
           java-version: ${{ matrix.java }}
           cache: maven
       # Compiles as Java 8 bytecode, runs the unit tests and every conformance case, and fails
-      # if conformance/v1/ is not exactly what the reference generates.
+      # if conformance/v1/ is not exactly what the reference generates. Only the core is built
+      # here: the Spark plugin has its own workflow, since each Spark line runs on fewer Javas.
       - name: Build and test
-        run: mvn --batch-mode --no-transfer-progress verify
+        run: mvn --batch-mode --no-transfer-progress verify -pl java -am
 
   # One name to mark as required in branch protection, whatever the matrix holds.
   java:

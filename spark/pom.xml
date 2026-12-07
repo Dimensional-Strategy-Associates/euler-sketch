@@ -1,0 +1,190 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>com.dimensionalstrategy</groupId>
+    <artifactId>eulersketch-parent</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+    <relativePath>../pom.xml</relativePath>
+  </parent>
+
+  <!--
+    One source tree, one artifact per Spark line and Scala version, such as
+    eulersketch-spark-3.5_2.12. Pick the pair with a profile:
+
+      mvn verify -pl spark -am -Pspark-3.5                 Spark 3.5, Scala 2.12
+      mvn verify -pl spark -am -Pspark-3.5,scala-2.13      Spark 3.5, Scala 2.13
+      mvn verify -pl spark -am -Pspark-4.0                 Spark 4.0 (Scala 2.13 only, as all of Spark 4)
+
+    With no profile the build uses the newest supported line, below.
+  -->
+  <artifactId>eulersketch-spark-${spark.line}_${scala.line}</artifactId>
+  <packaging>jar</packaging>
+
+  <name>EulerSketch Spark plugin</name>
+  <description>The euler_sketch_ SQL functions for Apache Spark, built on the EulerSketch Java core</description>
+
+  <properties>
+    <spark.line>4.3</spark.line>
+    <spark.version>4.3.0</spark.version>
+    <scala.line>2.13</scala.line>
+    <!-- Each line compiles with the Scala release its Spark was built with. -->
+    <scala.version>2.13.18</scala.version>
+    <!-- Spark 4 is Java 17 bytecode, so the plugin and its tests are too. Spark 3.5 keeps Java 8. -->
+    <plugin.java.release>17</plugin.java.release>
+    <maven.compiler.source>${plugin.java.release}</maven.compiler.source>
+    <maven.compiler.target>${plugin.java.release}</maven.compiler.target>
+    <!-- Set on Java 17 and later, where Spark needs JDK internals opened. -->
+    <spark.test.jvmArgs></spark.test.jvmArgs>
+  </properties>
+
+  <dependencies>
+    <dependency>
+      <groupId>com.dimensionalstrategy</groupId>
+      <artifactId>eulersketch-core</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <!-- Spark and the Scala library come from the cluster, so neither is packaged or passed on. -->
+    <dependency>
+      <groupId>org.apache.spark</groupId>
+      <artifactId>spark-sql_${scala.line}</artifactId>
+      <version>${spark.version}</version>
+      <scope>provided</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.scala-lang</groupId>
+      <artifactId>scala-library</artifactId>
+      <version>${scala.version}</version>
+      <scope>provided</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <version>${junit.version}</version>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <sourceDirectory>src/main/scala</sourceDirectory>
+    <plugins>
+      <!-- The only build tool beyond Maven's own: it compiles the Scala sources. Tests are Java. -->
+      <plugin>
+        <groupId>net.alchim31.maven</groupId>
+        <artifactId>scala-maven-plugin</artifactId>
+        <version>4.8.1</version>
+        <executions>
+          <execution>
+            <goals>
+              <goal>compile</goal>
+            </goals>
+          </execution>
+        </executions>
+        <configuration>
+          <scalaVersion>${scala.version}</scalaVersion>
+          <release>${plugin.java.release}</release>
+          <args>
+            <arg>-deprecation</arg>
+            <arg>-feature</arg>
+            <arg>-unchecked</arg>
+            <arg>-Xfatal-warnings</arg>
+          </args>
+        </configuration>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-compiler-plugin</artifactId>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <configuration>
+          <argLine>-Xmx2g ${spark.test.jvmArgs}</argLine>
+          <!-- One JVM for the whole run: every test class shares one local Spark session. -->
+          <forkCount>1</forkCount>
+          <reuseForks>true</reuseForks>
+          <trimStackTrace>false</trimStackTrace>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+
+  <profiles>
+    <profile>
+      <id>spark-3.5</id>
+      <properties>
+        <spark.line>3.5</spark.line>
+        <spark.version>3.5.10</spark.version>
+        <scala.line>2.12</scala.line>
+        <scala.version>2.12.18</scala.version>
+        <plugin.java.release>8</plugin.java.release>
+        <maven.compiler.source>1.8</maven.compiler.source>
+        <maven.compiler.target>1.8</maven.compiler.target>
+      </properties>
+    </profile>
+    <!-- Spark 3.5 also ships for Scala 2.13. List this profile after spark-3.5. -->
+    <profile>
+      <id>scala-2.13</id>
+      <properties>
+        <scala.line>2.13</scala.line>
+        <scala.version>2.13.8</scala.version>
+      </properties>
+    </profile>
+    <profile>
+      <id>spark-4.0</id>
+      <properties>
+        <spark.line>4.0</spark.line>
+        <spark.version>4.0.5</spark.version>
+        <scala.version>2.13.16</scala.version>
+      </properties>
+    </profile>
+    <profile>
+      <id>spark-4.1</id>
+      <properties>
+        <spark.line>4.1</spark.line>
+        <spark.version>4.1.4</spark.version>
+        <scala.version>2.13.17</scala.version>
+      </properties>
+    </profile>
+    <profile>
+      <id>spark-4.2</id>
+      <properties>
+        <spark.line>4.2</spark.line>
+        <spark.version>4.2.1</spark.version>
+        <scala.version>2.13.18</scala.version>
+      </properties>
+    </profile>
+    <profile>
+      <id>spark-4.3</id>
+      <properties>
+        <spark.line>4.3</spark.line>
+        <spark.version>4.3.0</spark.version>
+        <scala.version>2.13.18</scala.version>
+      </properties>
+    </profile>
+
+    <!-- javac and scalac take the release flag from Java 9 on; JDK 8 uses source and target. -->
+    <profile>
+      <id>spark-release-flag</id>
+      <activation>
+        <jdk>[9,)</jdk>
+      </activation>
+      <properties>
+        <maven.compiler.release>${plugin.java.release}</maven.compiler.release>
+      </properties>
+    </profile>
+    <!-- What spark-submit passes to the JVM on Java 17 and later; an embedded session needs the same. -->
+    <profile>
+      <id>spark-java-17-options</id>
+      <activation>
+        <jdk>[17,)</jdk>
+      </activation>
+      <properties>
+        <spark.test.jvmArgs>-XX:+IgnoreUnrecognizedVMOptions --add-opens=java.base/java.lang=ALL-UNNAMED --add-opens=java.base/java.lang.invoke=ALL-UNNAMED --add-opens=java.base/java.lang.reflect=ALL-UNNAMED --add-opens=java.base/java.io=ALL-UNNAMED --add-opens=java.base/java.net=ALL-UNNAMED --add-opens=java.base/java.nio=ALL-UNNAMED --add-opens=java.base/java.util=ALL-UNNAMED --add-opens=java.base/java.util.concurrent=ALL-UNNAMED --add-opens=java.base/java.util.concurrent.atomic=ALL-UNNAMED --add-opens=java.base/jdk.internal.ref=ALL-UNNAMED --add-opens=java.base/sun.nio.ch=ALL-UNNAMED --add-opens=java.base/sun.nio.cs=ALL-UNNAMED --add-opens=java.base/sun.security.action=ALL-UNNAMED --add-opens=java.base/sun.util.calendar=ALL-UNNAMED -Djdk.reflect.useDirectMethodHandle=false -Dio.netty.tryReflectionSetAccessible=true</spark.test.jvmArgs>
+      </properties>
+    </profile>
+  </profiles>
+</project>
