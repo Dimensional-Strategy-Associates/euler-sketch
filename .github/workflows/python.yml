@@ -28,8 +28,11 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest]
-        python: ['3.9', '3.10', '3.11', '3.12', '3.13', '3.14', '3.15']
+        python: ['3.10', '3.11', '3.12', '3.13', '3.14', '3.15']
         include:
+          # Python 3.9 has no build for the newest Ubuntu image, so it runs on the one before.
+          - os: ubuntu-24.04
+            python: '3.9'
           # The oldest and the newest release on the other systems.
           - os: macos-latest # macOS ARM64
             python: '3.9'
