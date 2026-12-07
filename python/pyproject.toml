@@ -1,0 +1,39 @@
+# The build backend is the package's only tool, and it runs only when a wheel is built. Ask
+# John Souza before adding any dependency, for building, testing or running.
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "eulersketch"
+dynamic = ["version"]
+description = "EulerSketch: a relative-error quantile sketch with exact merges and one compact byte format shared by every implementation"
+readme = "README.md"
+requires-python = ">=3.9"
+license = "Apache-2.0"
+authors = [{ name = "John Souza" }]
+keywords = ["sketch", "quantile", "percentile", "ddsketch", "statistics"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Topic :: Scientific/Engineering :: Mathematics",
+    "Typing :: Typed",
+]
+# No dependencies: the package uses only the standard library.
+dependencies = []
+
+[project.urls]
+Repository = "https://github.com/Dimensional-Strategy-Associates/euler-sketch"
+Specification = "https://github.com/Dimensional-Strategy-Associates/euler-sketch/blob/main/docs/SPEC.md"
+
+[tool.setuptools.dynamic]
+version = { attr = "eulersketch.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+eulersketch = ["py.typed"]
