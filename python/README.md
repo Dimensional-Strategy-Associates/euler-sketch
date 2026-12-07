@@ -93,9 +93,20 @@ Every implementation must produce identical bytes and identical quantiles. Two r
 - All sketch arithmetic uses the package's own line-for-line port of fdlibm 5.3's `log` and `exp`, in `_fdlibm.py`. `math.log`, `math.exp` and powers of floats call the platform's math library, which can differ in the last bit, and are never used.
 - The arithmetic follows the "Exact steps (normative)" of the specification in the order written. Python's float operations are IEEE 754 doubles and are never fused, so the results match on every platform.
 
-## Speed
+## Speed, and the compiled package
 
-This port is written to be read and to run anywhere, not to be fast. Adding a value takes roughly 1 microsecond, since each one runs a logarithm in interpreted Python. A separate package of bindings over the Rust port is planned for work that needs speed, with this same API.
+This port is written to be read and to run anywhere, not to be fast. Adding a value takes roughly 1 microsecond, since each one runs a logarithm in interpreted Python.
+
+For work that needs speed there is a second package, `eulersketch-native` in [`../python-native/`](../python-native), which holds the same two classes compiled from the Rust port. It is 20 to 50 times faster at adding values and gives the same bytes and the same quantiles. Nothing changes in your code: once it is installed, `import eulersketch` gives the compiled classes.
+
+```
+pip install "eulersketch[native]"
+```
+
+- `eulersketch.IMPLEMENTATION` is `"native"` when the compiled classes are in use and `"pure"` otherwise.
+- The two packages always have the same version. If the versions installed differ, `eulersketch` warns and uses its pure classes.
+- Setting the environment variable `EULERSKETCH_PURE_PYTHON=1` before Python starts keeps the pure classes even when the compiled package is installed.
+- A sketch pickled with one implementation unpickles with the other.
 
 ## Testing
 
@@ -106,6 +117,8 @@ python -m unittest discover -s tests
 ```
 
 This runs the API tests, every case of the shared suite in `../conformance/v1/` in both directions, and tests that feed damaged sketches to the decoder. The tests use only the standard library, and they find the package in `src/` when it is not installed. The run prints the number of conformance cases, which must match the other implementations.
+
+The tests run against whichever implementation `import eulersketch` gives, so with `eulersketch-native` installed they test the compiled classes. To make a run fail unless it tests the one you mean, set `EULERSKETCH_EXPECT_IMPLEMENTATION` to `pure` or `native`.
 
 To check the package against the Java reference on random inputs, let Python write cases with the results it computed and let the reference's runner check them:
 

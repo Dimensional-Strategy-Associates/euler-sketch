@@ -1,0 +1,29 @@
+[package]
+name = "eulersketch-native"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+description = "EulerSketch for Python, compiled: bindings over the Rust port with the API of the pure Python package"
+license = "Apache-2.0"
+repository = "https://github.com/Dimensional-Strategy-Associates/euler-sketch"
+readme = "README.md"
+# This crate exists only to build the Python wheel, so it never goes to crates.io.
+publish = false
+
+[lib]
+name = "_eulersketch_native"
+crate-type = ["cdylib"]
+
+# PyO3 is the one dependency, and it is unavoidable for a Python extension written in Rust. Ask
+# John Souza before adding any other. The abi3 feature builds one wheel per platform that every
+# Python from 3.9 up loads, so the floor here must match requires-python in pyproject.toml.
+[dependencies]
+eulersketch = { path = "../rust" }
+pyo3 = { version = "0.30", features = ["abi3-py39"] }
+
+[profile.release]
+# Arithmetic stays exactly as written at every optimization level: Rust never fuses or
+# reorders floating-point operations.
+opt-level = 3
+lto = true
+codegen-units = 1
