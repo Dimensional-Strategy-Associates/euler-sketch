@@ -20,9 +20,10 @@
     </license>
   </licenses>
 
-  <!-- The Spark and Trino plugins join this list when they are built. -->
+  <!-- The Trino plugin joins this list when it is built. -->
   <modules>
     <module>java</module>
+    <module>spark</module>
   </modules>
 
   <properties>
