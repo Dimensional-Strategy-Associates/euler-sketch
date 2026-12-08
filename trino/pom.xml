@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>com.dimensionalstrategy</groupId>
+    <artifactId>eulersketch-parent</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+    <relativePath>../pom.xml</relativePath>
+  </parent>
+
+  <artifactId>eulersketch-trino</artifactId>
+  <packaging>jar</packaging>
+
+  <name>EulerSketch Trino plugin</name>
+  <description>The euler_sketch_ SQL functions for Trino, built on the EulerSketch Java core</description>
+
+  <properties>
+    <trino.version>484</trino.version>
+    <plugin.java.release>23</plugin.java.release>
+    <maven.compiler.source>${plugin.java.release}</maven.compiler.source>
+    <maven.compiler.target>${plugin.java.release}</maven.compiler.target>
+    <maven.compiler.release>${plugin.java.release}</maven.compiler.release>
+  </properties>
+
+  <dependencies>
+    <dependency>
+      <groupId>com.dimensionalstrategy</groupId>
+      <artifactId>eulersketch-core</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>io.trino</groupId>
+      <artifactId>trino-spi</artifactId>
+      <version>${trino.version}</version>
+      <scope>provided</scope>
+    </dependency>
+  </dependencies>
+</project>

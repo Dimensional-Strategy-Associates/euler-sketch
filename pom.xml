@@ -24,6 +24,7 @@
   <modules>
     <module>java</module>
     <module>spark</module>
+    <module>trino</module>
   </modules>
 
   <properties>
