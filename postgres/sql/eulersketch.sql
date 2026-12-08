@@ -35,7 +35,7 @@ CREATE TYPE eulersketch (
 );
 
 COMMENT ON TYPE eulersketch IS
-    'An EulerSketch v1 quantile sketch. Prints and parses as Base64; casts to and from bytea.';
+    'A quantile sketch: a compact summary of the distribution of a set of numbers, which answers quantile queries such as the median or the 99th percentile within a fixed relative error and merges exactly with other sketches. Stored in the EulerSketch v1 format; shown as Base64.';
 
 -- From bytea: checks the bytes and stores them in canonical form. To bytea: the same bytes.
 -- Both casts apply on assignment, so a bytea goes into an eulersketch column without a cast
