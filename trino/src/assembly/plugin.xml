@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<assembly xmlns="http://maven.apache.org/ASSEMBLY/2.2.0"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:schemaLocation="http://maven.apache.org/ASSEMBLY/2.2.0 https://maven.apache.org/xsd/assembly-2.2.0.xsd">
+  <!--
+    The plugin as Trino wants it: one folder holding the plugin's jar and the EulerSketch core
+    jar, to unzip into the server's plugin directory. Trino itself supplies everything else.
+  -->
+  <id>plugin</id>
+  <formats>
+    <format>zip</format>
+  </formats>
+  <baseDirectory>eulersketch</baseDirectory>
+  <dependencySets>
+    <dependencySet>
+      <outputDirectory>/</outputDirectory>
+      <scope>runtime</scope>
+      <useProjectArtifact>true</useProjectArtifact>
+    </dependencySet>
+  </dependencySets>
+</assembly>

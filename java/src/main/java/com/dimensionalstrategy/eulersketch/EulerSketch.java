@@ -160,6 +160,14 @@ public class EulerSketch {
     return total == 0;
   }
 
+  /**
+   * The number of non-empty buckets, positive and negative together. The zero count is not a
+   * bucket. This is what a sketch's size in memory and in bytes grows with.
+   */
+  public int bucketCount() {
+    return positive.size() + negative.size();
+  }
+
   /** The bucket index of a magnitude above the zero threshold: floor(log(|v|) × s). */
   int index(double magnitude) {
     return (int) Math.floor(StrictMath.log(magnitude) * s);

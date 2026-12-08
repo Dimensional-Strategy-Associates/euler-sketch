@@ -19,7 +19,7 @@ EulerSketch is in development and has not been released. Until the first release
 | Python port (pure) | [`python/`](python) | Working; Python 3.9 or later |
 | Python package (compiled) | [`python-native/`](python-native) | Working; the Rust port behind the Python API |
 | Spark plugin | [`spark/`](spark) | Working; Spark 3.5, 4.0, 4.1, 4.2 and 4.3 |
-| Trino plugin | [`trino/`](trino) | Planned |
+| Trino plugin | [`trino/`](trino) | Working; Trino 467 to 484 |
 | PostgreSQL extension | [`postgres/`](postgres) | Planned |
 
 ## Accuracy levels

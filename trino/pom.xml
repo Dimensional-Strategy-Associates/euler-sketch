@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>com.dimensionalstrategy</groupId>
+    <artifactId>eulersketch-parent</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+    <relativePath>../pom.xml</relativePath>
+  </parent>
+
+  <artifactId>eulersketch-trino</artifactId>
+  <packaging>jar</packaging>
+
+  <name>EulerSketch Trino plugin</name>
+  <description>The euler_sketch_ SQL functions for Trino, built on the EulerSketch Java core</description>
+
+  <properties>
+    <trino.version>467</trino.version>
+    <plugin.java.release>23</plugin.java.release>
+    <maven.compiler.source>${plugin.java.release}</maven.compiler.source>
+    <maven.compiler.target>${plugin.java.release}</maven.compiler.target>
+    <maven.compiler.release>${plugin.java.release}</maven.compiler.release>
+  </properties>
+
+  <!--
+    Versions for the test classpath only. JUnit stays at the version the rest of the repository
+    tests with, whatever each Trino release names. Everything else Trino's test kit brings takes
+    the versions that Trino release was built with, from Trino's own parent.
+  -->
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>org.junit</groupId>
+        <artifactId>junit-bom</artifactId>
+        <version>${junit.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+      <dependency>
+        <groupId>io.trino</groupId>
+        <artifactId>trino-root</artifactId>
+        <version>${trino.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+
+  <dependencies>
+    <dependency>
+      <groupId>com.dimensionalstrategy</groupId>
+      <artifactId>eulersketch-core</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>io.trino</groupId>
+      <artifactId>trino-spi</artifactId>
+      <version>${trino.version}</version>
+      <scope>provided</scope>
+    </dependency>
+    <!-- Trino itself, for tests only: they start a small cluster inside the build. Never shipped. -->
+    <dependency>
+      <groupId>io.trino</groupId>
+      <artifactId>trino-testing</artifactId>
+      <version>${trino.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <version>${junit.version}</version>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <configuration>
+          <testRelease>${java.specification.version}</testRelease>
+        </configuration>
+      </plugin>
+      <!-- Packs target/eulersketch-trino-<version>-plugin.zip: the folder for Trino's plugin directory. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-assembly-plugin</artifactId>
+        <version>3.7.1</version>
+        <configuration>
+          <descriptors>
+            <descriptor>src/assembly/plugin.xml</descriptor>
+          </descriptors>
+        </configuration>
+        <executions>
+          <execution>
+            <id>plugin-zip</id>
+            <phase>package</phase>
+            <goals>
+              <goal>single</goal>
+            </goals>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <configuration>
+          <argLine>-Xmx2g --add-modules=jdk.incubator.vector --enable-native-access=ALL-UNNAMED</argLine>
+          <trimStackTrace>false</trimStackTrace>
+          <systemPropertyVariables>
+            <trino.version>${trino.version}</trino.version>
+          </systemPropertyVariables>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+</project>

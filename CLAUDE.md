@@ -45,6 +45,14 @@ Never let an API accept a level and a scaling factor in the same position, and n
   - Use only Catalyst interfaces that are the same on every supported line, and never name a `private[sql]` type. Where a line differs, prefer a call that means the same everywhere over a version check.
   - Its tests must compile as Java 8, because the Spark 3.5 build runs on Java 8.
   - Spark and `scala-maven-plugin` are its only additions. Tests read JSON with the Jackson that Spark brings.
+- The Trino plugin is in `trino/`: Java sources on the Trino SPI, Java tests on JUnit, one build for Trino 467 and later.
+  - There is one artifact, not one per version. It is compiled against the oldest supported Trino, 467, as Java 23 bytecode, and that is the default: `mvn verify -pl trino -am`, on Java 23 or later.
+  - To test that same build on another version, compile first and then run `mvn verify -pl trino -am -Dtrino.version=484 -Dmaven.main.skip` on the Java that version needs (23 up to 475, 24 for 476 to 478, 25 from 479). Never use `clean` in that second command. Tested versions are 467, 470, 475, 476, 477, 479, 480, 482 and 484; Trino 477 published no test kit, so 478 stands in for it and 477 is covered by the real-server check.
+  - `python3 trino/check_server.py <url>` runs the engine suite against a real server with the plugin zip installed. It uses only Python's standard library.
+  - It holds no sketch arithmetic and no number conversions. There is one aggregate input per numeric type, calling `addLong`, `addDecimal` or `add`, so Trino never casts a value.
+  - Use only SPI and test-kit calls that are the same in every supported version.
+  - A Trino function cannot tell a constant from a column, so the accuracy level is checked row by row: the one allowance in the spec and in runner rule 7 of `docs/CONFORMANCE.md`.
+  - The Trino SPI is its only dependency, and Trino's test kit (`trino-testing`) its only test dependency beyond JUnit. `maven-assembly-plugin` packs the plugin zip.
 - SQL-level behaviour is pinned by the engine suite in `conformance/v1/engine/`, generated from `EngineCases.java` and the reference model `EngineRunner.java` in the Java module's tests. Every engine plugin runs it through its own SQL. Add an engine case for every bug fixed in a plugin's SQL behaviour.
 - The Rust port builds from `rust/` with `cargo test`. It has no dependencies, not even for tests: the JSON reader, Base64 and the big-number arithmetic for decimals are written in the crate. `rust-version` in `rust/Cargo.toml` is the oldest Rust it supports, and CI tests it.
 - The pure Python port is in `python/` and tests from there with `python -m unittest discover -s tests`. It uses only the standard library, for tests too, and must run on Python 3.9, so use no newer language feature or API. Its only tool is the `setuptools` build backend. `accuracy_level` and `scaling_factor` are keyword-only in its API.
@@ -53,7 +61,7 @@ Never let an API accept a level and a scaling factor in the same position, and n
   - The bindings hold no sketch arithmetic and no number conversions of their own; those stay in `rust/`.
   - PyO3 is its only dependency and maturin its only build tool. The two Python packages always have the same version and pin each other.
   - Test it by installing both (`pip install ./python ./python-native`), then running `python/tests` with `EULERSKETCH_EXPECT_IMPLEMENTATION=native` and `python-native/tests`.
-- CI (`.github/workflows/`) runs the Java core on Java 8, 11, 17, 21 and 25, the Rust port on Linux, macOS and Windows, on x86-64 and ARM64, the Python port on every Python release from 3.9 up, the compiled Python package on Linux, macOS and Windows, and the Spark plugin on every supported Spark line with each Java version that line runs on. It also checks Rust, Python and the compiled package against Java on random cases (`rust/examples/random_cases.rs`, `python/tests/random_cases.py`). Add a job for each new implementation.
+- CI (`.github/workflows/`) runs the Java core on Java 8, 11, 17, 21 and 25, the Rust port on Linux, macOS and Windows, on x86-64 and ARM64, the Python port on every Python release from 3.9 up, the compiled Python package on Linux, macOS and Windows, the Spark plugin on every supported Spark line with each Java version that line runs on, and the Trino plugin on every supported Trino version, in a test cluster and in the official server image. It also checks Rust, Python and the compiled package against Java on random cases (`rust/examples/random_cases.rs`, `python/tests/random_cases.py`). Add a job for each new implementation.
 - Never publish a package or tag a release. Releases need John Souza's explicit approval.
 
 ## Conformance

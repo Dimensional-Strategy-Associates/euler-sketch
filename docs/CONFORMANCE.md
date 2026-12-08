@@ -413,7 +413,7 @@ One aggregate function over one column. `type` names the column's SQL type and `
 | `decimal(p,s)` | Plain decimal digits with exactly s digits after the point (none, and no point, when s is 0), such as `"-1.50"` for `decimal(5,2)` |
 | `sketch` | Sketch bytes; the only type `euler_sketch_merge_agg` takes |
 
-`euler_sketch_agg` cases may carry `accuracy_level`. When the key is absent the function is called with one argument. Otherwise it is the second argument: a signed integer is that constant, JSON `null` is a constant NULL, and an array of signed integers, one per row, is a level read from a column, which is always an error.
+`euler_sketch_agg` cases may carry `accuracy_level`. When the key is absent the function is called with one argument. Otherwise it is the second argument: a signed integer is that constant, JSON `null` is a constant NULL, and an array of signed integers, one per row, is a level read from a column, which is an error. An engine that cannot tell a constant from a column cannot reject such a column when its rows all agree; see rule 7 of the runner contract.
 
 ```json
 { "id": "aggregate/agg-skips-null-nan-infinity", "op": "aggregate",
@@ -485,8 +485,9 @@ A plugin is compliant when its runner loads every file in `conformance/v1/engine
 3. **Errors.** A case expecting `error` passes only if the query fails. Whether it fails when the query is analysed or when it runs is the engine's choice.
 4. **Rows in any order.** An aggregate's result must not depend on row order or on how the engine splits the rows. A runner should run each aggregate case more than one way where the engine allows, such as in one partition, across several, and in reverse order, and expect the same result each time.
 5. **Columns and constants.** Where an engine treats constant arguments differently from column values, for example by evaluating them while planning, a runner should run each scalar case both ways.
-6. **Types the engine lacks.** A runner may leave out the cases of a column `type` its engine does not have, such as `tinyint` in PostgreSQL, and must print how many it left out. Nothing else is skipped.
-7. **No silent passes.** An unknown `op`, key, `function`, `type` or `format` fails the run, and the runner prints the number of cases run.
+6. **Types the engine lacks.** A runner may leave out the cases of a column `type` its engine does not have, such as `tinyint` in PostgreSQL, and must print how many it left out. Nothing else is skipped, apart from rule 7.
+7. **Constants the engine cannot see.** The spec lets an engine whose functions see only row values, such as Trino, accept a level column whose rows all agree. Its runner may leave out the cases whose `accuracy_level` is an array of equal levels, which is `aggregate/agg-error-level-column` today, and must print which ones it left out. The plugin's own tests then pin what the engine returns for them: the sketch at that level. A case whose levels differ, such as `aggregate/agg-error-level-varies`, is never left out.
+8. **No silent passes.** An unknown `op`, key, `function`, `type` or `format` fails the run, and the runner prints the number of cases run.
 
 **How the files are produced.** `EngineCases.java` in the Java module's tests lists the inputs, and `EngineRunner.java` beside it is the reference model: the spec's engine rules written on the Java library's public API, with no engine involved. `mvn test` regenerates both files in memory and fails on any diff, and `mvn test -Dconformance.regenerate=true` rewrites them. Each plugin then proves that its engine agrees with the model.
 
@@ -511,4 +512,4 @@ Three spec readings also need a yes or no, because the cases depend on them:
 - [ ] **Long varints apply to every varint**, including m (`90 00` for 16), k, n and the zero count, up to 10 bytes. I assumed yes, which means a non-canonical header can exceed 5 bytes.
 - [ ] **Accuracy of an empty sketch.** I assumed `euler_sketch_accuracy` works on an empty sketch and returns α from the stored m, and that count returns 0.
 
-Done since: accuracy levels, numeric conversion, the text form and raw `log` and `exp` vectors joined the suite as format 2, taking it from 370 to 1,105 cases. The generator runs against the Java reference, and coverage includes every power-of-two m, negative-index folding, the N above 2⁵³ walk, the 2⁵⁶ and 2⁶³ limits, multi-block stores, and sparse and dense ties. The engine suite followed on 2026-12-07 with 142 SQL-level cases, which the Spark plugin runs on every supported Spark line.
+Done since: accuracy levels, numeric conversion, the text form and raw `log` and `exp` vectors joined the suite as format 2, taking it from 370 to 1,105 cases. The generator runs against the Java reference, and coverage includes every power-of-two m, negative-index folding, the N above 2⁵³ walk, the 2⁵⁶ and 2⁶³ limits, multi-block stores, and sparse and dense ties. The engine suite followed on 2026-12-07 with 142 SQL-level cases, which the Spark plugin runs on every supported Spark line. The Trino plugin runs them on every supported Trino version, inside a test cluster and again through a real server, with the one allowance of runner rule 7.

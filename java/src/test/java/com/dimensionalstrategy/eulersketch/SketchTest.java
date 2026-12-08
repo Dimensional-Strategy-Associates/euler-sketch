@@ -163,6 +163,20 @@ class SketchTest {
   }
 
   @Test
+  void bucketCountIsTheNonEmptyBucketsOfBothSigns() {
+    EulerSketch s = new EulerSketch();
+    assertEquals(0, s.bucketCount());
+    s.add(0.0);
+    assertEquals(0, s.bucketCount());
+    s.add(1.0);
+    s.add(1.0);
+    s.add(2.0);
+    s.add(-1.0);
+    assertEquals(3, s.bucketCount());
+    assertEquals(3, EulerSketch.decode(s.encode()).bucketCount());
+  }
+
+  @Test
   void nanAndInfinitiesAreSkipped() {
     EulerSketch s = new EulerSketch();
     s.add(Double.NaN);
