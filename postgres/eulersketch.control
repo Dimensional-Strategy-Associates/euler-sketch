@@ -1,0 +1,6 @@
+comment = 'EulerSketch: a relative-error quantile sketch type with exact merges'
+default_version = '@CARGO_VERSION@'
+module_pathname = 'eulersketch'
+relocatable = true
+superuser = true
+trusted = false

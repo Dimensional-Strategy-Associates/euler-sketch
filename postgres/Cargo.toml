@@ -1,0 +1,38 @@
+[package]
+name = "eulersketch-postgres"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.99.1"
+description = "EulerSketch for PostgreSQL: an eulersketch column type and the euler_sketch_ SQL functions"
+license = "Apache-2.0"
+repository = "https://github.com/Dimensional-Strategy-Associates/euler-sketch"
+readme = "README.md"
+# Releases need John Souza's explicit approval. Remove this line only as part of an approved
+# release.
+publish = false
+
+[lib]
+name = "eulersketch"
+crate-type = ["cdylib"]
+
+[features]
+default = ["pg19"]
+pg15 = ["pgrx/pg15"]
+pg16 = ["pgrx/pg16"]
+pg17 = ["pgrx/pg17"]
+pg18 = ["pgrx/pg18"]
+pg19 = ["pgrx/pg19"]
+
+# pgrx is the only dependency besides the core crate in ../rust.
+[dependencies]
+eulersketch-core = { package = "eulersketch", path = "../rust" }
+pgrx = "=0.20.1"
+
+[profile.dev]
+panic = "unwind"
+
+[profile.release]
+panic = "unwind"
+opt-level = 3
+lto = "fat"
+codegen-units = 1

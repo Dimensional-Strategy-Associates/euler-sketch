@@ -1,0 +1,109 @@
+name: PostgreSQL
+
+# The PostgreSQL extension on every supported PostgreSQL version: built with cargo-pgrx, installed
+# into a real server, and checked through SQL with the engine suite and its own tests.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: postgres-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PGRX_VERSION: '0.20.1'
+
+jobs:
+  server:
+    name: PostgreSQL ${{ matrix.postgres }}, Rust ${{ matrix.toolchain }}, ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        postgres: ['15', '16', '17', '18', '19']
+        os: [ubuntu-24.04]
+        toolchain: [stable]
+        include:
+          # ARM64, on the newest version.
+          - { postgres: '19', os: ubuntu-24.04-arm, toolchain: stable }
+          # The oldest Rust the extension builds with: rust-version in postgres/Cargo.toml, which
+          # is the oldest Rust that pgrx itself builds with.
+          - { postgres: '15', os: ubuntu-24.04, toolchain: '1.99.1' }
+    env:
+      PG_BIN: /usr/lib/postgresql/${{ matrix.postgres }}/bin
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install PostgreSQL ${{ matrix.postgres }} from the PostgreSQL project's packages
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl --fail --silent --show-error --retry 3 \
+            --output /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
+            https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          . /etc/os-release
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $VERSION_CODENAME-pgdg main" \
+            | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends \
+            postgresql-${{ matrix.postgres }} postgresql-server-dev-${{ matrix.postgres }} \
+            libclang-dev pkg-config
+          "$PG_BIN/pg_config" --version
+      - name: Install Rust ${{ matrix.toolchain }}
+        run: |
+          rustup toolchain install ${{ matrix.toolchain }} --profile minimal --no-self-update \
+            --component rustfmt,clippy
+          rustup default ${{ matrix.toolchain }}
+          rustc --version --verbose
+      - name: Restore cargo-pgrx
+        id: pgrx
+        uses: actions/cache@v5
+        with:
+          path: ~/.cargo/bin/cargo-pgrx
+          key: cargo-pgrx-${{ env.PGRX_VERSION }}-${{ matrix.os }}-${{ matrix.toolchain }}
+      - name: Install cargo-pgrx
+        if: steps.pgrx.outputs.cache-hit != 'true'
+        run: cargo install cargo-pgrx --version "$PGRX_VERSION" --locked
+      - name: Point pgrx at PostgreSQL ${{ matrix.postgres }}
+        run: cargo pgrx init --pg${{ matrix.postgres }} "$PG_BIN/pg_config"
+      - name: Format and lints
+        if: matrix.toolchain == 'stable'
+        working-directory: postgres
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --no-default-features --features pg${{ matrix.postgres }} \
+            --all-targets -- -D warnings
+      # The files a user installs: the library, the control file and the SQL.
+      - name: Build and install the extension
+        working-directory: postgres
+        run: |
+          sudo chown -R "$USER" "$("$PG_BIN/pg_config" --pkglibdir)" \
+            "$("$PG_BIN/pg_config" --sharedir)/extension"
+          cargo pgrx install --release --no-default-features \
+            --features pg${{ matrix.postgres }} --pg-config "$PG_BIN/pg_config"
+      - name: Start a PostgreSQL ${{ matrix.postgres }} server
+        run: |
+          "$PG_BIN/initdb" --pgdata "$RUNNER_TEMP/pgdata" --username postgres --auth trust \
+            --encoding UTF8 --no-locale
+          "$PG_BIN/pg_ctl" --pgdata "$RUNNER_TEMP/pgdata" --log "$RUNNER_TEMP/postgres.log" \
+            --options "-p 54329 -c unix_socket_directories=$RUNNER_TEMP" --wait start
+      - name: Run the engine cases and the extension's tests through the server
+        run: |
+          PATH="$PG_BIN:$PATH" python3 postgres/check_server.py \
+            "host=localhost port=54329 user=postgres dbname=postgres"
+      - name: Show the server log
+        if: failure()
+        run: cat "$RUNNER_TEMP/postgres.log"
+
+  # One name to mark as required in branch protection, whatever the matrix holds.
+  postgres:
+    name: PostgreSQL (all versions)
+    if: always()
+    needs: [server]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the matrix results
+        run: test "${{ needs.server.result }}" = "success"
