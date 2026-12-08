@@ -20,11 +20,10 @@
     </license>
   </licenses>
 
-  <!-- The Trino plugin joins this list when it is built. -->
+  <!-- The Trino plugin joins the build on Java 23 or later; see the trino profile below. -->
   <modules>
     <module>java</module>
     <module>spark</module>
-    <module>trino</module>
   </modules>
 
   <properties>
@@ -63,6 +62,19 @@
   </build>
 
   <profiles>
+    <!--
+      Trino 467, the oldest supported, runs on Java 23, so the plugin is Java 23 bytecode and an
+      older JDK cannot build it. On those the build is the core and the Spark plugin alone.
+    -->
+    <profile>
+      <id>trino</id>
+      <activation>
+        <jdk>[23,)</jdk>
+      </activation>
+      <modules>
+        <module>trino</module>
+      </modules>
+    </profile>
     <profile>
       <id>release-flag</id>
       <activation>

@@ -18,7 +18,7 @@
   <description>The euler_sketch_ SQL functions for Trino, built on the EulerSketch Java core</description>
 
   <properties>
-    <trino.version>484</trino.version>
+    <trino.version>467</trino.version>
     <plugin.java.release>23</plugin.java.release>
     <maven.compiler.source>${plugin.java.release}</maven.compiler.source>
     <maven.compiler.target>${plugin.java.release}</maven.compiler.target>
@@ -84,6 +84,26 @@
         <configuration>
           <testRelease>${java.specification.version}</testRelease>
         </configuration>
+      </plugin>
+      <!-- Packs target/eulersketch-trino-<version>-plugin.zip: the folder for Trino's plugin directory. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-assembly-plugin</artifactId>
+        <version>3.7.1</version>
+        <configuration>
+          <descriptors>
+            <descriptor>src/assembly/plugin.xml</descriptor>
+          </descriptors>
+        </configuration>
+        <executions>
+          <execution>
+            <id>plugin-zip</id>
+            <phase>package</phase>
+            <goals>
+              <goal>single</goal>
+            </goals>
+          </execution>
+        </executions>
       </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>

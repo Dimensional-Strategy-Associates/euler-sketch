@@ -1,0 +1,98 @@
+name: Trino
+
+# The Trino plugin on every supported Trino version. There is one build of the plugin: compiled
+# against the oldest supported Trino, 467, as Java 23 bytecode. Two sets of jobs prove that one
+# build on the rest.
+#
+# - In a test cluster: the classes compiled against 467 run inside a small cluster built from
+#   each version's own test kit, on the Java that version needs. Those jobs run the shared
+#   engine cases in conformance/v1/engine/ four ways each, and the plugin's own tests. Trino 477
+#   published no test kit, so 478 stands in for it here.
+# - In a real server: the packaged zip is unzipped into the official Docker image of each
+#   version, 477 included, and the engine cases run again through the server's HTTP interface.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trino-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cluster:
+    name: Trino ${{ matrix.trino }}, Java ${{ matrix.java }}, test cluster
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { trino: '467', java: '23' }
+          - { trino: '470', java: '23' }
+          - { trino: '475', java: '23' }
+          - { trino: '476', java: '24' }
+          - { trino: '478', java: '24' }
+          - { trino: '479', java: '25' }
+          - { trino: '480', java: '25' }
+          - { trino: '482', java: '25' }
+          - { trino: '484', java: '25' }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+          cache: maven
+      # The build that ships: the core, and the plugin compiled against Trino 467.
+      - name: Compile against Trino 467
+        run: mvn --batch-mode --no-transfer-progress compile -pl trino -am
+      # maven.main.skip leaves those classes as they are, so the tests, compiled against this
+      # job's Trino, run the 467 build inside it.
+      - name: Test inside Trino ${{ matrix.trino }}
+        run: >
+          mvn --batch-mode --no-transfer-progress verify -pl trino -am
+          -Dtrino.version=${{ matrix.trino }} -Dmaven.main.skip
+
+  server:
+    name: Trino ${{ matrix.trino }}, real server
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        trino: ['467', '470', '475', '476', '477', '479', '480', '482', '484']
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      # The zip a user installs: the plugin compiled against Trino 467, and the core.
+      - name: Package the plugin
+        run: mvn --batch-mode --no-transfer-progress package -pl trino -am -DskipTests
+      - name: Start Trino ${{ matrix.trino }} with the plugin installed
+        run: |
+          unzip -q trino/target/eulersketch-trino-*-plugin.zip -d plugin
+          docker run --detach --name trino --publish 8080:8080 \
+            --volume "$PWD/plugin/eulersketch:/usr/lib/trino/plugin/eulersketch:ro" \
+            trinodb/trino:${{ matrix.trino }}
+      - name: Run the engine cases through the server
+        run: python3 trino/check_server.py http://localhost:8080
+      - name: Show the server log
+        if: failure()
+        run: docker logs trino
+
+  # One name to mark as required in branch protection, whatever the matrices hold.
+  trino:
+    name: Trino (all versions)
+    if: always()
+    needs: [cluster, server]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the matrix results
+        run: test "${{ needs.cluster.result }}" = "success" && test "${{ needs.server.result }}" = "success"
