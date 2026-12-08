@@ -25,6 +25,30 @@
     <maven.compiler.release>${plugin.java.release}</maven.compiler.release>
   </properties>
 
+  <!--
+    Versions for the test classpath only. JUnit stays at the version the rest of the repository
+    tests with, whatever each Trino release names. Everything else Trino's test kit brings takes
+    the versions that Trino release was built with, from Trino's own parent.
+  -->
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>org.junit</groupId>
+        <artifactId>junit-bom</artifactId>
+        <version>${junit.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+      <dependency>
+        <groupId>io.trino</groupId>
+        <artifactId>trino-root</artifactId>
+        <version>${trino.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+
   <dependencies>
     <dependency>
       <groupId>com.dimensionalstrategy</groupId>
@@ -37,5 +61,41 @@
       <version>${trino.version}</version>
       <scope>provided</scope>
     </dependency>
+    <!-- Trino itself, for tests only: they start a small cluster inside the build. Never shipped. -->
+    <dependency>
+      <groupId>io.trino</groupId>
+      <artifactId>trino-testing</artifactId>
+      <version>${trino.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <version>${junit.version}</version>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <configuration>
+          <testRelease>${java.specification.version}</testRelease>
+        </configuration>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <configuration>
+          <argLine>-Xmx2g --add-modules=jdk.incubator.vector --enable-native-access=ALL-UNNAMED</argLine>
+          <trimStackTrace>false</trimStackTrace>
+          <systemPropertyVariables>
+            <trino.version>${trino.version}</trino.version>
+          </systemPropertyVariables>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
 </project>

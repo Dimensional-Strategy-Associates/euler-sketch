@@ -8,14 +8,11 @@ import io.trino.spi.block.BlockBuilder;
 import io.trino.spi.block.ValueBlock;
 import io.trino.spi.function.AggregationFunction;
 import io.trino.spi.function.AggregationState;
-import io.trino.spi.function.BlockIndex;
-import io.trino.spi.function.BlockPosition;
 import io.trino.spi.function.CombineFunction;
 import io.trino.spi.function.Description;
 import io.trino.spi.function.InputFunction;
 import io.trino.spi.function.LiteralParameters;
 import io.trino.spi.function.OutputFunction;
-import io.trino.spi.function.SqlNullable;
 import io.trino.spi.function.SqlType;
 import io.trino.spi.function.TypeParameter;
 import io.trino.spi.type.DecimalType;
@@ -34,15 +31,17 @@ import java.math.BigInteger;
  * <p>There is one input method per numeric type, so Trino never casts a value: whole numbers and
  * decimals reach the core's typed adds, which convert them to doubles by the library's own rule
  * (see "Numeric inputs" in docs/SPEC.md). Trino calls none of them for a NULL value.
+ *
+ * <p>This class is the one-argument form, at the default level. The form that takes a level is
+ * {@link EulerSketchAggWithLevelFunction}; Trino wants the two in separate classes because the
+ * decimal inputs are generic over precision and scale.
  */
 @AggregationFunction("euler_sketch_agg")
-@Description("Builds an EulerSketch quantile sketch from a numeric column, at an accuracy level from 1 to 16 (default 5, about 1%)")
+@Description("Builds an EulerSketch quantile sketch from a numeric column at accuracy level 5, about 1%")
 public final class EulerSketchAggFunction {
   static final String NAME = "euler_sketch_agg";
 
   private EulerSketchAggFunction() {}
-
-  // ------------------------------------------------------------------ one argument
 
   @InputFunction
   public static void tinyint(
@@ -98,17 +97,6 @@ public final class EulerSketchAggFunction {
     addDecimal(state, LadderEulerSketch.DEFAULT_ACCURACY_LEVEL, value.toBigInteger(), type);
   }
 
-  // ------------------------------------------------------------------ with an accuracy level
-
-  @InputFunction
-  public static void tinyint(
-      @AggregationState BuildState state,
-      @SqlType(StandardTypes.TINYINT) long value,
-      @SqlNullable @BlockPosition @SqlType(StandardTypes.INTEGER) ValueBlock level,
-      @BlockIndex int position) {
-    addLong(state, levelAt(level, position), value);
-  }
-
   // ------------------------------------------------------------------ combine and output
 
   @CombineFunction
@@ -145,12 +133,12 @@ public final class EulerSketchAggFunction {
 
   // ------------------------------------------------------------------ shared steps
 
-  private static double realOf(long value) {
+  static double realOf(long value) {
     // Trino hands a REAL over as the 32 bits of the float; a float widens to a double exactly.
     return Float.intBitsToFloat((int) value);
   }
 
-  private static int levelAt(ValueBlock level, int position) {
+  static int levelAt(ValueBlock level, int position) {
     if (level.isNull(position)) {
       throw invalidLevel("got NULL");
     }
@@ -174,21 +162,21 @@ public final class EulerSketchAggFunction {
     return sketch;
   }
 
-  private static void addLong(BuildState state, int level, long value) {
+  static void addLong(BuildState state, int level, long value) {
     LadderEulerSketch sketch = sketch(state, level);
     int before = sketch.bucketCount();
     sketch.addLong(value);
     grew(state, sketch, before);
   }
 
-  private static void addDouble(BuildState state, int level, double value) {
+  static void addDouble(BuildState state, int level, double value) {
     LadderEulerSketch sketch = sketch(state, level);
     int before = sketch.bucketCount();
     sketch.add(value);
     grew(state, sketch, before);
   }
 
-  private static void addDecimal(BuildState state, int level, BigInteger unscaled, Type type) {
+  static void addDecimal(BuildState state, int level, BigInteger unscaled, Type type) {
     LadderEulerSketch sketch = sketch(state, level);
     int before = sketch.bucketCount();
     sketch.addDecimal(unscaled, ((DecimalType) type).getScale());
@@ -205,13 +193,13 @@ public final class EulerSketchAggFunction {
     return SketchOps.error(
         NAME,
         "invalid_accuracy_level",
-        "accuracy_level must be a constant whole number from 1 to 16, " + problem
+        "accuracy_level must be one whole number from 1 to 16, " + problem
             + ". It is an accuracy level, not a scaling factor: level 5 is about 1% and level 16"
             + " about 0.0005%",
         null);
   }
 
   private static RuntimeException levelVaries(int one, int other) {
-    return invalidLevel("not a value that varies by row: got " + one + " and " + other);
+    return invalidLevel("the same for every row: got " + one + " and " + other);
   }
 }

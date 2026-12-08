@@ -18,6 +18,7 @@ public final class EulerSketchPlugin implements Plugin {
   public Set<Class<?>> getFunctions() {
     return Collections.unmodifiableSet(new LinkedHashSet<Class<?>>(Arrays.asList(
         EulerSketchAggFunction.class,
+        EulerSketchAggWithLevelFunction.class,
         EulerSketchMergeAggFunction.class,
         EulerSketchScalarFunctions.class)));
   }
