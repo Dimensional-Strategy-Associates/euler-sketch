@@ -1,5 +1,140 @@
 # EulerSketch PostgreSQL extension
 
-The PostgreSQL extension: an `eulersketch` column type and the `euler_sketch_` SQL functions, built on the Rust port.
+The PostgreSQL extension adds an `eulersketch` column type and the ten `euler_sketch_` SQL functions. A sketch is stored in the one byte format that every EulerSketch implementation reads and writes, so a sketch built by a PostgreSQL query is readable byte for byte by the Java, Rust and Python libraries and by the Spark and Trino plugins, and the other way round.
 
-Not started yet. The behaviour it must implement is in [`docs/SPEC.md`](../docs/SPEC.md), and it is compliant only when it passes the suite described in [`docs/CONFORMANCE.md`](../docs/CONFORMANCE.md).
+The extension is in development and has not been released. The behaviour it implements is in [`docs/SPEC.md`](../docs/SPEC.md) under "Engine integration".
+
+```sql
+CREATE EXTENSION eulersketch;
+
+-- Build one sketch per day, at the default accuracy level 5 (about 1%).
+CREATE TABLE daily AS
+SELECT day, euler_sketch_agg(latency_ms) AS sketch
+FROM requests
+GROUP BY day;
+
+-- Merge the days into months and read quantiles from the merged sketches.
+SELECT month,
+       euler_sketch_quantile(sketch, 0.5)                AS median,
+       euler_sketch_quantiles(sketch, ARRAY[0.9, 0.99])  AS tail,
+       euler_sketch_count(sketch)                        AS requests
+FROM (
+  SELECT date_trunc('month', day) AS month, euler_sketch_merge_agg(sketch) AS sketch
+  FROM daily
+  GROUP BY 1
+) AS monthly;
+```
+
+## Supported versions
+
+PostgreSQL 15, 16, 17, 18 and 19: every version the PostgreSQL project supports today. Each is built and tested in continuous integration. The extension is compiled separately for each major version, as every PostgreSQL extension written in a compiled language is.
+
+It installs on a PostgreSQL server you run yourself. Managed services such as Amazon RDS and Google Cloud SQL allow only the extensions on their own lists.
+
+## Installing it
+
+The extension is built from source with Rust 1.99.1 or later and [`cargo-pgrx`](https://github.com/pgcentralfoundation/pgrx) 0.20.1, on a machine that has the server's development files (the `postgresql-server-dev-<version>` package on Debian and Ubuntu).
+
+```
+cargo install cargo-pgrx --version 0.20.1 --locked
+cargo pgrx init --pg17 "$(which pg_config)"
+cd postgres
+cargo pgrx install --release --no-default-features --features pg17 --pg-config "$(which pg_config)"
+```
+
+Put your server's major version in place of 17. The last command copies three files into the server's own directories, so it needs to be allowed to write there: `eulersketch.so` into its library directory, and `eulersketch.control` and `eulersketch--<version>.sql` into its extension directory. Then, in each database that should have it, as a superuser:
+
+```sql
+CREATE EXTENSION eulersketch;
+```
+
+## The eulersketch type
+
+An `eulersketch` value is a sketch's bytes, stored the way a `bytea` is, and always a valid sketch in canonical form: every way in checks the bytes.
+
+- **As text** it is the sketch's text form, standard Base64 on one line. That is what `SELECT` shows, what `pg_dump` writes and what a literal holds, so a sketch copied from a Spark job, a Python session or a log pastes straight into a query: `SELECT euler_sketch_quantile('ASoQAQQABQB8AgcBKAA=', 0.5)`. Spaces and line breaks in the text are ignored.
+- **To and from `bytea`** there are casts, `sketch::bytea` and `bytes::eulersketch`. The cast from `bytea` checks the bytes and fails if they are not a well-formed sketch. Both casts also apply on assignment, so `INSERT` and `UPDATE` put a `bytea` into an `eulersketch` column without a cast written out. Inside an expression the cast must be written: `euler_sketch_count(some_bytea_column::eulersketch)`.
+- **In binary** (`COPY ... WITH (FORMAT binary)` and binary-mode clients) it is the sketch's bytes.
+
+Sketches written by another engine, for example into a `bytea` column loaded from Parquet, are read by casting that column to `eulersketch`.
+
+The type has no comparison operators, so a sketch column cannot be used in `ORDER BY`, `GROUP BY`, `DISTINCT` or an index. Compare two sketches as `a::bytea = b::bytea`: equal sketches have equal bytes.
+
+## Accuracy levels
+
+`euler_sketch_agg` takes an accuracy level, a whole number from 1 to 16. Each level is twice as accurate as the one before, and level 5, about 1%, is the default.
+
+| Level | Relative error | Level | Relative error |
+| --- | --- | --- | --- |
+| 1 | about 16% | 9 | about 0.0625% |
+| 2 | about 8% | 10 | about 0.031% |
+| 3 | about 4% | 11 | about 0.016% |
+| 4 | about 2% | 12 | about 0.0078% |
+| 5 (default) | about 1% | 13 | about 0.0039% |
+| 6 | about 0.5% | 14 | about 0.002% |
+| 7 | about 0.25% | 15 | about 0.001% |
+| 8 | about 0.125% | 16 | about 0.0005% |
+
+**The accuracy level is not the scaling factor m** that the specification and the byte format talk about. Level L means m = 2^(L − 1), so `euler_sketch_agg(x, 16)` asks for level 16, about 0.0005%, not for the scaling factor 16, which is level 5. No SQL function takes or returns m.
+
+The level is an `integer` and must be a constant: a literal, an expression of constants such as `2 + 3`, or a query parameter such as `$1` in a prepared statement or a variable in PL/pgSQL. A level read from a column, an expression over one, or a subquery is an error, even when every row would give the same level. So is NULL or a number outside 1 to 16. A `bigint` or a decimal such as `5.0` is not a level, and PostgreSQL finds no function for it.
+
+Two things are particular to PostgreSQL:
+
+- The level is checked when the first row of a group arrives, not when the query is planned. A query over no rows therefore returns NULL without the level being looked at.
+- When `euler_sketch_agg` is called as a window function, with `OVER`, PostgreSQL does not show a function how its arguments were written. There the level is checked row by row instead: it must not be NULL, must be from 1 to 16, and must be the same for every row.
+
+Sketches built at any two levels merge, and the result has the coarser (lower) level.
+
+## Functions
+
+| Function | Returns | What it does |
+| --- | --- | --- |
+| `euler_sketch_agg(value [, accuracy_level])` | `eulersketch` | Aggregate. Builds a sketch from a numeric column |
+| `euler_sketch_merge_agg(sketch)` | `eulersketch` | Aggregate. Merges stored sketches, for example daily into monthly |
+| `euler_sketch_merge(a, b)` | `eulersketch` | Merges two sketches |
+| `euler_sketch_quantile(sketch, q)` | `double precision` | The value at quantile q, such as 0.5 for the median |
+| `euler_sketch_quantiles(sketch, array)` | `double precision[]` | Several quantiles in one decode |
+| `euler_sketch_count(sketch)` | `bigint` | The total number of values counted |
+| `euler_sketch_accuracy(sketch)` | `double precision` | The relative accuracy, such as 0.0099997 at level 5 |
+| `euler_sketch_accuracy_level(sketch)` | `integer` | The sketch's accuracy level, 1 to 16 |
+| `euler_sketch_to_text(sketch)` | `text` | The sketch as one line of Base64, for copying between systems |
+| `euler_sketch_from_text(text)` | `eulersketch` | Reads a sketch back from that text |
+
+The rules, which are the same in every engine:
+
+- **Values.** `euler_sketch_agg` accepts `smallint`, `integer`, `bigint`, `real`, `double precision` and `numeric`. There is one aggregate for each type, so PostgreSQL never casts a value on its way in: whole numbers and `numeric` values are converted to doubles by the EulerSketch library itself, and the same number lands in the same bucket in every engine. A `numeric` of any length is accepted and rounded once to the nearest double. Text and other types are an error, not a cast.
+- **Skipped values.** NULL, NaN and infinite values are skipped, and so is a `numeric` too large for a double.
+- **Nothing to count.** `euler_sketch_agg` over no rows, or over only skipped values, returns NULL, not an empty sketch.
+- **Merging.** `euler_sketch_merge_agg` skips NULL sketches and returns NULL over no sketches. If at least one sketch went in, even an empty one, the result is a sketch.
+- **NULL arguments.** Every scalar function returns NULL when any argument is NULL.
+- **Quantiles.** q must be from 0 to 1. Anything else, NaN included, is an error, even for an empty sketch. An empty sketch has no quantiles, so `euler_sketch_quantile` returns NULL for it. `euler_sketch_quantiles` returns an array with the input array's length and order, with NULL where the input has NULL. The array must have one dimension.
+- **Malformed sketches.** Bytes or text that are not a well-formed sketch are an error. They are never treated as NULL or as an empty sketch. In PostgreSQL the `eulersketch` type makes that check, when the text is read or the `bytea` is cast, before any function sees the value. So `euler_sketch_quantile(bad_bytes::eulersketch, NULL)` is an error, where an engine that hands plain bytes to its functions returns NULL for the NULL q without reading the bytes.
+- **No level.** A sketch written by a library with a scaling factor that is not a power of two has no accuracy level, and `euler_sketch_accuracy_level` returns NULL for it. Every other function reads it like any other sketch.
+- **Factors that cannot merge.** Two such sketches merge only when one scaling factor divides the other. `euler_sketch_merge_agg` fails if any two of its inputs cannot merge, whatever order the rows arrive in. Sketches built by `euler_sketch_agg` always merge.
+
+An error's message starts with `eulersketch:` and ends with a short reason in brackets: `malformed_sketch`, `invalid_quantile`, `invalid_accuracy_level`, `incompatible_factors`, `count_limit` or `total_overflow`. The SQLSTATE is `22P02` or `22P03` for a malformed sketch (text or bytes), `22023` for a quantile or level, `22000` for factors that cannot merge and `22003` for the two count limits.
+
+## Parallel queries
+
+Both aggregates are marked parallel safe and have combine, serialize and deserialize functions, so PostgreSQL can build partial sketches in parallel workers, or one per partition, and merge them. Merges are exact, so the result has the same bytes however the rows were split. Every scalar function is immutable and parallel safe.
+
+## How it is built
+
+- The extension is written in Rust on [pgrx](https://github.com/pgcentralfoundation/pgrx), over the Rust port in [`rust/`](../rust). It holds no sketch arithmetic and no number conversion: encoding, decoding, merging, quantiles, the text form and the conversion of whole numbers and `numeric` values are all calls into that crate. pgrx is its only other dependency.
+- The SQL is written by hand, in [`sql/eulersketch.sql`](sql/eulersketch.sql), so every signature and every property of a function or aggregate can be read in one place.
+- An aggregate keeps its sketch in memory as a Rust value across the rows of a group and turns it into bytes only at the end, or between processes. The partial state of `euler_sketch_merge_agg` adds the list of scaling factors it has seen, so that its result never depends on the order of the rows. That memory is the server process's own and is released when the aggregate ends or fails; PostgreSQL does not count it against `work_mem`.
+
+## Building and testing
+
+With `cargo-pgrx` set up as under Installing it, `cargo pgrx install` builds and installs the extension, and one script checks a running server that has it. It needs only Python 3 and `psql`:
+
+```
+python3 postgres/check_server.py "host=localhost user=postgres dbname=postgres"
+```
+
+The argument is any connection string `psql` accepts, for a user who may create the extension, a schema and tables. The script runs:
+
+- every case of the shared engine suite in [`conformance/v1/engine/`](../conformance/v1/engine) through SQL. Each aggregate case runs five ways: as it stands, with its rows in order, in reverse, split across parallel workers, and split across the partitions of a table. Each scalar case runs on constants and on columns. The `tinyint` case is left out, since PostgreSQL has no such type, and so is the one case that hands a function a malformed sketch with a NULL q, by the allowance described under Functions;
+- the library suite's decode and text cases through the `eulersketch` type: what it accepts and stores in canonical form, what it rejects, and what it prints;
+- the extension's own tests: the type and its casts, binary `COPY`, the level rules, window functions, `numeric` values beyond any double, and 200,000 rows built and merged in one process, across parallel workers and across partitions, with the same bytes each time.
