@@ -252,11 +252,13 @@ An implementation may walk in the other direction, for example from the top for 
 
 This matches DDSketch's quantile definition, so results agree with the library for the same values, apart from values within one rounding step of a bucket boundary, where the library's own logarithm and multiplier can differ in the last bit.
 
-## Bounds and subtraction
+## Bounds, sums and subtraction
 
 **Status: approved for the first release on 2026-12-08, not yet implemented.** No library, plugin or conformance case covers this section yet. The ten functions under Engine integration are what exists today.
 
-Bucket counts are exact, so a sketch can say with certainty how many of its values lie around any point, and one sketch can be taken out of another. Four operations follow: the rank bounds of a value, the count between two thresholds, a quantile with its bounds, and subtraction. None changes the byte format.
+Bucket counts are exact, so a sketch can say with certainty how many of its values lie around any point, and one sketch can be taken out of another. Five operations follow: the rank bounds of a value, the count between two thresholds, a quantile with its bounds, the sum and mean, and subtraction. None changes the byte format.
+
+Every bound in this section is certain, and where a bound is a double it is rounded outward: a lower bound toward −∞ and an upper bound toward +∞, so rounding never puts the truth outside.
 
 **The position of a value**
 
@@ -278,11 +280,11 @@ The rank of x is the fraction of the sketch's values at or below x, the usual cu
 ```
 
 - An empty sketch returns NULL. A NaN x is an error even then.
-- Each bound is one double division: the whole-number numerator and N are each converted to the nearest double, then divided. Both bounds are from 0 to 1, and lower ≤ upper.
+- Each bound is the exact quotient of two whole numbers, rounded once: the lower bound toward −∞ and the upper bound toward +∞. Both bounds are from 0 to 1, and lower ≤ upper.
 - −∞ returns 0 and 0. +∞ returns 1 and 1.
 - The bounds are certain, not probabilistic, but the sketch promises nothing about how far apart they are: the gap is the share of all values that fell in one bucket, which depends on the data (see How wide the rank bounds are).
 - There is no single-number rank. The true rank can be anywhere in the range, so a caller who wants one number chooses how to take it.
-- The division rounds to nearest, so a bound can differ from the exact fraction in its last bit. The count between thresholds gives the same bounds as exact whole numbers.
+- The count between thresholds gives the same bounds as exact whole numbers.
 
 **Count between thresholds**
 
@@ -317,6 +319,38 @@ The edges γ^i and γ^(i+1) describe the math, but a value is assigned to a buck
 
 The rounding in the logarithm, the multiply by s and the exponential moves an edge by less than 5 × 10⁻¹³ of its value at every allowed m, so the margin covers it about thirty times over. It is far below any accuracy the sketch offers, the finest being about 4.9 × 10⁻⁶.
 
+**Sum and mean**
+
+A sketch can estimate the sum and the mean of its values by treating every value as the v̂ of its bucket. The estimate is computed from the bucket counts at query time, so it depends only on the sketch's bytes, never on row order, partitioning or merge order.
+
+```math
+\hat{P} = \sum_{i \in \text{positive}} n_i\,\hat{v}(i), \qquad \hat{M} = \sum_{j \in \text{negative}} n_j\,\hat{v}(j), \qquad \hat{S} = \hat{P} - \hat{M}, \qquad \widehat{\text{mean}} = \frac{\hat{S}}{N}
+```
+
+1. For each non-empty bucket take v̂(i) exactly as the quantile steps give it, including the replacement by the largest finite double when the product is infinite. The zero count adds nothing to the sum and is counted in N.
+2. Form P̂ − M̂ as an exact number: each count times each v̂(i), with no rounding in any product or addition.
+3. The sum is that exact number rounded once to the nearest double, ties to even. An exact result of zero is +0.0. If its magnitude is at or above 2¹⁰²⁴ − 2⁹⁷⁰, which has no finite nearest double, the sum is an error.
+4. The mean is that exact number divided by N, the quotient rounded once to the nearest double, ties to even. The mean never overflows, even when the sum does.
+5. An empty sketch returns NULL for both.
+
+Every double is a whole number times 2⁻¹⁰⁷⁴, so the exact sum is one whole number of at most 2,161 bits and no order of addition needs fixing: there is only one correctly rounded answer. This is the principle of [Numeric inputs](#numeric-inputs), the exact value rounded once.
+
+- **Values of one sign:** when no two values have opposite signs, the sum and the mean are within α of the truth as a relative error, the guarantee a quantile has. Zeros do not weaken it.
+- **Mixed signs:** the error is at most α times the sum of the absolute values. Relative to the sum itself there is no fixed bound, because positives and negatives can cancel; the bounds below show when that has happened.
+- **The bound can be reached:** values on a bucket's lower edge are each reported α too high and nothing averages out. The value 1.0 is the lower edge of bucket 0 at every level, so a column of all 1.0 sums exactly α high. Smooth data lands far inside the bound, and an exact total belongs in its own column.
+- **Rounding slack:** these bounds describe the mathematical buckets. Rounding in log, exp and one division adds a slack of less than 5 × 10⁻¹³ to α, as it does for quantiles.
+
+**Sum and mean with bounds**
+
+The with-bounds forms return three numbers: the value, exactly as above, and a lower and an upper bound that always contain the true sum or mean.
+
+1. The exact lower bound of the sum takes every positive bucket at its lower value bound, every negative bucket at its lower value bound and the zero count at −t: each count times each bound, added with no rounding. The exact upper bound uses the upper value bounds and +t. The value bounds are those of Value bounds of a bucket, margin included.
+2. The lower bound is that exact number rounded once toward −∞, and the upper bound is rounded once toward +∞.
+3. The bounds of the mean are the same two exact numbers divided by N, with the quotients rounded the same two ways.
+4. For the sum, a value or bound too large for a double is an error. An empty sketch returns NULL.
+
+For values of one sign the bounds are about α either side of the estimate. With mixed signs their width is about 2α times the sum of the absolute values, so a caller sees directly when cancellation has made the estimate unreliable.
+
 **Subtraction**
 
 Subtracting sketch b from sketch a removes b's counts from a's. It is the inverse of merging, and it is what a sliding window needs: a 30-day sketch becomes the next 30-day sketch by merging the new day and subtracting the oldest, with no need to re-merge the 29 days between.
@@ -332,7 +366,7 @@ Subtracting sketch b from sketch a removes b's counts from a's. It is the invers
 
 **In the libraries**
 
-Every library gains four methods on its sketch class, with the same rules: rank bounds of a value, count between two thresholds, quantile with bounds, and subtract. In Java they are `rankBounds(double)`, `countBetweenBounds(double, double)`, `quantileWithBounds(double)` and `subtract(EulerSketch)`; Rust and Python use the same names in snake case. Subtraction changes the sketch in place, as merging does. The conformance suite gains a case type for each.
+Every library gains eight methods on its sketch class, with the same rules: rank bounds of a value, count between two thresholds, quantile with bounds, sum, mean, sum with bounds, mean with bounds, and subtract. In Java they are `rankBounds(double)`, `countBetweenBounds(double, double)`, `quantileWithBounds(double)`, `sum()`, `mean()`, `sumWithBounds()`, `meanWithBounds()` and `subtract(EulerSketch)`; Rust and Python use the same names in snake case. Subtraction changes the sketch in place, as merging does. The conformance suite gains a case type for each.
 
 **How wide the rank bounds are**
 
@@ -433,7 +467,7 @@ The same ten functions exist in every engine, with the same names, arguments and
 
 ### Functions approved for the first release
 
-**Status: approved on 2026-12-08, not yet implemented.** These six functions join the ten above before the first release, in every engine, and the engine cases of the conformance suite will pin them as they do the ten.
+**Status: approved on 2026-12-08, not yet implemented.** These ten functions join the ten above before the first release, in every engine, and the engine cases of the conformance suite will pin them as they do the ten.
 
 | Function | Kind | Returns | What it does |
 | --- | --- | --- | --- |
@@ -442,15 +476,20 @@ The same ten functions exist in every engine, with the same names, arguments and
 | `euler_sketch_rank_bounds(sketch, value)` | Scalar | Two DOUBLEs: lower, upper | The certain range that holds the fraction of values at or below `value` |
 | `euler_sketch_count_between_bounds(sketch, low, high)` | Scalar | Two BIGINTs: lower, upper | The certain range that holds the number of values above `low` and at or below `high` |
 | `euler_sketch_quantile_with_bounds(sketch, q)` | Scalar | Five DOUBLEs: value, value_lower, value_upper, rank_lower, rank_upper | The quantile with the bounds on its value and on its rank |
+| `euler_sketch_sum(sketch)` | Scalar | DOUBLE | The estimated sum of the values |
+| `euler_sketch_mean(sketch)` | Scalar | DOUBLE | The estimated mean of the values |
+| `euler_sketch_sum_with_bounds(sketch)` | Scalar | Three DOUBLEs: value, lower, upper | The estimated sum with bounds that always contain the true sum |
+| `euler_sketch_mean_with_bounds(sketch)` | Scalar | Three DOUBLEs: value, lower, upper | The estimated mean with bounds that always contain the true mean |
 | `euler_sketch_subtract(a, b)` | Scalar | Sketch | Removes sketch b's counts from sketch a |
 
 - **One-call percentiles:** `euler_approx_percentile(value, q, accuracy_level)` returns exactly what `euler_sketch_quantile(euler_sketch_agg(value, accuracy_level), q)` returns, and `euler_approx_percentiles` what `euler_sketch_quantiles` over the same aggregate returns. Every rule of those functions carries over: the inputs and their conversion, the level and its default of 5, NULL over no countable values, the checks on q and the rules for the array. q is a fraction from 0 to 1, never a percentage from 0 to 100, and the result is always a double, whatever the input type. The names differ from the `euler_sketch_` functions on purpose: nothing here takes or returns a sketch.
 - **q is a constant:** q and the array must be constants, like the level, and an engine checks them the way it checks the level. Trino checks row by row and accepts values that agree within a group.
 - **One sketch, several percentiles:** two `euler_approx_percentile` calls in one query build two sketches. Every connector's documentation points to the array form for several percentiles, and to `euler_sketch_agg` for anything that will be stored: a stored percentile cannot be merged, a stored sketch can.
-- **Bounds:** the three bounds functions follow [Bounds and subtraction](#bounds-and-subtraction). Results with several fields are a struct in Spark, a ROW in Trino and a composite type in PostgreSQL, with the field names of the table above.
+- **Bounds, sum and mean:** the bounds, sum and mean functions follow [Bounds, sums and subtraction](#bounds-sums-and-subtraction). Results with several fields are a struct in Spark, a ROW in Trino and a composite type in PostgreSQL, with the field names of the table above.
 - **Thresholds and NULL:** in `euler_sketch_count_between_bounds`, a NULL `low` or `high` means no limit on that side, the same as −∞ or +∞. That is the one exception to the rule that a NULL argument gives NULL; a NULL sketch still gives NULL.
-- **Empty sketches:** `euler_sketch_rank_bounds` and `euler_sketch_quantile_with_bounds` return NULL for an empty sketch, and `euler_sketch_count_between_bounds` returns 0 and 0.
-- **Errors:** a NaN `value` or threshold, and `low` above `high`, are errors. `euler_sketch_subtract` fails when the factors do not divide one another or when a count would go negative.
+- **Empty sketches:** `euler_sketch_rank_bounds`, `euler_sketch_quantile_with_bounds` and the four sum and mean functions return NULL for an empty sketch, and `euler_sketch_count_between_bounds` returns 0 and 0.
+- **Sums are estimates:** every connector's documentation says that `euler_sketch_sum` and `euler_sketch_mean` are within α, not exact, shows the column of ones that sums 1% high at level 5, and points to an ordinary SUM column where an exact total matters.
+- **Errors:** a NaN `value` or threshold, and `low` above `high`, are errors. `euler_sketch_subtract` fails when the factors do not divide one another or when a count would go negative. `euler_sketch_sum` and `euler_sketch_sum_with_bounds` fail when the result is too large for a double.
 
 ## Repository and implementations
 
@@ -493,10 +532,10 @@ These functions fit the format as it is and are candidates for a later release. 
 | --- | --- | --- |
 | Coarsen a sketch to a lower accuracy level | Shrinking old sketches for long retention | Exact: it is the fold that merging already performs |
 | Bucket export | The buckets as lower edge, upper edge and count, for plotting a histogram | Counts are exact; the edges would use the value bounds rule |
-| Trimmed or winsorized mean | The mean of the values between two quantiles | Depends on the approximate sum, which is under study |
+| Trimmed or winsorized mean | The mean of the values between two quantiles | Builds on the sum and mean |
 | Comparing two distributions | Drift between two sketches, such as the largest gap between their rank bounds | Needs a chosen statistic |
 
-Two more are under study and not yet decided either way: an approximate sum and mean computed from the buckets, and variance or standard deviation with a stated error bound.
+One more is under study and not yet decided either way: variance or standard deviation with a stated error bound.
 
 **Not planned**
 
