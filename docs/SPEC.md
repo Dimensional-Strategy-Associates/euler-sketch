@@ -383,7 +383,7 @@ Long-tailed data gets its tightest bounds at high quantiles. Data with no tail g
 
 ## Two-sample tests
 
-**Status: approved for the first release on 2026-12-08, not yet implemented.** The two tests were approved; the rules below are a draft for review.
+**Status: approved for the first release on 2026-12-08, not yet implemented.**
 
 Two sketches can be compared with a significance test, for example the two arms of an A/B experiment. Bucketing is one fixed rule applied to both sketches, so if the two sets of values have the same distribution, their bucket counts do too, and a test on the counts rejects a true "no difference" no more often than it should. Bucketing can only cost power, and only for differences smaller than a bucket. Both tests run in one pass over the buckets, so their cost depends on the number of buckets, not on the number of values.
 
