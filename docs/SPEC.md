@@ -65,7 +65,7 @@ The measured choices below were tested in the [format benchmark](https://claude.
 | Accuracy levels | Any whole m in the format; a general library class that takes m, plus a ladder class that takes an accuracy level L from 1 to 16, meaning m = 2^(L − 1) | The ladder guarantees that any two sketches merge, and a level from 1 to 16 is easier to choose and harder to get wrong than a power of two. The general class keeps other factors possible. See [Accuracy vocabulary](#accuracy-vocabulary). |
 | Numeric inputs | The library converts whole numbers and decimals to doubles itself: the exact value, rounded once to the nearest double, ties to even | Engines round large integers and decimals differently in their own casts, and a one-bit difference can move a value to the next bucket. One conversion, in the library, keeps every engine on the same bytes. |
 | Text form | Standard Base64 with padding, on one line | One form to copy a sketch between engines, languages and tickets. Every platform has Base64 built in, and it is a third shorter than hex. |
-| Summary values | None in v1: no exact min, max or sum | Keeps every sketch minimal. Quantiles 0 and 1 still return bucket estimates within the accuracy guarantee, and a later version can add summary values behind reserved flag bits. |
+| Summary values | None in v1: no exact min, max or sum | Keeps every sketch minimal. Quantiles 0 and 1 still return bucket estimates within the accuracy guarantee, and exact summary values are better kept in their own columns. |
 | Validation | No magic byte; readers accept non-canonical sketches, writers produce only canonical ones | The version byte and strict checks already reject stray data, and lenient readers stay robust to other implementations. |
 | Name and license | EulerSketch, with euler_sketch_ functions; Apache 2.0 | The prefix follows Spark's hll_sketch_ functions. Apache 2.0 matches Spark, Trino, Iceberg and DataSketches and includes a patent grant. |
 | Logarithm | fdlibm's log and exp everywhere: StrictMath.log and StrictMath.exp in Java, a port of the same algorithm in every other language | On JDK 21 it adds about 1 ns per value: 8.0 against 7.0 ns per ingested value with Math.log (13%). Over 50M test values the two logs differed in the last bit 0.45% of the time; no bucket changed, but agreement was not guaranteed. A fast log with an exact recheck near boundaries was slower, at 9.3 ns. |
@@ -252,6 +252,194 @@ An implementation may walk in the other direction, for example from the top for 
 
 This matches DDSketch's quantile definition, so results agree with the library for the same values, apart from values within one rounding step of a bucket boundary, where the library's own logarithm and multiplier can differ in the last bit.
 
+## Bounds, sums and subtraction
+
+**Status: approved for the first release on 2026-12-08, not yet implemented.** No library, plugin or conformance case covers this section yet. The ten functions under Engine integration are what exists today.
+
+Bucket counts are exact, so a sketch can say with certainty how many of its values lie around any point, and one sketch can be taken out of another. Five operations follow: the rank bounds of a value, the count between two thresholds, a quantile with its bounds, the sum and mean, and subtraction. None changes the byte format.
+
+Every bound in this section is certain, and where a bound is a double it is rounded outward: a lower bound toward −∞ and an upper bound toward +∞, so rounding never puts the truth outside.
+
+**The position of a value**
+
+Every operation here starts by placing a double x on the quantile walk, which runs through the negative store from its highest index down, then the zero count, then the positive store from its lowest index up.
+
+1. A NaN x is an error.
+2. −∞ sits before every bucket and +∞ after every bucket. Neither is in a bucket.
+3. Any other x goes where adding it would put it: the zero count if |x| ≤ t, otherwise bucket i = floor(log(|x|) × s) of the positive or negative store by sign, by the exact steps under Index mapping.
+4. B(x) is the total of all counts before that position on the walk, and c(x) is the count at that position: 0 for an infinity, and 0 when the sketch has no bucket there.
+
+Values in x's own bucket may be below, equal to or above x, and the sketch cannot tell which. So the number of values at or below x is at least B(x) and at most B(x) + c(x). The number strictly below x lies in the same range.
+
+**Rank bounds**
+
+The rank of x is the fraction of the sketch's values at or below x, the usual cumulative distribution convention. With N the total count:
+
+```math
+\frac{B(x)}{N} \;\le\; \operatorname{rank}(x) \;\le\; \frac{B(x) + c(x)}{N}
+```
+
+- An empty sketch returns NULL. A NaN x is an error even then.
+- Each bound is the exact quotient of two whole numbers, rounded once: the lower bound toward −∞ and the upper bound toward +∞. Both bounds are from 0 to 1, and lower ≤ upper.
+- −∞ returns 0 and 0. +∞ returns 1 and 1.
+- The bounds are certain, not probabilistic, but the sketch promises nothing about how far apart they are: the gap is the share of all values that fell in one bucket, which depends on the data (see How wide the rank bounds are).
+- There is no single-number rank. The true rank can be anywhere in the range, so a caller who wants one number chooses how to take it.
+- The count between thresholds gives the same bounds as exact whole numbers.
+
+**Count between thresholds**
+
+Given a low and a high threshold, the sketch bounds the number of values v with low < v ≤ high.
+
+1. A NaN threshold is an error, and so is low > high. −∞ and +∞ are allowed and mean no limit on that side.
+2. If low equals high, the result is 0 and 0.
+3. If both thresholds have the same position on the walk, the result is 0 and c, that position's count.
+4. Otherwise the lower bound is the total of all counts strictly between the two positions, and the upper bound adds c(low) and c(high).
+
+Both results are whole numbers, exact, and never above N. An empty sketch returns 0 and 0. With low = −∞ the result is B(high) and B(high) + c(high), the numerators of high's rank bounds. The number of values above a threshold x is the count between x and +∞.
+
+**Quantile with bounds**
+
+A quantile query can return, with its value, the bounds on that value and on its rank. The query selects a bucket exactly as steps 1 to 5 of Quantile queries do, and returns five numbers:
+
+| Field | What it is |
+| --- | --- |
+| value | The quantile itself, identical to the plain quantile query |
+| value_lower, value_upper | The value bounds of the selected bucket (below). Every value counted in the bucket lies between them |
+| rank_lower, rank_upper | B / N and (B + c) / N for the selected bucket, computed as under Rank bounds |
+
+An invalid q is an error and an empty sketch returns NULL, as for the plain query.
+
+**Value bounds of a bucket (normative)**
+
+The edges γ^i and γ^(i+1) describe the math, but a value is assigned to a bucket by a rounded logarithm, so it can sit a few rounding steps outside the edges a double computation gives. The bounds are therefore the computed edges moved outward by a fixed margin of 2⁻³⁶, about 1.5 × 10⁻¹¹:
+
+- **Positive bucket i:** lower = exp(i / s) × (1.0 − 2⁻³⁶) and upper = exp((i + 1) / s) × (1.0 + 2⁻³⁶), with exp, s and the single division i / s as under Index mapping. An infinite upper is replaced by the largest finite double.
+- **Negative bucket i:** the same two numbers negated and swapped, so lower = −upper(i) and upper = −lower(i).
+- **Zero count:** lower = −t and upper = t, the zero threshold.
+
+The rounding in the logarithm, the multiply by s and the exponential moves an edge by less than 5 × 10⁻¹³ of its value at every allowed m, so the margin covers it about thirty times over. It is far below any accuracy the sketch offers, the finest being about 4.9 × 10⁻⁶.
+
+**Sum and mean**
+
+A sketch can estimate the sum and the mean of its values by treating every value as the v̂ of its bucket. The estimate is computed from the bucket counts at query time, so it depends only on the sketch's bytes, never on row order, partitioning or merge order.
+
+```math
+\hat{P} = \sum_{i \in \text{positive}} n_i\,\hat{v}(i), \qquad \hat{M} = \sum_{j \in \text{negative}} n_j\,\hat{v}(j), \qquad \hat{S} = \hat{P} - \hat{M}, \qquad \widehat{\text{mean}} = \frac{\hat{S}}{N}
+```
+
+1. For each non-empty bucket take v̂(i) exactly as the quantile steps give it, including the replacement by the largest finite double when the product is infinite. The zero count adds nothing to the sum and is counted in N.
+2. Form P̂ − M̂ as an exact number: each count times each v̂(i), with no rounding in any product or addition.
+3. The sum is that exact number rounded once to the nearest double, ties to even. An exact result of zero is +0.0. If its magnitude is at or above 2¹⁰²⁴ − 2⁹⁷⁰, which has no finite nearest double, the sum is an error.
+4. The mean is that exact number divided by N, the quotient rounded once to the nearest double, ties to even. The mean never overflows, even when the sum does.
+5. An empty sketch returns NULL for both.
+
+Every double is a whole number times 2⁻¹⁰⁷⁴, so the exact sum is one whole number of at most 2,161 bits and no order of addition needs fixing: there is only one correctly rounded answer. This is the principle of [Numeric inputs](#numeric-inputs), the exact value rounded once.
+
+- **Values of one sign:** when no two values have opposite signs, the sum and the mean are within α of the truth as a relative error, the guarantee a quantile has. Zeros do not weaken it.
+- **Mixed signs:** the error is at most α times the sum of the absolute values. Relative to the sum itself there is no fixed bound, because positives and negatives can cancel; the bounds below show when that has happened.
+- **The bound can be reached:** values on a bucket's lower edge are each reported α too high and nothing averages out. The value 1.0 is the lower edge of bucket 0 at every level, so a column of all 1.0 sums exactly α high. Smooth data lands far inside the bound, and an exact total belongs in its own column.
+- **Rounding slack:** these bounds describe the mathematical buckets. Rounding in log, exp and one division adds a slack of less than 5 × 10⁻¹³ to α, as it does for quantiles.
+
+**Sum and mean with bounds**
+
+The with-bounds forms return three numbers: the value, exactly as above, and a lower and an upper bound that always contain the true sum or mean.
+
+1. The exact lower bound of the sum takes every positive bucket at its lower value bound, every negative bucket at its lower value bound and the zero count at −t: each count times each bound, added with no rounding. The exact upper bound uses the upper value bounds and +t. The value bounds are those of Value bounds of a bucket, margin included.
+2. The lower bound is that exact number rounded once toward −∞, and the upper bound is rounded once toward +∞.
+3. The bounds of the mean are the same two exact numbers divided by N, with the quotients rounded the same two ways.
+4. For the sum, a value or bound too large for a double is an error. An empty sketch returns NULL.
+
+For values of one sign the bounds are about α either side of the estimate. With mixed signs their width is about 2α times the sum of the absolute values, so a caller sees directly when cancellation has made the estimate unreliable.
+
+**Subtraction**
+
+Subtracting sketch b from sketch a removes b's counts from a's. It is the inverse of merging, and it is what a sliding window needs: a 30-day sketch becomes the next 30-day sketch by merging the new day and subtracting the oldest, with no need to re-merge the 29 days between.
+
+1. The two scaling factors must divide one another, as for merging; otherwise it is an error.
+2. The result has the coarser factor. Whichever sketch is finer is first folded to it, by the merge rule.
+3. Each count of the result, the zero count included, is a's count minus b's. If any would be negative, the subtraction is an error: b was not part of a.
+4. Buckets that reach 0 are dropped, and the result is encoded canonically. Subtracting everything gives an empty sketch with the result's factor, not NULL.
+
+- **What it undoes:** if c is the merge of a and b, then c minus b has the same bytes as a folded to c's factor. When a already has c's factor, that is a itself.
+- **What it cannot check:** the sketch holds counts, not values, so subtracting a sketch that was never merged in succeeds whenever every count happens to be large enough. The caller is responsible for subtracting only what went in.
+- **Near the zero threshold:** the zero thresholds of two factors differ below 10⁻³⁰⁷. A value between them is counted as zero at one factor and in the lowest bucket at the other, so subtracting across factors can fail for data that small.
+
+**In the libraries**
+
+Every library gains eight methods on its sketch class, with the same rules: rank bounds of a value, count between two thresholds, quantile with bounds, sum, mean, sum with bounds, mean with bounds, and subtract. In Java they are `rankBounds(double)`, `countBetweenBounds(double, double)`, `quantileWithBounds(double)`, `sum()`, `mean()`, `sumWithBounds()`, `meanWithBounds()` and `subtract(EulerSketch)`; Rust and Python use the same names in snake case. Subtraction changes the sketch in place, as merging does. The conformance suite gains a case type for each.
+
+**How wide the rank bounds are**
+
+The gap between the two rank bounds is the share of all values in one bucket. The figures below are preliminary, from a single simulation of 1,000,000 values at level 5 on 2026-12-08, and stand in for a proper benchmark that will replace them.
+
+| Distribution | p50 | p90 | p99 | p99.9 |
+| --- | --- | --- | --- | --- |
+| Lognormal (σ = 1) | 0.79% | 0.35% | 0.05% | 0.01% |
+| Exponential | 0.68% | 0.47% | 0.09% | 0.02% |
+| Pareto (shape 1.5) | 1.46% | 0.31% | 0.03% | 0.004% |
+| Whole numbers 1 to 1,000, uniform | 1.00% | 1.81% | 2.00% | 0.81% |
+
+Long-tailed data gets its tightest bounds at high quantiles. Data with no tail gets a gap near 2α at the top, where the buckets are widest. Each accuracy level up halves the gap, and a value repeated many times widens it, since the rank of a tied value is uncertain in the data itself.
+
+## Two-sample tests
+
+**Status: approved for the first release on 2026-12-08, not yet implemented.**
+
+Two sketches can be compared with a significance test, for example the two arms of an A/B experiment. Bucketing is one fixed rule applied to both sketches, so if the two sets of values have the same distribution, their bucket counts do too, and a test on the counts rejects a true "no difference" no more often than it should. Bucketing can only cost power, and only for differences smaller than a bucket. Both tests run in one pass over the buckets, so their cost depends on the number of buckets, not on the number of values.
+
+**Common rules**
+
+1. The two scaling factors must divide one another; otherwise the test is an error, as a merge would be. The finer sketch is first folded to the coarser factor by the merge rule, and the test runs on the folded counts.
+2. If either sketch is empty the result is NULL.
+3. Every statistic is first formed as an exact number from whole-number counts, with no rounding in any product or sum, and then rounded once to a double. The totals can reach 2⁶³ − 1, so the products need whole-number arithmetic wider than 128 bits.
+4. A p-value is two-sided and comes from the normal distribution: the exact z², a ratio of two whole numbers, is rounded once to the nearest double, ties to even; then h = z² / 2, x = sqrt(h) and p = erfc(x). sqrt is the IEEE 754 square root, and erfc is fdlibm 5.3's, from s_erf.c, ported line for line as log and exp are. Java has no `StrictMath.erfc`, so the Java core carries the port too.
+5. A p-value below about 10⁻³⁰⁸ is returned as 0.0, which is what erfc gives.
+6. There is no minimum sample size. The normal distribution is the large-sample form of both tests, and the usual advice for small samples, such as at least 20 values per group for Mann-Whitney or an expected count of 5 in every cell for a two-proportion test, is convention, not a mathematical boundary. The functions return the large-sample p-value whenever it is defined, and `euler_sketch_count` tells a caller how much data stands behind it.
+
+**Mann-Whitney**
+
+The Mann-Whitney test asks whether values of sketch A tend to be larger than values of sketch B. A pair of values in different buckets is ordered with certainty. A pair in the same bucket cannot be ordered and counts as a tie, which is the standard tie-corrected form of the test.
+
+Walk both sketches together in the quantile walk's order. At each position let a and b be the two counts there, either of which may be 0, and let cumB be the total of B's counts at earlier positions. With n_A and n_B the two totals and N = n_A + n_B:
+
+```math
+U_{\text{low}} = \sum a \cdot \text{cumB}, \qquad T = \sum a \cdot b, \qquad E = \sum \bigl((a+b)^3 - (a+b)\bigr)
+```
+
+```math
+\text{probability} = \frac{2\,U_{\text{low}} + T}{2\,n_A n_B}, \qquad \text{lower} = \frac{U_{\text{low}}}{n_A n_B}, \qquad \text{upper} = \frac{U_{\text{low}} + T}{n_A n_B}
+```
+
+```math
+z^2 = \frac{3\,(2\,U_{\text{low}} + T - n_A n_B)^2\; N (N - 1)}{n_A n_B\,(N^3 - N - E)}
+```
+
+- **probability** is the share of all pairs, one value from each sketch, in which A's value is the larger, with a tie counted as half. It is rounded to nearest. A value above 0.5 means A tends to be larger.
+- **probability_lower and probability_upper** are what the share would be if every tied pair went B's way or A's way. The share computed from the raw values always lies between them. They are rounded outward.
+- **p_value** follows the common rules. It is NULL when N³ − N − E is zero, which means every value of both sketches is in one bucket and nothing can be compared.
+- There is no continuity correction.
+- The p-value is a correct p-value for the tie-corrected test on the buckets. It is not a bound on the p-value the raw values would give: the gap between the two probability bounds does not shrink as the samples grow, while the test's own noise does.
+
+**Threshold test**
+
+The threshold test asks whether the share of values above a threshold differs between sketch A and sketch B. It is a two-proportion test on exact counts.
+
+1. A NaN threshold is an error. The threshold is placed on the quantile walk as under The position of a value, using the coarser factor.
+2. The split is at the top of the threshold's bucket: k_A and k_B are the counts of A and B at positions after the threshold's position, so values in the threshold's own bucket count as not above. The split is therefore at most a factor γ, about 2α, above the threshold asked for.
+3. With K = k_A + k_B:
+
+```math
+\text{share\_a} = \frac{k_A}{n_A}, \qquad \text{share\_b} = \frac{k_B}{n_B}, \qquad z^2 = \frac{N\,(k_A n_B - k_B n_A)^2}{n_A n_B\,K\,(N - K)}
+```
+
+- **share_a and share_b** are exact quotients rounded to nearest.
+- **p_value** follows the common rules. It is the pooled two-proportion test, the same as a chi-square test on the two-by-two table without continuity correction. It is NULL when K is 0 or N, which means every value of both sketches is on one side of the split.
+- The counts on each side of the split are exact, so this p-value is exactly the one the raw values would give for the same split.
+
+**In the libraries**
+
+Every library gains two methods on its sketch class, `mannWhitney(EulerSketch)` and `thresholdTest(EulerSketch, double)` in Java and the same names in snake case in Rust and Python, with the sketch they are called on as A. The conformance suite gains a case type for each, and raw vectors for erfc.
+
 ## Numeric inputs
 
 Every value enters a sketch as a double. Whole numbers and decimals are converted by the library itself, never by an engine's cast, so the same number lands in the same bucket in every engine and language.
@@ -336,6 +524,35 @@ The same ten functions exist in every engine, with the same names, arguments and
 - **Declared accuracy:** neither Spark nor Trino has a parameterized type for this, so the accuracy level is an argument when building and lives in each sketch's header as m. A table property or column comment can record the intended level. Every level's factor divides the next one's, so sketches built at any two levels merge, at the coarser level.
 - **Parquet and Iceberg:** the sketches go in an ordinary binary column. On a test table of 20,000 sketches averaging 199 bytes, page-level zstd shrank the sketch column by 12% at zstd compression levels 1 to 9, against 5% for Snappy and 6% for LZ4, and reads stayed fast with every codec. zstd at its default level is the recommended codec. Iceberg's Puffin statistics files could later carry this format as a registered blob type.
 
+### Functions approved for the first release
+
+**Status: approved on 2026-12-08, not yet implemented.** These twelve functions join the ten above before the first release, in every engine, and the engine cases of the conformance suite will pin them as they do the ten.
+
+| Function | Kind | Returns | What it does |
+| --- | --- | --- | --- |
+| `euler_approx_percentile(value, q [, accuracy_level])` | Aggregate | DOUBLE | Builds a sketch from a numeric column and returns its quantile q in one call |
+| `euler_approx_percentiles(value, array [, accuracy_level])` | Aggregate | Array of DOUBLE | The same, for several quantiles from one sketch |
+| `euler_sketch_rank_bounds(sketch, value)` | Scalar | Two DOUBLEs: lower, upper | The certain range that holds the fraction of values at or below `value` |
+| `euler_sketch_count_between_bounds(sketch, low, high)` | Scalar | Two BIGINTs: lower, upper | The certain range that holds the number of values above `low` and at or below `high` |
+| `euler_sketch_quantile_with_bounds(sketch, q)` | Scalar | Five DOUBLEs: value, value_lower, value_upper, rank_lower, rank_upper | The quantile with the bounds on its value and on its rank |
+| `euler_sketch_sum(sketch)` | Scalar | DOUBLE | The estimated sum of the values |
+| `euler_sketch_mean(sketch)` | Scalar | DOUBLE | The estimated mean of the values |
+| `euler_sketch_sum_with_bounds(sketch)` | Scalar | Three DOUBLEs: value, lower, upper | The estimated sum with bounds that always contain the true sum |
+| `euler_sketch_mean_with_bounds(sketch)` | Scalar | Three DOUBLEs: value, lower, upper | The estimated mean with bounds that always contain the true mean |
+| `euler_sketch_subtract(a, b)` | Scalar | Sketch | Removes sketch b's counts from sketch a |
+| `euler_sketch_ab_mann_whitney(a, b)` | Scalar | Four DOUBLEs: probability, probability_lower, probability_upper, p_value | Tests whether values of sketch a tend to be larger than values of sketch b |
+| `euler_sketch_ab_threshold_test(a, b, threshold)` | Scalar | Three DOUBLEs: share_a, share_b, p_value | Tests whether the share of values above `threshold` differs between the two sketches |
+
+- **One-call percentiles:** `euler_approx_percentile(value, q, accuracy_level)` returns exactly what `euler_sketch_quantile(euler_sketch_agg(value, accuracy_level), q)` returns, and `euler_approx_percentiles` what `euler_sketch_quantiles` over the same aggregate returns. Every rule of those functions carries over: the inputs and their conversion, the level and its default of 5, NULL over no countable values, the checks on q and the rules for the array. q is a fraction from 0 to 1, never a percentage from 0 to 100, and the result is always a double, whatever the input type. The names differ from the `euler_sketch_` functions on purpose: nothing here takes or returns a sketch.
+- **q is a constant:** q and the array must be constants, like the level, and an engine checks them the way it checks the level. Trino checks row by row and accepts values that agree within a group.
+- **One sketch, several percentiles:** two `euler_approx_percentile` calls in one query build two sketches. Every connector's documentation points to the array form for several percentiles, and to `euler_sketch_agg` for anything that will be stored: a stored percentile cannot be merged, a stored sketch can.
+- **Bounds, sum and mean:** the bounds, sum and mean functions follow [Bounds, sums and subtraction](#bounds-sums-and-subtraction). Results with several fields are a struct in Spark, a ROW in Trino and a composite type in PostgreSQL, with the field names of the table above.
+- **Two-sample tests:** `euler_sketch_ab_mann_whitney` and `euler_sketch_ab_threshold_test` follow [Two-sample tests](#two-sample-tests). The functions carry `ab` in their names because they compare two groups, as an A/B experiment does. The `p_value` field is NULL where that section says so, while the other fields are still returned. Whether a sketch holds one value per user or one per event is decided by whoever builds it, and the connectors' documentation gives worked examples of both.
+- **Thresholds and NULL:** in `euler_sketch_count_between_bounds`, a NULL `low` or `high` means no limit on that side, the same as −∞ or +∞. That is the one exception to the rule that a NULL argument gives NULL; a NULL sketch still gives NULL.
+- **Empty sketches:** `euler_sketch_rank_bounds`, `euler_sketch_quantile_with_bounds` and the four sum and mean functions return NULL for an empty sketch, and `euler_sketch_count_between_bounds` returns 0 and 0.
+- **Sums are estimates:** every connector's documentation says that `euler_sketch_sum` and `euler_sketch_mean` are within α, not exact, shows the column of ones that sums 1% high at level 5, and points to an ordinary SUM column where an exact total matters.
+- **Errors:** a NaN `value` or threshold, and `low` above `high`, are errors. `euler_sketch_subtract` fails when the factors do not divide one another or when a count would go negative. `euler_sketch_sum` and `euler_sketch_sum_with_bounds` fail when the result is too large for a double.
+
 ## Repository and implementations
 
 EulerSketch lives in one public repository, [Dimensional-Strategy-Associates/euler-sketch](https://github.com/Dimensional-Strategy-Associates/euler-sketch), licensed Apache 2.0, with the core libraries and the engine plugins side by side. Every part depends on as little as it can: the core libraries use only their language's standard library.
@@ -365,9 +582,34 @@ Each feature left out of v1 has a reserved bit, a reserved value or the version 
 | Counts of 2⁵⁶ or more | About 72 quadrillion values in one bucket | Widths 57–63 are reserved for an escape, or a later packer accepts widths up to 64 |
 | PFOR and larger blocks | About 0–6% smaller on average, and larger on some distributions | Store code 3, reserved for a third layout, or a new version number |
 | Bounded memory | At 1% a store spans at most about 70,900 buckets across the whole double range, so growth is capped already | A collapsing rule recorded in the header |
-| Exact min, max and sum | Not needed for the quantile guarantee, and a floating-point sum depends on merge order, so the same data could encode differently | Optional fields behind reserved flag bit 6 or 7, with the sum kept exactly mergeable |
+| Exact min, max and sum | Not needed for the quantile guarantee, and a floating-point sum depends on merge order, so the same data could encode differently. They are better kept in their own columns | Not planned (see [Future work](#future-work)). Flag bits 6 and 7 stay reserved |
 
 Readers for a later version must still read v1. A v1 reader rejects any sketch whose version byte is not 1, so a newer sketch fails cleanly instead of being misread.
+
+## Future work
+
+These functions fit the format as it is and are candidates for a later release. None is designed yet.
+
+| Function | What it would answer | Notes |
+| --- | --- | --- |
+| Coarsen a sketch to a lower accuracy level | Shrinking old sketches for long retention | Exact: it is the fold that merging already performs |
+| Bucket export | The buckets as lower edge, upper edge and count, for plotting a histogram | Counts are exact; the edges would use the value bounds rule |
+| Trimmed or winsorized mean | The mean of the values between two quantiles | Builds on the sum and mean |
+| Kolmogorov-Smirnov test | Whether two sketches differ anywhere in their distributions, from the largest gap between them | The gap at every bucket edge is exact, so the test is valid and conservative |
+| Confidence interval for a quantile | A range for a quantile, or for the difference of two, from order statistics | Ranks are exact; each end is within α |
+
+A standard deviation function is not planned for now and may be added later: from buckets its error is bounded by α times the root mean square of the values, which is no fixed share of the standard deviation itself.
+
+**Not planned**
+
+| Idea | Why not |
+| --- | --- |
+| Exact min, max and sum inside the sketch | They belong in their own columns, where storage metadata and column statistics can use them |
+| Minimum and maximum as named functions | Quantiles 0 and 1 already return them within α, and a function called min that is not exact would mislead |
+| Rescaling a sketch, for a change of unit | A unit change is almost never a whole number of buckets, so it would break the guarantee |
+| Weighted values | Almost every workload adds values with weight 1 |
+| Sum of squares or other moments inside the sketch | A test on means needs exact moments, which belong in their own columns beside the sketch, as the exact sum does |
+| Ratio metrics and variance reduction for experiments | They serve tests on means, which this project leaves to plain columns. The two-sample tests here do not need them |
 
 ## Open questions
 
