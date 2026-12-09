@@ -42,6 +42,11 @@ class EulerSketchTrinoTest {
     return EngineConformanceTest.formatBytes((byte[]) bytes);
   }
 
+  /** A value's type, without the quotes that newer versions put around a row's field names. */
+  private static String typeOf(String expression) {
+    return ((String) one("SELECT typeof(" + expression + ")")).replace("\"", "");
+  }
+
   /** The failure's message, and a check that the query did fail. */
   private static String failure(String sql) {
     RuntimeException e = assertThrows(RuntimeException.class, () -> rows(sql), sql);
@@ -60,9 +65,9 @@ class EulerSketchTrinoTest {
   }
 
   @Test
-  void thePluginAddsAllTenFunctions() {
+  void thePluginAddsEveryFunction() {
     TreeSet<String> names = new TreeSet<>();
-    for (List<Object> row : rows("SHOW FUNCTIONS LIKE 'euler_sketch_%'")) {
+    for (List<Object> row : rows("SHOW FUNCTIONS LIKE 'euler_%'")) {
       names.add((String) row.get(0));
     }
     assertEquals(
@@ -70,7 +75,11 @@ class EulerSketchTrinoTest {
             "euler_sketch_agg", "euler_sketch_merge_agg", "euler_sketch_merge",
             "euler_sketch_quantile", "euler_sketch_quantiles", "euler_sketch_count",
             "euler_sketch_accuracy", "euler_sketch_accuracy_level", "euler_sketch_to_text",
-            "euler_sketch_from_text")),
+            "euler_sketch_from_text", "euler_approx_percentile", "euler_approx_percentiles",
+            "euler_sketch_rank_bounds", "euler_sketch_count_between_bounds",
+            "euler_sketch_quantile_with_bounds", "euler_sketch_sum", "euler_sketch_mean",
+            "euler_sketch_sum_with_bounds", "euler_sketch_mean_with_bounds", "euler_sketch_subtract",
+            "euler_sketch_ab_mann_whitney", "euler_sketch_ab_threshold_test")),
         names);
   }
 
@@ -306,7 +315,109 @@ class EulerSketchTrinoTest {
     assertTrue(e.getMessage().endsWith("(incompatible_factors)"), e.getMessage());
   }
 
-  private static byte[] parse(String spacedHex) {
+// ------------------------------------------------------------------ the functions added for 0.1.0
+
+  @Test
+  void percentilesInOneCallMatchTheSketchFunctions() {
+    // Several groups over the cluster's workers, an integer column, a decimal q and a level.
+    List<List<Object>> groups = rows(
+        "SELECT regionkey, euler_approx_percentile(nationkey, 0.5),"
+            + " euler_sketch_quantile(euler_sketch_agg(nationkey), 0.5),"
+            + " euler_approx_percentiles(nationkey, ARRAY[0.1, 0.5, 0.99], 9),"
+            + " euler_sketch_quantiles(euler_sketch_agg(nationkey, 9), ARRAY[0.1, 0.5, 0.99]),"
+            + " euler_approx_percentile(nationkey, 1), typeof(euler_approx_percentile(nationkey, 0.5)),"
+            + " typeof(euler_approx_percentiles(nationkey, ARRAY[0.5]))"
+            + " FROM tpch.tiny.nation GROUP BY regionkey");
+    assertEquals(5, groups.size());
+    for (List<Object> group : groups) {
+      assertEquals(group.get(2), group.get(1), group.toString());
+      assertEquals(group.get(4), group.get(3), group.toString());
+      assertTrue((Double) group.get(5) >= (Double) group.get(1), group.toString());
+      assertEquals("double", group.get(6));
+      assertEquals("array(double)", group.get(7));
+    }
+    // As a window function, under a filter, and with nothing to count.
+    assertTrue(one("SELECT euler_approx_percentile(nationkey, 0.5) OVER () FROM tpch.tiny.nation LIMIT 1") != null);
+    assertEquals(
+        one("SELECT euler_sketch_quantile(euler_sketch_agg(nationkey), 0.5) FROM tpch.tiny.nation WHERE regionkey = 1"),
+        one("SELECT euler_approx_percentile(nationkey, 0.5) FILTER (WHERE regionkey = 1) FROM tpch.tiny.nation"));
+    assertTrue(one("SELECT euler_approx_percentiles(nationkey, ARRAY[0.5]) FROM tpch.tiny.nation WHERE regionkey > 99") == null);
+  }
+
+  @Test
+  void aQuantileColumnWhoseRowsAgreeIsAccepted() {
+    // The same allowance as for the level: the suite's percentile-error-q-column and
+    // percentiles-error-array-column cases, which Spark rejects.
+    String table = " FROM (VALUES (1e0, 5e-1, ARRAY[5e-1, 9e-1]), (2e0, 5e-1, ARRAY[5e-1, 9e-1])) AS t(x, q, qs)";
+    assertEquals(
+        one("SELECT euler_approx_percentile(x, 5e-1)" + table),
+        one("SELECT euler_approx_percentile(x, q)" + table));
+    assertEquals(
+        one("SELECT euler_approx_percentiles(x, ARRAY[5e-1, 9e-1])" + table),
+        one("SELECT euler_approx_percentiles(x, qs)" + table));
+    // Each group has its own q.
+    List<List<Object>> groups = rows(
+        "SELECT q, euler_approx_percentile(x, q) FROM (VALUES (1e0, 0e0), (2e0, 0e0), (3e0, 1e0), (4e0, 1e0))"
+            + " AS t(x, q) GROUP BY q");
+    assertEquals(2, groups.size());
+  }
+
+  @Test
+  void aQuantileThatChangesWithinAGroupFailsOnOneWorkerOrAcrossWorkers() {
+    assertTrue(failure("SELECT euler_approx_percentile(x, q) FROM (VALUES (1e0, 5e-1), (2e0, 9e-1)) AS t(x, q)")
+        .contains("(invalid_quantile)"));
+    assertTrue(failure("SELECT euler_approx_percentile(x, q) FROM (VALUES (1e0, 5e-1), (2e0, NULL)) AS t(x, q)")
+        .contains("(invalid_quantile)"));
+    assertTrue(failure(
+        "SELECT euler_approx_percentiles(x, q) FROM (VALUES (1e0, ARRAY[5e-1]), (2e0, ARRAY[5e-1, 5e-1])) AS t(x, q)")
+        .contains("(invalid_quantile)"));
+    // Rows that reach different workers disagree only when their partial states meet.
+    assertTrue(failure(
+        "SELECT euler_approx_percentile(nationkey, CAST(nationkey % 2 AS double)) FROM tpch.tiny.nation")
+        .contains("(invalid_quantile)"));
+    assertTrue(failure("SELECT euler_approx_percentile(x, 50) FROM (VALUES 1e0) AS t(x)")
+        .contains("(invalid_quantile)"));
+    assertTrue(failure("SELECT euler_approx_percentile(x, 0.5, 17) FROM (VALUES 1e0) AS t(x)")
+        .contains("euler_approx_percentile:"));
+  }
+
+  @Test
+  void resultsWithSeveralFieldsAreRowsWithTheSpecsNames() {
+    String sketch = EngineConformanceTest.sketchLiteral(WORKED_EXAMPLE);
+    assertEquals("row(lower double, upper double)",
+        typeOf("euler_sketch_rank_bounds(" + sketch + ", 1)"));
+    assertEquals("row(lower bigint, upper bigint)",
+        typeOf("euler_sketch_count_between_bounds(" + sketch + ", 1, 2)"));
+    assertEquals(
+        "row(value double, value_lower double, value_upper double, rank_lower double, rank_upper double)",
+        typeOf("euler_sketch_quantile_with_bounds(" + sketch + ", 0.5)"));
+    assertEquals("row(value double, lower double, upper double)",
+        typeOf("euler_sketch_sum_with_bounds(" + sketch + ")"));
+    assertEquals("row(value double, lower double, upper double)",
+        typeOf("euler_sketch_mean_with_bounds(" + sketch + ")"));
+    assertEquals(
+        "row(probability double, probability_lower double, probability_upper double, p_value double)",
+        typeOf("euler_sketch_ab_mann_whitney(" + sketch + ", " + sketch + ")"));
+    assertEquals("row(share_a double, share_b double, p_value double)",
+        typeOf("euler_sketch_ab_threshold_test(" + sketch + ", " + sketch + ", 1)"));
+    assertEquals("double", typeOf("euler_sketch_sum(" + sketch + ")"));
+    assertEquals("double", typeOf("euler_sketch_mean(" + sketch + ")"));
+    assertEquals("varbinary", typeOf("euler_sketch_subtract(" + sketch + ", " + sketch + ")"));
+
+    // Ordinary number literals, and fields read by name.
+    assertEquals(6L, one("SELECT euler_sketch_count_between_bounds(" + sketch + ", NULL, 1.02).upper"));
+    assertEquals(
+        one("SELECT euler_sketch_quantile(" + sketch + ", 0.5)"),
+        one("SELECT euler_sketch_quantile_with_bounds(" + sketch + ", 0.5).value"));
+    assertEquals(1.0, one("SELECT euler_sketch_ab_mann_whitney(" + sketch + ", " + sketch + ").p_value"));
+    assertEquals(0L, one("SELECT euler_sketch_count(euler_sketch_subtract(" + sketch + ", " + sketch + "))"));
+    assertTrue(failure("SELECT euler_sketch_count_between_bounds(" + sketch + ", 2, 1)").contains("(invalid_range)"));
+    assertTrue(failure("SELECT euler_sketch_rank_bounds(" + sketch + ", nan())").contains("(invalid_value)"));
+    assertTrue(failure("SELECT euler_sketch_subtract(from_hex('010010'), " + sketch + ")")
+        .contains("(negative_count)"));
+  }
+
+    private static byte[] parse(String spacedHex) {
     String[] parts = spacedHex.split(" ");
     byte[] out = new byte[parts.length];
     for (int i = 0; i < parts.length; i++) {

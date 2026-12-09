@@ -64,7 +64,7 @@ final class TrinoTestCluster {
     for (Throwable t = e; t != null; t = t.getCause()) {
       if (t.getMessage() != null) {
         Matcher m = CODE.matcher(t.getMessage());
-        if (m.find() && t.getMessage().contains("euler_sketch_")) {
+        if (m.find() && (t.getMessage().contains("euler_sketch_") || t.getMessage().contains("euler_approx_"))) {
           return m.group(1);
         }
       }

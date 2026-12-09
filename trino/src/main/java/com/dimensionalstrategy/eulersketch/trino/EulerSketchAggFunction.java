@@ -46,37 +46,37 @@ public final class EulerSketchAggFunction {
   @InputFunction
   public static void tinyint(
       @AggregationState BuildState state, @SqlType(StandardTypes.TINYINT) long value) {
-    addLong(state, LadderEulerSketch.DEFAULT_ACCURACY_LEVEL, value);
+    addLong(NAME, state, LadderEulerSketch.DEFAULT_ACCURACY_LEVEL, value);
   }
 
   @InputFunction
   public static void smallint(
       @AggregationState BuildState state, @SqlType(StandardTypes.SMALLINT) long value) {
-    addLong(state, LadderEulerSketch.DEFAULT_ACCURACY_LEVEL, value);
+    addLong(NAME, state, LadderEulerSketch.DEFAULT_ACCURACY_LEVEL, value);
   }
 
   @InputFunction
   public static void integer(
       @AggregationState BuildState state, @SqlType(StandardTypes.INTEGER) long value) {
-    addLong(state, LadderEulerSketch.DEFAULT_ACCURACY_LEVEL, value);
+    addLong(NAME, state, LadderEulerSketch.DEFAULT_ACCURACY_LEVEL, value);
   }
 
   @InputFunction
   public static void bigint(
       @AggregationState BuildState state, @SqlType(StandardTypes.BIGINT) long value) {
-    addLong(state, LadderEulerSketch.DEFAULT_ACCURACY_LEVEL, value);
+    addLong(NAME, state, LadderEulerSketch.DEFAULT_ACCURACY_LEVEL, value);
   }
 
   @InputFunction
   public static void real(
       @AggregationState BuildState state, @SqlType(StandardTypes.REAL) long value) {
-    addDouble(state, LadderEulerSketch.DEFAULT_ACCURACY_LEVEL, realOf(value));
+    addDouble(NAME, state, LadderEulerSketch.DEFAULT_ACCURACY_LEVEL, realOf(value));
   }
 
   @InputFunction
   public static void doublePrecision(
       @AggregationState BuildState state, @SqlType(StandardTypes.DOUBLE) double value) {
-    addDouble(state, LadderEulerSketch.DEFAULT_ACCURACY_LEVEL, value);
+    addDouble(NAME, state, LadderEulerSketch.DEFAULT_ACCURACY_LEVEL, value);
   }
 
   @InputFunction
@@ -85,7 +85,7 @@ public final class EulerSketchAggFunction {
       @TypeParameter("decimal(p,s)") Type type,
       @AggregationState BuildState state,
       @SqlType("decimal(p,s)") long value) {
-    addDecimal(state, LadderEulerSketch.DEFAULT_ACCURACY_LEVEL, BigInteger.valueOf(value), type);
+    addDecimal(NAME, state, LadderEulerSketch.DEFAULT_ACCURACY_LEVEL, BigInteger.valueOf(value), type);
   }
 
   @InputFunction
@@ -94,7 +94,7 @@ public final class EulerSketchAggFunction {
       @TypeParameter("decimal(p,s)") Type type,
       @AggregationState BuildState state,
       @SqlType("decimal(p,s)") Int128 value) {
-    addDecimal(state, LadderEulerSketch.DEFAULT_ACCURACY_LEVEL, value.toBigInteger(), type);
+    addDecimal(NAME, state, LadderEulerSketch.DEFAULT_ACCURACY_LEVEL, value.toBigInteger(), type);
   }
 
   // ------------------------------------------------------------------ combine and output
@@ -102,6 +102,11 @@ public final class EulerSketchAggFunction {
   @CombineFunction
   public static void combine(
       @AggregationState BuildState state, @AggregationState BuildState other) {
+    combine(NAME, state, other);
+  }
+
+  static void combine(
+      String name, SketchStates.Slot<LadderEulerSketch> state, SketchStates.Slot<LadderEulerSketch> other) {
     LadderEulerSketch from = other.get();
     if (from == null) {
       return;
@@ -113,10 +118,10 @@ public final class EulerSketchAggFunction {
       return;
     }
     if (into.scalingFactor() != from.scalingFactor()) {
-      throw levelVaries(into.accuracyLevel().getAsInt(), from.accuracyLevel().getAsInt());
+      throw levelVaries(name, into.accuracyLevel().getAsInt(), from.accuracyLevel().getAsInt());
     }
     long before = SketchStates.sizeOf(into);
-    SketchOps.merge(NAME, into, from);
+    SketchOps.merge(name, into, from);
     state.addMemory(SketchStates.sizeOf(into) - before);
   }
 
@@ -138,60 +143,64 @@ public final class EulerSketchAggFunction {
     return Float.intBitsToFloat((int) value);
   }
 
-  static int levelAt(ValueBlock level, int position) {
+  static int levelAt(String name, ValueBlock level, int position) {
     if (level.isNull(position)) {
-      throw invalidLevel("got NULL");
+      throw invalidLevel(name, "got NULL");
     }
     int value = INTEGER.getInt(level, position);
     if (value < LadderEulerSketch.MIN_ACCURACY_LEVEL || value > LadderEulerSketch.MAX_ACCURACY_LEVEL) {
-      throw invalidLevel("got " + value);
+      throw invalidLevel(name, "got " + value);
     }
     return value;
   }
 
   /** The group's sketch, created at the first value's level; a later level must match it. */
-  private static LadderEulerSketch sketch(BuildState state, int level) {
+  private static LadderEulerSketch sketch(
+      String name, SketchStates.Slot<LadderEulerSketch> state, int level) {
     LadderEulerSketch sketch = state.get();
     if (sketch == null) {
       sketch = LadderEulerSketch.ofAccuracyLevel(level);
       state.set(sketch);
       state.addMemory(SketchStates.sizeOf(sketch));
     } else if (sketch.scalingFactor() != LadderEulerSketch.scalingFactorOfLevel(level)) {
-      throw levelVaries(sketch.accuracyLevel().getAsInt(), level);
+      throw levelVaries(name, sketch.accuracyLevel().getAsInt(), level);
     }
     return sketch;
   }
 
-  static void addLong(BuildState state, int level, long value) {
-    LadderEulerSketch sketch = sketch(state, level);
+  static void addLong(
+      String name, SketchStates.Slot<LadderEulerSketch> state, int level, long value) {
+    LadderEulerSketch sketch = sketch(name, state, level);
     int before = sketch.bucketCount();
     sketch.addLong(value);
     grew(state, sketch, before);
   }
 
-  static void addDouble(BuildState state, int level, double value) {
-    LadderEulerSketch sketch = sketch(state, level);
+  static void addDouble(
+      String name, SketchStates.Slot<LadderEulerSketch> state, int level, double value) {
+    LadderEulerSketch sketch = sketch(name, state, level);
     int before = sketch.bucketCount();
     sketch.add(value);
     grew(state, sketch, before);
   }
 
-  static void addDecimal(BuildState state, int level, BigInteger unscaled, Type type) {
-    LadderEulerSketch sketch = sketch(state, level);
+  static void addDecimal(
+      String name, SketchStates.Slot<LadderEulerSketch> state, int level, BigInteger unscaled, Type type) {
+    LadderEulerSketch sketch = sketch(name, state, level);
     int before = sketch.bucketCount();
     sketch.addDecimal(unscaled, ((DecimalType) type).getScale());
     grew(state, sketch, before);
   }
 
-  private static void grew(BuildState state, LadderEulerSketch sketch, int bucketsBefore) {
+  private static void grew(SketchStates.Slot<LadderEulerSketch> state, LadderEulerSketch sketch, int bucketsBefore) {
     if (sketch.bucketCount() != bucketsBefore) {
       state.addMemory(SketchStates.BYTES_PER_BUCKET * (sketch.bucketCount() - bucketsBefore));
     }
   }
 
-  private static RuntimeException invalidLevel(String problem) {
+  private static RuntimeException invalidLevel(String name, String problem) {
     return SketchOps.error(
-        NAME,
+        name,
         "invalid_accuracy_level",
         "accuracy_level must be one whole number from 1 to 16, " + problem
             + ". It is an accuracy level, not a scaling factor: level 5 is about 1% and level 16"
@@ -199,7 +208,7 @@ public final class EulerSketchAggFunction {
         null);
   }
 
-  private static RuntimeException levelVaries(int one, int other) {
-    return invalidLevel("the same for every row: got " + one + " and " + other);
+  private static RuntimeException levelVaries(String name, int one, int other) {
+    return invalidLevel(name, "the same for every row: got " + one + " and " + other);
   }
 }
