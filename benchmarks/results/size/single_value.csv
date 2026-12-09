@@ -1,0 +1,17 @@
+dataset,size,level,alpha,eulersketch_bytes,eulersketch_zstd_bytes,java_core_rewrites_identical_bytes,ddsketch_protobuf_bytes,ddsketch_protobuf_zstd_bytes,ddsketch_compact_bytes,ddsketch_compact_zstd_bytes
+single_value,1,1,0.15864850429749888,6,15,true,29,38,21,30
+single_value,1,2,0.07982976911113138,6,15,true,29,38,21,30
+single_value,1,3,0.03997868031116361,6,15,true,29,38,21,30
+single_value,1,4,0.019997333759930926,6,15,true,29,38,21,30
+single_value,1,5,0.009999666679999443,7,16,true,30,39,22,31
+single_value,1,6,0.004999958333749942,7,16,true,30,39,22,31
+single_value,1,7,0.002499994791679636,7,16,true,30,39,22,31
+single_value,1,8,0.0012499993489587904,8,17,true,30,39,22,31
+single_value,1,9,6.24999918619832E-4,8,17,true,30,39,22,31
+single_value,1,10,3.1249998982743496E-4,8,17,true,30,39,22,31
+single_value,1,11,1.5624999872842124E-4,8,17,true,30,39,22,31
+single_value,1,12,7.81249998410041E-5,9,18,true,31,40,23,32
+single_value,1,13,3.9062499980177505E-5,9,18,true,31,40,23,32
+single_value,1,14,1.9531249997545726E-5,9,18,true,31,40,23,32
+single_value,1,15,9.765624999674946E-6,10,19,true,31,40,23,32
+single_value,1,16,4.882812499949665E-6,10,19,true,31,40,23,32

@@ -1,0 +1,2 @@
+dataset,version,size,sha256,sum,sum_abs,mean,sd,min,max,zero_share,negative_share,tie_share,distinct,sd_ln_abs,log10_dynamic_range,p1,p10,p50,p90,p99,p99.9
+single_value,1,1,855a665c4b1b03f8f33870821e052b61016722376988fbaa6e6c3399dbf3271f,12.5,12.5,12.5,0.0,12.5,12.5,0.0,0.0,0.0,1,0.0,0.0,12.5,12.5,12.5,12.5,12.5,12.5

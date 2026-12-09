@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 378" width="760" height="378" role="img" font-family="Helvetica, Arial, sans-serif">
+<title>price_points</title>
+<desc>Distribution of price_points over 100,000,000 values from 4.99 to 100. Spikes: 9.99 (25%), 4.99 (22%), 15 (18%), 20 (15%), 30 (10%). Exact quantiles: p1 4.99, p10 4.99, p50 15, p90 50, p99 100, p99.9 100.</desc>
+<rect width="760" height="378" fill="#ffffff"/>
+<text x="56" y="16" font-size="13" fill="#191919" text-anchor="start" font-weight="bold">price_points</text>
+<text x="56" y="29" font-size="10.5" fill="#666666" text-anchor="start">100,000,000 values</text>
+<line x1="233.33" y1="34" x2="233.33" y2="184" stroke="#e4e4e4" stroke-width="1"/>
+<line x1="233.33" y1="218" x2="233.33" y2="338" stroke="#e4e4e4" stroke-width="1"/>
+<text x="233.33" y="352" font-size="11" fill="#666666" text-anchor="middle">10</text>
+<line x1="740" y1="34" x2="740" y2="184" stroke="#e4e4e4" stroke-width="1"/>
+<line x1="740" y1="218" x2="740" y2="338" stroke="#e4e4e4" stroke-width="1"/>
+<text x="740" y="352" font-size="11" fill="#666666" text-anchor="middle">100</text>
+<text x="398" y="368" font-size="11" fill="#666666" text-anchor="middle">value (log scale, 20 bins per decade)</text>
+<line x1="56" y1="184" x2="740" y2="184" stroke="#666666" stroke-width="1"/>
+<text x="50" y="48" font-size="11" fill="#666666" text-anchor="end">1e-06%</text>
+<text x="50" y="184" font-size="11" fill="#666666" text-anchor="end">0</text>
+<text transform="rotate(-90 12 109)" x="12" y="109" font-size="11" fill="#666666" text-anchor="middle">share per bin</text>
+<line x1="80.37" y1="184" x2="80.37" y2="74.9" stroke="#f47230" stroke-width="2"/>
+<circle cx="80.37" cy="74.9" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<text x="80.37" y="67.9" font-size="9.5" fill="#191919" text-anchor="middle">4.99: 22%</text>
+<line x1="233.11" y1="184" x2="233.11" y2="60" stroke="#f47230" stroke-width="2"/>
+<circle cx="233.11" cy="60" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<text x="233.11" y="53" font-size="9.5" fill="#191919" text-anchor="middle">9.99: 25%</text>
+<line x1="322.41" y1="184" x2="322.41" y2="94.72" stroke="#f47230" stroke-width="2"/>
+<circle cx="322.41" cy="94.72" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<text x="322.41" y="87.72" font-size="9.5" fill="#191919" text-anchor="middle">15: 18%</text>
+<line x1="385.75" y1="184" x2="385.75" y2="109.56" stroke="#f47230" stroke-width="2"/>
+<circle cx="385.75" cy="109.56" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<text x="385.75" y="102.56" font-size="9.5" fill="#191919" text-anchor="middle">20: 15%</text>
+<line x1="475" y1="184" x2="475" y2="134.38" stroke="#f47230" stroke-width="2"/>
+<circle cx="475" cy="134.38" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<text x="475" y="127.38" font-size="9.5" fill="#191919" text-anchor="middle">30: 10%</text>
+<line x1="587.43" y1="184" x2="587.43" y2="154.24" stroke="#f47230" stroke-width="2"/>
+<circle cx="587.43" cy="154.24" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<text x="587.43" y="147.24" font-size="9.5" fill="#191919" text-anchor="middle">50: 6.0%</text>
+<line x1="739.98" y1="184" x2="739.98" y2="164.16" stroke="#f47230" stroke-width="2"/>
+<circle cx="739.98" cy="164.16" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<text x="739.98" y="157.16" font-size="9.5" fill="#191919" text-anchor="end">100: 4.0%</text>
+<line x1="56" y1="338" x2="740" y2="338" stroke="#666666" stroke-width="1"/>
+<text x="50" y="342" font-size="11" fill="#666666" text-anchor="end">0%</text>
+<line x1="56" y1="278" x2="740" y2="278" stroke="#e4e4e4" stroke-width="1"/>
+<text x="50" y="282" font-size="11" fill="#666666" text-anchor="end">50%</text>
+<line x1="56" y1="218" x2="740" y2="218" stroke="#e4e4e4" stroke-width="1"/>
+<text x="50" y="222" font-size="11" fill="#666666" text-anchor="end">100%</text>
+<text transform="rotate(-90 12 278)" x="12" y="278" font-size="11" fill="#666666" text-anchor="middle">cumulative share</text>
+<path d="M56 338 L81.33 338 L81.33 311.61 L106.67 311.61 L106.67 311.61 L132 311.61 L132 311.61 L157.33 311.61 L157.33 311.61 L182.67 311.61 L182.67 311.61 L208 311.61 L208 311.61 L233.33 311.61 L233.33 281.61 L258.67 281.61 L258.67 281.61 L284 281.61 L284 281.61 L309.33 281.61 L309.33 281.61 L334.67 281.61 L334.67 260.01 L360 260.01 L360 260.01 L385.33 260.01 L385.33 260.01 L410.67 260.01 L410.67 242 L436 242 L436 242 L461.33 242 L461.33 242 L486.67 242 L486.67 230 L512 230 L512 230 L537.33 230 L537.33 230 L562.67 230 L562.67 230 L588 230 L588 222.8 L613.33 222.8 L613.33 222.8 L638.67 222.8 L638.67 222.8 L664 222.8 L664 222.8 L689.33 222.8 L689.33 222.8 L714.67 222.8 L714.67 222.8 L740 222.8 L740 218" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round"/>
+<line x1="80.37" y1="34" x2="80.37" y2="338" stroke="#191919" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.55"/>
+<text x="80.37" y="196" font-size="9.5" fill="#191919" text-anchor="middle">p1</text>
+<line x1="80.37" y1="34" x2="80.37" y2="338" stroke="#191919" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.55"/>
+<text x="80.37" y="206" font-size="9.5" fill="#191919" text-anchor="middle">p10</text>
+<line x1="322.41" y1="34" x2="322.41" y2="338" stroke="#191919" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.55"/>
+<text x="322.41" y="196" font-size="9.5" fill="#191919" text-anchor="middle">p50</text>
+<line x1="587.43" y1="34" x2="587.43" y2="338" stroke="#191919" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.55"/>
+<text x="587.43" y="196" font-size="9.5" fill="#191919" text-anchor="middle">p90</text>
+<line x1="739.98" y1="34" x2="739.98" y2="338" stroke="#191919" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.55"/>
+<text x="739.98" y="196" font-size="9.5" fill="#191919" text-anchor="middle">p99</text>
+<line x1="739.98" y1="34" x2="739.98" y2="338" stroke="#191919" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.55"/>
+<text x="739.98" y="206" font-size="9.5" fill="#191919" text-anchor="middle">p99.9</text>
+</svg>

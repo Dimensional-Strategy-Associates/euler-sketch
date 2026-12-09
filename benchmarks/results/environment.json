@@ -1,0 +1,16 @@
+{
+  "eulersketch_version": "0.1.0 (unreleased)",
+  "eulersketch_commit": "e5a665555e627a47d3a5f0183c490bf80b8bd579",
+  "run_date": "2026-12-09",
+  "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+  "python": "3.13.18",
+  "os": "Linux-6.18.44-fc-v1422-x86_64-with-glibc2.39",
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+  "cores": 4,
+  "memory": "16 GB",
+  "java": "25.0.5.1",
+  "sketches-java": "0.8.3",
+  "datasketches-java": "9.1.0",
+  "t-digest": "3.3",
+  "zstd-jni": "1.5.7-6"
+}

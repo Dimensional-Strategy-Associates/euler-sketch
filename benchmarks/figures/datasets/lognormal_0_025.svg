@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 378" width="760" height="378" role="img" font-family="Helvetica, Arial, sans-serif">
+<title>lognormal_0_025</title>
+<desc>Distribution of lognormal_0_025 over 100,000,000 values from 0.239 to 4.09. Exact quantiles: p1 0.559, p10 0.726, p50 1, p90 1.38, p99 1.79, p99.9 2.17.</desc>
+<rect width="760" height="378" fill="#ffffff"/>
+<text x="56" y="16" font-size="13" fill="#191919" text-anchor="start" font-weight="bold">lognormal_0_025</text>
+<text x="56" y="29" font-size="10.5" fill="#666666" text-anchor="start">100,000,000 values</text>
+<line x1="398" y1="34" x2="398" y2="184" stroke="#e4e4e4" stroke-width="1"/>
+<line x1="398" y1="218" x2="398" y2="338" stroke="#e4e4e4" stroke-width="1"/>
+<text x="398" y="352" font-size="11" fill="#666666" text-anchor="middle">1</text>
+<text x="398" y="368" font-size="11" fill="#666666" text-anchor="middle">value (log scale, 20 bins per decade)</text>
+<path d="M56 184 L56 184 L82.31 184 L82.31 184 L108.62 184 L108.62 184 L134.92 184 L134.92 183.99 L161.23 183.99 L161.23 183.93 L187.54 183.93 L187.54 183.6 L213.85 183.6 L213.85 182.3 L240.15 182.3 L240.15 178.03 L266.46 178.03 L266.46 167.09 L292.77 167.09 L292.77 145.06 L319.08 145.06 L319.08 111.27 L345.38 111.27 L345.38 73.62 L371.69 73.62 L371.69 48.1 L398 48.1 L398 48 L424.31 48 L424.31 73.65 L450.62 73.65 L450.62 111.24 L476.92 111.24 L476.92 145.07 L503.23 145.07 L503.23 167.07 L529.54 167.07 L529.54 178.04 L555.85 178.04 L555.85 182.29 L582.15 182.29 L582.15 183.6 L608.46 183.6 L608.46 183.93 L634.77 183.93 L634.77 183.99 L661.08 183.99 L661.08 184 L687.38 184 L687.38 184 L713.69 184 L713.69 184 L740 184 L740 184 Z" fill="#257de0" stroke="none" stroke-width="1" stroke-linejoin="round" fill-opacity="0.75"/>
+<line x1="56" y1="184" x2="740" y2="184" stroke="#666666" stroke-width="1"/>
+<text x="50" y="48" font-size="11" fill="#666666" text-anchor="end">18%</text>
+<text x="50" y="184" font-size="11" fill="#666666" text-anchor="end">0</text>
+<text transform="rotate(-90 12 109)" x="12" y="109" font-size="11" fill="#666666" text-anchor="middle">share per bin</text>
+<line x1="56" y1="338" x2="740" y2="338" stroke="#666666" stroke-width="1"/>
+<text x="50" y="342" font-size="11" fill="#666666" text-anchor="end">0%</text>
+<line x1="56" y1="278" x2="740" y2="278" stroke="#e4e4e4" stroke-width="1"/>
+<text x="50" y="282" font-size="11" fill="#666666" text-anchor="end">50%</text>
+<line x1="56" y1="218" x2="740" y2="218" stroke="#e4e4e4" stroke-width="1"/>
+<text x="50" y="222" font-size="11" fill="#666666" text-anchor="end">100%</text>
+<text transform="rotate(-90 12 278)" x="12" y="278" font-size="11" fill="#666666" text-anchor="middle">cumulative share</text>
+<path d="M56 338 L82.31 338 L82.31 338 L108.62 338 L108.62 338 L134.92 338 L134.92 338 L161.23 338 L161.23 338 L187.54 338 L187.54 337.99 L213.85 337.99 L213.85 337.92 L240.15 337.92 L240.15 337.66 L266.46 337.66 L266.46 336.72 L292.77 336.72 L292.77 334.07 L319.08 334.07 L319.08 327.97 L345.38 327.97 L345.38 316.58 L371.69 316.58 L371.69 299.29 L398 299.29 L398 278.01 L424.31 278.01 L424.31 256.71 L450.62 256.71 L450.62 239.42 L476.92 239.42 L476.92 228.03 L503.23 228.03 L503.23 221.93 L529.54 221.93 L529.54 219.28 L555.85 219.28 L555.85 218.34 L582.15 218.34 L582.15 218.08 L608.46 218.08 L608.46 218.01 L634.77 218.01 L634.77 218 L661.08 218 L661.08 218 L687.38 218 L687.38 218 L713.69 218 L713.69 218 L740 218 L740 218" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round"/>
+<line x1="265.11" y1="34" x2="265.11" y2="338" stroke="#191919" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.55"/>
+<text x="265.11" y="196" font-size="9.5" fill="#191919" text-anchor="middle">p1</text>
+<line x1="324.79" y1="34" x2="324.79" y2="338" stroke="#191919" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.55"/>
+<text x="324.79" y="196" font-size="9.5" fill="#191919" text-anchor="middle">p10</text>
+<line x1="398.01" y1="34" x2="398.01" y2="338" stroke="#191919" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.55"/>
+<text x="398.01" y="196" font-size="9.5" fill="#191919" text-anchor="middle">p50</text>
+<line x1="471.21" y1="34" x2="471.21" y2="338" stroke="#191919" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.55"/>
+<text x="471.21" y="196" font-size="9.5" fill="#191919" text-anchor="middle">p90</text>
+<line x1="530.89" y1="34" x2="530.89" y2="338" stroke="#191919" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.55"/>
+<text x="530.89" y="196" font-size="9.5" fill="#191919" text-anchor="middle">p99</text>
+<line x1="574.51" y1="34" x2="574.51" y2="338" stroke="#191919" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.55"/>
+<text x="574.51" y="196" font-size="9.5" fill="#191919" text-anchor="middle">p99.9</text>
+</svg>

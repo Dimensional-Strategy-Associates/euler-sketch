@@ -1,0 +1,25 @@
+[package]
+name = "eulersketch-benchmarks"
+version = "0.1.0"
+edition = "2021"
+description = "The public EulerSketch benchmark: datasets, ground truth and measurements"
+license = "Apache-2.0"
+# The benchmark is never published. It is kept apart from the released crate in ../rust.
+publish = false
+
+# The released crate is the only dependency. The random-number generator, the distributions,
+# SHA-256 and the exact summation are written here, so a dataset is the same bits on every
+# platform and with every compiler version.
+[dependencies]
+eulersketch = { path = "../rust" }
+
+[[bin]]
+name = "esbench"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = 3
+debug = false
+
+[lints.rust]
+unsafe_code = "forbid"

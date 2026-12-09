@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 378" width="760" height="378" role="img" font-family="Helvetica, Arial, sans-serif">
+<title>pareto_3</title>
+<desc>Distribution of pareto_3 over 100,000,000 values from 1 to 688. Exact quantiles: p1 1, p10 1.04, p50 1.26, p90 2.15, p99 4.64, p99.9 10.</desc>
+<rect width="760" height="378" fill="#ffffff"/>
+<text x="56" y="16" font-size="13" fill="#191919" text-anchor="start" font-weight="bold">pareto_3</text>
+<text x="56" y="29" font-size="10.5" fill="#666666" text-anchor="start">100,000,000 values</text>
+<line x1="56" y1="34" x2="56" y2="184" stroke="#e4e4e4" stroke-width="1"/>
+<line x1="56" y1="218" x2="56" y2="338" stroke="#e4e4e4" stroke-width="1"/>
+<text x="56" y="352" font-size="11" fill="#666666" text-anchor="middle">1</text>
+<line x1="296" y1="34" x2="296" y2="184" stroke="#e4e4e4" stroke-width="1"/>
+<line x1="296" y1="218" x2="296" y2="338" stroke="#e4e4e4" stroke-width="1"/>
+<text x="296" y="352" font-size="11" fill="#666666" text-anchor="middle">10</text>
+<line x1="536" y1="34" x2="536" y2="184" stroke="#e4e4e4" stroke-width="1"/>
+<line x1="536" y1="218" x2="536" y2="338" stroke="#e4e4e4" stroke-width="1"/>
+<text x="536" y="352" font-size="11" fill="#666666" text-anchor="middle">100</text>
+<text x="398" y="368" font-size="11" fill="#666666" text-anchor="middle">value (log scale, 20 bins per decade)</text>
+<path d="M56 184 L56 48 L68 48 L68 87.67 L80 87.67 L80 115.84 L92 115.84 L92 135.72 L104 135.72 L104 149.84 L116 149.84 L116 159.82 L128 159.82 L128 166.88 L140 166.88 L140 171.87 L152 171.87 L152 175.41 L164 175.41 L164 177.93 L176 177.93 L176 179.7 L188 179.7 L188 180.95 L200 180.95 L200 181.84 L212 181.84 L212 182.48 L224 182.48 L224 182.92 L236 182.92 L236 183.24 L248 183.24 L248 183.46 L260 183.46 L260 183.62 L272 183.62 L272 183.73 L284 183.73 L284 183.81 L296 183.81 L296 183.86 L308 183.86 L308 183.9 L320 183.9 L320 183.93 L332 183.93 L332 183.95 L344 183.95 L344 183.97 L356 183.97 L356 183.98 L368 183.98 L368 183.98 L380 183.98 L380 183.99 L392 183.99 L392 183.99 L404 183.99 L404 183.99 L416 183.99 L416 184 L428 184 L428 184 L440 184 L440 184 L452 184 L452 184 L464 184 L464 184 L476 184 L476 184 L488 184 L488 184 L500 184 L500 184 L512 184 L512 184 L524 184 L524 184 L536 184 L536 184 L548 184 L548 184 L560 184 L560 184 L572 184 L572 184 L584 184 L584 184 L596 184 L596 184 L608 184 L608 184 L620 184 L620 184 L632 184 L632 184 L644 184 L644 184 L656 184 L656 184 L668 184 L668 184 L680 184 L680 184 L692 184 L692 184 L704 184 L704 184 L716 184 L716 184 L728 184 L728 184 L740 184 L740 184 Z" fill="#257de0" stroke="none" stroke-width="1" stroke-linejoin="round" fill-opacity="0.75"/>
+<line x1="56" y1="184" x2="740" y2="184" stroke="#666666" stroke-width="1"/>
+<text x="50" y="48" font-size="11" fill="#666666" text-anchor="end">29%</text>
+<text x="50" y="184" font-size="11" fill="#666666" text-anchor="end">0</text>
+<text transform="rotate(-90 12 109)" x="12" y="109" font-size="11" fill="#666666" text-anchor="middle">share per bin</text>
+<line x1="56" y1="338" x2="740" y2="338" stroke="#666666" stroke-width="1"/>
+<text x="50" y="342" font-size="11" fill="#666666" text-anchor="end">0%</text>
+<line x1="56" y1="278" x2="740" y2="278" stroke="#e4e4e4" stroke-width="1"/>
+<text x="50" y="282" font-size="11" fill="#666666" text-anchor="end">50%</text>
+<line x1="56" y1="218" x2="740" y2="218" stroke="#e4e4e4" stroke-width="1"/>
+<text x="50" y="222" font-size="11" fill="#666666" text-anchor="end">100%</text>
+<text transform="rotate(-90 12 278)" x="12" y="278" font-size="11" fill="#666666" text-anchor="middle">cumulative share</text>
+<path d="M56 338 L68 338 L68 302.96 L80 302.96 L80 278.14 L92 278.14 L92 260.58 L104 260.58 L104 248.14 L116 248.14 L116 239.34 L128 239.34 L128 233.11 L140 233.11 L140 228.7 L152 228.7 L152 225.57 L164 225.57 L164 223.36 L176 223.36 L176 221.8 L188 221.8 L188 220.69 L200 220.69 L200 219.9 L212 219.9 L212 219.35 L224 219.35 L224 218.95 L236 218.95 L236 218.68 L248 218.68 L248 218.48 L260 218.48 L260 218.34 L272 218.34 L272 218.24 L284 218.24 L284 218.17 L296 218.17 L296 218.12 L308 218.12 L308 218.09 L320 218.09 L320 218.06 L332 218.06 L332 218.04 L344 218.04 L344 218.03 L356 218.03 L356 218.02 L368 218.02 L368 218.02 L380 218.02 L380 218.01 L392 218.01 L392 218.01 L404 218.01 L404 218.01 L416 218.01 L416 218 L428 218 L428 218 L440 218 L440 218 L452 218 L452 218 L464 218 L464 218 L476 218 L476 218 L488 218 L488 218 L500 218 L500 218 L512 218 L512 218 L524 218 L524 218 L536 218 L536 218 L548 218 L548 218 L560 218 L560 218 L572 218 L572 218 L584 218 L584 218 L596 218 L596 218 L608 218 L608 218 L620 218 L620 218 L632 218 L632 218 L644 218 L644 218 L656 218 L656 218 L668 218 L668 218 L680 218 L680 218 L692 218 L692 218 L704 218 L704 218 L716 218 L716 218 L728 218 L728 218 L740 218 L740 218" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round"/>
+<line x1="56.35" y1="34" x2="56.35" y2="338" stroke="#191919" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.55"/>
+<text x="56.35" y="196" font-size="9.5" fill="#191919" text-anchor="middle">p1</text>
+<line x1="59.66" y1="34" x2="59.66" y2="338" stroke="#191919" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.55"/>
+<text x="59.66" y="206" font-size="9.5" fill="#191919" text-anchor="middle">p10</text>
+<line x1="80.08" y1="34" x2="80.08" y2="338" stroke="#191919" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.55"/>
+<text x="80.08" y="216" font-size="9.5" fill="#191919" text-anchor="middle">p50</text>
+<line x1="136.01" y1="34" x2="136.01" y2="338" stroke="#191919" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.55"/>
+<text x="136.01" y="196" font-size="9.5" fill="#191919" text-anchor="middle">p90</text>
+<line x1="216.01" y1="34" x2="216.01" y2="338" stroke="#191919" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.55"/>
+<text x="216.01" y="196" font-size="9.5" fill="#191919" text-anchor="middle">p99</text>
+<line x1="296.16" y1="34" x2="296.16" y2="338" stroke="#191919" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.55"/>
+<text x="296.16" y="196" font-size="9.5" fill="#191919" text-anchor="middle">p99.9</text>
+</svg>

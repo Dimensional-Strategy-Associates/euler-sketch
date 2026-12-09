@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 378" width="760" height="378" role="img" font-family="Helvetica, Arial, sans-serif">
+<title>category_codes</title>
+<desc>Distribution of category_codes over 100,000,000 values from 1 to 12. Spikes: 1 (32%), 2 (16%), 3 (11%), 4 (8.1%), 5 (6.4%). Exact quantiles: p1 1, p10 1, p50 3, p90 9, p99 12, p99.9 12.</desc>
+<rect width="760" height="378" fill="#ffffff"/>
+<text x="56" y="16" font-size="13" fill="#191919" text-anchor="start" font-weight="bold">category_codes</text>
+<text x="56" y="29" font-size="10.5" fill="#666666" text-anchor="start">100,000,000 values</text>
+<line x1="56" y1="34" x2="56" y2="184" stroke="#e4e4e4" stroke-width="1"/>
+<line x1="56" y1="218" x2="56" y2="338" stroke="#e4e4e4" stroke-width="1"/>
+<text x="56" y="352" font-size="11" fill="#666666" text-anchor="middle">1</text>
+<line x1="677.82" y1="34" x2="677.82" y2="184" stroke="#e4e4e4" stroke-width="1"/>
+<line x1="677.82" y1="218" x2="677.82" y2="338" stroke="#e4e4e4" stroke-width="1"/>
+<text x="677.82" y="352" font-size="11" fill="#666666" text-anchor="middle">10</text>
+<text x="398" y="368" font-size="11" fill="#666666" text-anchor="middle">value (log scale, 20 bins per decade)</text>
+<line x1="56" y1="184" x2="740" y2="184" stroke="#666666" stroke-width="1"/>
+<text x="50" y="48" font-size="11" fill="#666666" text-anchor="end">1e-06%</text>
+<text x="50" y="184" font-size="11" fill="#666666" text-anchor="end">0</text>
+<text transform="rotate(-90 12 109)" x="12" y="109" font-size="11" fill="#666666" text-anchor="middle">share per bin</text>
+<line x1="56" y1="184" x2="56" y2="60" stroke="#f47230" stroke-width="2"/>
+<circle cx="56" cy="60" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<text x="56" y="53" font-size="9.5" fill="#191919" text-anchor="start">1: 32%</text>
+<line x1="243.19" y1="184" x2="243.19" y2="121.98" stroke="#f47230" stroke-width="2"/>
+<circle cx="243.19" cy="121.98" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<text x="243.19" y="114.98" font-size="9.5" fill="#191919" text-anchor="middle">2: 16%</text>
+<line x1="352.68" y1="184" x2="352.68" y2="142.68" stroke="#f47230" stroke-width="2"/>
+<circle cx="352.68" cy="142.68" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<text x="352.68" y="135.68" font-size="9.5" fill="#191919" text-anchor="middle">3: 11%</text>
+<line x1="430.37" y1="184" x2="430.37" y2="152.99" stroke="#f47230" stroke-width="2"/>
+<circle cx="430.37" cy="152.99" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<text x="430.37" y="145.99" font-size="9.5" fill="#191919" text-anchor="middle">4: 8.1%</text>
+<line x1="490.63" y1="184" x2="490.63" y2="159.19" stroke="#f47230" stroke-width="2"/>
+<circle cx="490.63" cy="159.19" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<text x="490.63" y="152.19" font-size="9.5" fill="#191919" text-anchor="middle">5: 6.4%</text>
+<line x1="539.87" y1="184" x2="539.87" y2="163.33" stroke="#f47230" stroke-width="2"/>
+<circle cx="539.87" cy="163.33" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<text x="539.87" y="156.33" font-size="9.5" fill="#191919" text-anchor="middle">6: 5.4%</text>
+<line x1="581.5" y1="184" x2="581.5" y2="166.28" stroke="#f47230" stroke-width="2"/>
+<circle cx="581.5" cy="166.28" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<line x1="617.56" y1="184" x2="617.56" y2="168.51" stroke="#f47230" stroke-width="2"/>
+<circle cx="617.56" cy="168.51" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<text x="617.56" y="161.51" font-size="9.5" fill="#191919" text-anchor="middle">8: 4.0%</text>
+<line x1="649.37" y1="184" x2="649.37" y2="170.22" stroke="#f47230" stroke-width="2"/>
+<circle cx="649.37" cy="170.22" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<line x1="677.82" y1="184" x2="677.82" y2="171.6" stroke="#f47230" stroke-width="2"/>
+<circle cx="677.82" cy="171.6" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<line x1="703.56" y1="184" x2="703.56" y2="172.73" stroke="#f47230" stroke-width="2"/>
+<circle cx="703.56" cy="172.73" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<line x1="727.05" y1="184" x2="727.05" y2="173.65" stroke="#f47230" stroke-width="2"/>
+<circle cx="727.05" cy="173.65" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<line x1="56" y1="338" x2="740" y2="338" stroke="#666666" stroke-width="1"/>
+<text x="50" y="342" font-size="11" fill="#666666" text-anchor="end">0%</text>
+<line x1="56" y1="278" x2="740" y2="278" stroke="#e4e4e4" stroke-width="1"/>
+<text x="50" y="282" font-size="11" fill="#666666" text-anchor="end">50%</text>
+<line x1="56" y1="218" x2="740" y2="218" stroke="#e4e4e4" stroke-width="1"/>
+<text x="50" y="222" font-size="11" fill="#666666" text-anchor="end">100%</text>
+<text transform="rotate(-90 12 278)" x="12" y="278" font-size="11" fill="#666666" text-anchor="middle">cumulative share</text>
+<path d="M56 338 L87.09 338 L87.09 299.33 L118.18 299.33 L118.18 299.33 L149.27 299.33 L149.27 299.33 L180.36 299.33 L180.36 299.33 L211.45 299.33 L211.45 299.33 L242.55 299.33 L242.55 299.33 L273.64 299.33 L273.64 279.99 L304.73 279.99 L304.73 279.99 L335.82 279.99 L335.82 279.99 L366.91 279.99 L366.91 267.11 L398 267.11 L398 267.11 L429.09 267.11 L429.09 267.11 L460.18 267.11 L460.18 257.44 L491.27 257.44 L491.27 249.7 L522.36 249.7 L522.36 249.7 L553.45 249.7 L553.45 243.26 L584.55 243.26 L584.55 237.74 L615.64 237.74 L615.64 237.74 L646.73 237.74 L646.73 232.9 L677.82 232.9 L677.82 228.61 L708.91 228.61 L708.91 221.23 L740 221.23 L740 218" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round"/>
+<line x1="56" y1="34" x2="56" y2="338" stroke="#191919" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.55"/>
+<text x="56" y="196" font-size="9.5" fill="#191919" text-anchor="middle">p1</text>
+<line x1="56" y1="34" x2="56" y2="338" stroke="#191919" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.55"/>
+<text x="56" y="206" font-size="9.5" fill="#191919" text-anchor="middle">p10</text>
+<line x1="352.68" y1="34" x2="352.68" y2="338" stroke="#191919" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.55"/>
+<text x="352.68" y="196" font-size="9.5" fill="#191919" text-anchor="middle">p50</text>
+<line x1="649.37" y1="34" x2="649.37" y2="338" stroke="#191919" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.55"/>
+<text x="649.37" y="196" font-size="9.5" fill="#191919" text-anchor="middle">p90</text>
+<line x1="727.05" y1="34" x2="727.05" y2="338" stroke="#191919" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.55"/>
+<text x="727.05" y="196" font-size="9.5" fill="#191919" text-anchor="middle">p99</text>
+<line x1="727.05" y1="34" x2="727.05" y2="338" stroke="#191919" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.55"/>
+<text x="727.05" y="206" font-size="9.5" fill="#191919" text-anchor="middle">p99.9</text>
+</svg>

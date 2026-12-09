@@ -1,0 +1,13 @@
+kind,key,count,bin
+meta,dataset,single_value,
+meta,size,1,
+meta,min,12.5,
+meta,max,12.5,
+zero,0,0,
+pos,21,1,
+quantile,p1,12.5,
+quantile,p10,12.5,
+quantile,p50,12.5,
+quantile,p90,12.5,
+quantile,p99,12.5,
+quantile,p99.9,12.5,

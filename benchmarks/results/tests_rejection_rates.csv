@@ -1,0 +1,241 @@
+pair,unit,values_per_arm,trials,test,input,nominal_rate,trials_with_p_value,rejections,rejection_rate
+pair_identical,independent values,2000,3000,mann_whitney,raw,0.05,3000,134,0.04466666666666667
+pair_identical,independent values,2000,3000,mann_whitney,raw,0.01,3000,17,0.005666666666666667
+pair_identical,independent values,2000,3000,mann_whitney,level 5,0.05,3000,134,0.04466666666666667
+pair_identical,independent values,2000,3000,mann_whitney,level 5,0.01,3000,17,0.005666666666666667
+pair_identical,independent values,2000,3000,mann_whitney,level 8,0.05,3000,134,0.04466666666666667
+pair_identical,independent values,2000,3000,mann_whitney,level 8,0.01,3000,17,0.005666666666666667
+pair_identical,independent values,2000,3000,mann_whitney,level 11,0.05,3000,134,0.04466666666666667
+pair_identical,independent values,2000,3000,mann_whitney,level 11,0.01,3000,17,0.005666666666666667
+pair_identical,independent values,2000,3000,threshold,raw,0.05,3000,137,0.04566666666666667
+pair_identical,independent values,2000,3000,threshold,raw,0.01,3000,22,0.007333333333333333
+pair_identical,independent values,2000,3000,threshold,level 5,0.05,3000,148,0.04933333333333333
+pair_identical,independent values,2000,3000,threshold,level 5,0.01,3000,18,0.006
+pair_identical,independent values,2000,3000,threshold,level 8,0.05,3000,137,0.04566666666666667
+pair_identical,independent values,2000,3000,threshold,level 8,0.01,3000,21,0.007
+pair_identical,independent values,2000,3000,threshold,level 11,0.05,3000,137,0.04566666666666667
+pair_identical,independent values,2000,3000,threshold,level 11,0.01,3000,22,0.007333333333333333
+pair_identical_normal,independent values,2000,3000,mann_whitney,raw,0.05,3000,162,0.054
+pair_identical_normal,independent values,2000,3000,mann_whitney,raw,0.01,3000,33,0.011
+pair_identical_normal,independent values,2000,3000,mann_whitney,level 5,0.05,3000,162,0.054
+pair_identical_normal,independent values,2000,3000,mann_whitney,level 5,0.01,3000,33,0.011
+pair_identical_normal,independent values,2000,3000,mann_whitney,level 8,0.05,3000,161,0.05366666666666667
+pair_identical_normal,independent values,2000,3000,mann_whitney,level 8,0.01,3000,33,0.011
+pair_identical_normal,independent values,2000,3000,mann_whitney,level 11,0.05,3000,162,0.054
+pair_identical_normal,independent values,2000,3000,mann_whitney,level 11,0.01,3000,33,0.011
+pair_identical_normal,independent values,2000,3000,threshold,raw,0.05,3000,178,0.059333333333333335
+pair_identical_normal,independent values,2000,3000,threshold,raw,0.01,3000,34,0.011333333333333334
+pair_identical_normal,independent values,2000,3000,threshold,level 5,0.05,3000,163,0.05433333333333333
+pair_identical_normal,independent values,2000,3000,threshold,level 5,0.01,3000,37,0.012333333333333333
+pair_identical_normal,independent values,2000,3000,threshold,level 8,0.05,3000,166,0.05533333333333333
+pair_identical_normal,independent values,2000,3000,threshold,level 8,0.01,3000,35,0.011666666666666667
+pair_identical_normal,independent values,2000,3000,threshold,level 11,0.05,3000,175,0.058333333333333334
+pair_identical_normal,independent values,2000,3000,threshold,level 11,0.01,3000,37,0.012333333333333333
+pair_identical_poisson,independent values,2000,3000,mann_whitney,raw,0.05,3000,155,0.051666666666666666
+pair_identical_poisson,independent values,2000,3000,mann_whitney,raw,0.01,3000,34,0.011333333333333334
+pair_identical_poisson,independent values,2000,3000,mann_whitney,level 5,0.05,3000,155,0.051666666666666666
+pair_identical_poisson,independent values,2000,3000,mann_whitney,level 5,0.01,3000,34,0.011333333333333334
+pair_identical_poisson,independent values,2000,3000,mann_whitney,level 8,0.05,3000,155,0.051666666666666666
+pair_identical_poisson,independent values,2000,3000,mann_whitney,level 8,0.01,3000,34,0.011333333333333334
+pair_identical_poisson,independent values,2000,3000,mann_whitney,level 11,0.05,3000,155,0.051666666666666666
+pair_identical_poisson,independent values,2000,3000,mann_whitney,level 11,0.01,3000,34,0.011333333333333334
+pair_identical_poisson,independent values,2000,3000,threshold,raw,0.05,3000,161,0.05366666666666667
+pair_identical_poisson,independent values,2000,3000,threshold,raw,0.01,3000,33,0.011
+pair_identical_poisson,independent values,2000,3000,threshold,level 5,0.05,3000,161,0.05366666666666667
+pair_identical_poisson,independent values,2000,3000,threshold,level 5,0.01,3000,33,0.011
+pair_identical_poisson,independent values,2000,3000,threshold,level 8,0.05,3000,161,0.05366666666666667
+pair_identical_poisson,independent values,2000,3000,threshold,level 8,0.01,3000,33,0.011
+pair_identical_poisson,independent values,2000,3000,threshold,level 11,0.05,3000,161,0.05366666666666667
+pair_identical_poisson,independent values,2000,3000,threshold,level 11,0.01,3000,33,0.011
+pair_lift_1pct,independent values,20000,1000,mann_whitney,raw,0.05,1000,153,0.153
+pair_lift_1pct,independent values,20000,1000,mann_whitney,raw,0.01,1000,54,0.054
+pair_lift_1pct,independent values,20000,1000,mann_whitney,level 5,0.05,1000,153,0.153
+pair_lift_1pct,independent values,20000,1000,mann_whitney,level 5,0.01,1000,54,0.054
+pair_lift_1pct,independent values,20000,1000,mann_whitney,level 8,0.05,1000,154,0.154
+pair_lift_1pct,independent values,20000,1000,mann_whitney,level 8,0.01,1000,54,0.054
+pair_lift_1pct,independent values,20000,1000,mann_whitney,level 11,0.05,1000,153,0.153
+pair_lift_1pct,independent values,20000,1000,mann_whitney,level 11,0.01,1000,54,0.054
+pair_lift_1pct,independent values,20000,1000,threshold,raw,0.05,1000,122,0.122
+pair_lift_1pct,independent values,20000,1000,threshold,raw,0.01,1000,36,0.036
+pair_lift_1pct,independent values,20000,1000,threshold,level 5,0.05,1000,127,0.127
+pair_lift_1pct,independent values,20000,1000,threshold,level 5,0.01,1000,34,0.034
+pair_lift_1pct,independent values,20000,1000,threshold,level 8,0.05,1000,124,0.124
+pair_lift_1pct,independent values,20000,1000,threshold,level 8,0.01,1000,40,0.04
+pair_lift_1pct,independent values,20000,1000,threshold,level 11,0.05,1000,123,0.123
+pair_lift_1pct,independent values,20000,1000,threshold,level 11,0.01,1000,37,0.037
+pair_lift_1pct,independent values,200000,300,mann_whitney,raw,0.05,300,262,0.8733333333333333
+pair_lift_1pct,independent values,200000,300,mann_whitney,raw,0.01,300,210,0.7
+pair_lift_1pct,independent values,200000,300,mann_whitney,level 5,0.05,300,262,0.8733333333333333
+pair_lift_1pct,independent values,200000,300,mann_whitney,level 5,0.01,300,210,0.7
+pair_lift_1pct,independent values,200000,300,mann_whitney,level 8,0.05,300,262,0.8733333333333333
+pair_lift_1pct,independent values,200000,300,mann_whitney,level 8,0.01,300,210,0.7
+pair_lift_1pct,independent values,200000,300,mann_whitney,level 11,0.05,300,262,0.8733333333333333
+pair_lift_1pct,independent values,200000,300,mann_whitney,level 11,0.01,300,210,0.7
+pair_lift_1pct,independent values,200000,300,threshold,raw,0.05,300,213,0.71
+pair_lift_1pct,independent values,200000,300,threshold,raw,0.01,300,147,0.49
+pair_lift_1pct,independent values,200000,300,threshold,level 5,0.05,300,212,0.7066666666666667
+pair_lift_1pct,independent values,200000,300,threshold,level 5,0.01,300,141,0.47
+pair_lift_1pct,independent values,200000,300,threshold,level 8,0.05,300,210,0.7
+pair_lift_1pct,independent values,200000,300,threshold,level 8,0.01,300,148,0.49333333333333335
+pair_lift_1pct,independent values,200000,300,threshold,level 11,0.05,300,212,0.7066666666666667
+pair_lift_1pct,independent values,200000,300,threshold,level 11,0.01,300,146,0.4866666666666667
+pair_wider,independent values,20000,1000,mann_whitney,raw,0.05,1000,48,0.048
+pair_wider,independent values,20000,1000,mann_whitney,raw,0.01,1000,7,0.007
+pair_wider,independent values,20000,1000,mann_whitney,level 5,0.05,1000,48,0.048
+pair_wider,independent values,20000,1000,mann_whitney,level 5,0.01,1000,7,0.007
+pair_wider,independent values,20000,1000,mann_whitney,level 8,0.05,1000,48,0.048
+pair_wider,independent values,20000,1000,mann_whitney,level 8,0.01,1000,7,0.007
+pair_wider,independent values,20000,1000,mann_whitney,level 11,0.05,1000,48,0.048
+pair_wider,independent values,20000,1000,mann_whitney,level 11,0.01,1000,7,0.007
+pair_wider,independent values,20000,1000,threshold,raw,0.05,1000,929,0.929
+pair_wider,independent values,20000,1000,threshold,raw,0.01,1000,789,0.789
+pair_wider,independent values,20000,1000,threshold,level 5,0.05,1000,926,0.926
+pair_wider,independent values,20000,1000,threshold,level 5,0.01,1000,792,0.792
+pair_wider,independent values,20000,1000,threshold,level 8,0.05,1000,926,0.926
+pair_wider,independent values,20000,1000,threshold,level 8,0.01,1000,792,0.792
+pair_wider,independent values,20000,1000,threshold,level 11,0.05,1000,928,0.928
+pair_wider,independent values,20000,1000,threshold,level 11,0.01,1000,790,0.79
+pair_wider,independent values,200000,300,mann_whitney,raw,0.05,300,17,0.056666666666666664
+pair_wider,independent values,200000,300,mann_whitney,raw,0.01,300,4,0.013333333333333334
+pair_wider,independent values,200000,300,mann_whitney,level 5,0.05,300,17,0.056666666666666664
+pair_wider,independent values,200000,300,mann_whitney,level 5,0.01,300,4,0.013333333333333334
+pair_wider,independent values,200000,300,mann_whitney,level 8,0.05,300,17,0.056666666666666664
+pair_wider,independent values,200000,300,mann_whitney,level 8,0.01,300,4,0.013333333333333334
+pair_wider,independent values,200000,300,mann_whitney,level 11,0.05,300,17,0.056666666666666664
+pair_wider,independent values,200000,300,mann_whitney,level 11,0.01,300,4,0.013333333333333334
+pair_wider,independent values,200000,300,threshold,raw,0.05,300,300,1.0
+pair_wider,independent values,200000,300,threshold,raw,0.01,300,300,1.0
+pair_wider,independent values,200000,300,threshold,level 5,0.05,300,300,1.0
+pair_wider,independent values,200000,300,threshold,level 5,0.01,300,300,1.0
+pair_wider,independent values,200000,300,threshold,level 8,0.05,300,300,1.0
+pair_wider,independent values,200000,300,threshold,level 8,0.01,300,300,1.0
+pair_wider,independent values,200000,300,threshold,level 11,0.05,300,300,1.0
+pair_wider,independent values,200000,300,threshold,level 11,0.01,300,300,1.0
+pair_price_change,independent values,20000,1000,mann_whitney,raw,0.05,1000,160,0.16
+pair_price_change,independent values,20000,1000,mann_whitney,raw,0.01,1000,52,0.052
+pair_price_change,independent values,20000,1000,mann_whitney,level 5,0.05,1000,47,0.047
+pair_price_change,independent values,20000,1000,mann_whitney,level 5,0.01,1000,13,0.013
+pair_price_change,independent values,20000,1000,mann_whitney,level 8,0.05,1000,160,0.16
+pair_price_change,independent values,20000,1000,mann_whitney,level 8,0.01,1000,52,0.052
+pair_price_change,independent values,20000,1000,mann_whitney,level 11,0.05,1000,160,0.16
+pair_price_change,independent values,20000,1000,mann_whitney,level 11,0.01,1000,52,0.052
+pair_price_change,independent values,20000,1000,threshold,raw,0.05,1000,599,0.599
+pair_price_change,independent values,20000,1000,threshold,raw,0.01,1000,330,0.33
+pair_price_change,independent values,20000,1000,threshold,level 5,0.05,1000,47,0.047
+pair_price_change,independent values,20000,1000,threshold,level 5,0.01,1000,7,0.007
+pair_price_change,independent values,20000,1000,threshold,level 8,0.05,1000,599,0.599
+pair_price_change,independent values,20000,1000,threshold,level 8,0.01,1000,330,0.33
+pair_price_change,independent values,20000,1000,threshold,level 11,0.05,1000,599,0.599
+pair_price_change,independent values,20000,1000,threshold,level 11,0.01,1000,330,0.33
+pair_price_change,independent values,200000,300,mann_whitney,raw,0.05,300,256,0.8533333333333334
+pair_price_change,independent values,200000,300,mann_whitney,raw,0.01,300,194,0.6466666666666666
+pair_price_change,independent values,200000,300,mann_whitney,level 5,0.05,300,16,0.05333333333333334
+pair_price_change,independent values,200000,300,mann_whitney,level 5,0.01,300,4,0.013333333333333334
+pair_price_change,independent values,200000,300,mann_whitney,level 8,0.05,300,256,0.8533333333333334
+pair_price_change,independent values,200000,300,mann_whitney,level 8,0.01,300,194,0.6466666666666666
+pair_price_change,independent values,200000,300,mann_whitney,level 11,0.05,300,256,0.8533333333333334
+pair_price_change,independent values,200000,300,mann_whitney,level 11,0.01,300,194,0.6466666666666666
+pair_price_change,independent values,200000,300,threshold,raw,0.05,300,300,1.0
+pair_price_change,independent values,200000,300,threshold,raw,0.01,300,300,1.0
+pair_price_change,independent values,200000,300,threshold,level 5,0.05,300,12,0.04
+pair_price_change,independent values,200000,300,threshold,level 5,0.01,300,4,0.013333333333333334
+pair_price_change,independent values,200000,300,threshold,level 8,0.05,300,300,1.0
+pair_price_change,independent values,200000,300,threshold,level 8,0.01,300,300,1.0
+pair_price_change,independent values,200000,300,threshold,level 11,0.05,300,300,1.0
+pair_price_change,independent values,200000,300,threshold,level 11,0.01,300,300,1.0
+pair_share_above,independent values,20000,1000,mann_whitney,raw,0.05,1000,52,0.052
+pair_share_above,independent values,20000,1000,mann_whitney,raw,0.01,1000,10,0.01
+pair_share_above,independent values,20000,1000,mann_whitney,level 5,0.05,1000,52,0.052
+pair_share_above,independent values,20000,1000,mann_whitney,level 5,0.01,1000,10,0.01
+pair_share_above,independent values,20000,1000,mann_whitney,level 8,0.05,1000,52,0.052
+pair_share_above,independent values,20000,1000,mann_whitney,level 8,0.01,1000,10,0.01
+pair_share_above,independent values,20000,1000,mann_whitney,level 11,0.05,1000,52,0.052
+pair_share_above,independent values,20000,1000,mann_whitney,level 11,0.01,1000,10,0.01
+pair_share_above,independent values,20000,1000,threshold,raw,0.05,1000,73,0.073
+pair_share_above,independent values,20000,1000,threshold,raw,0.01,1000,18,0.018
+pair_share_above,independent values,20000,1000,threshold,level 5,0.05,1000,73,0.073
+pair_share_above,independent values,20000,1000,threshold,level 5,0.01,1000,18,0.018
+pair_share_above,independent values,20000,1000,threshold,level 8,0.05,1000,73,0.073
+pair_share_above,independent values,20000,1000,threshold,level 8,0.01,1000,18,0.018
+pair_share_above,independent values,20000,1000,threshold,level 11,0.05,1000,73,0.073
+pair_share_above,independent values,20000,1000,threshold,level 11,0.01,1000,18,0.018
+pair_share_above,independent values,200000,300,mann_whitney,raw,0.05,300,23,0.07666666666666666
+pair_share_above,independent values,200000,300,mann_whitney,raw,0.01,300,4,0.013333333333333334
+pair_share_above,independent values,200000,300,mann_whitney,level 5,0.05,300,24,0.08
+pair_share_above,independent values,200000,300,mann_whitney,level 5,0.01,300,4,0.013333333333333334
+pair_share_above,independent values,200000,300,mann_whitney,level 8,0.05,300,23,0.07666666666666666
+pair_share_above,independent values,200000,300,mann_whitney,level 8,0.01,300,4,0.013333333333333334
+pair_share_above,independent values,200000,300,mann_whitney,level 11,0.05,300,23,0.07666666666666666
+pair_share_above,independent values,200000,300,mann_whitney,level 11,0.01,300,4,0.013333333333333334
+pair_share_above,independent values,200000,300,threshold,raw,0.05,300,51,0.17
+pair_share_above,independent values,200000,300,threshold,raw,0.01,300,14,0.04666666666666667
+pair_share_above,independent values,200000,300,threshold,level 5,0.05,300,51,0.17
+pair_share_above,independent values,200000,300,threshold,level 5,0.01,300,14,0.04666666666666667
+pair_share_above,independent values,200000,300,threshold,level 8,0.05,300,51,0.17
+pair_share_above,independent values,200000,300,threshold,level 8,0.01,300,14,0.04666666666666667
+pair_share_above,independent values,200000,300,threshold,level 11,0.05,300,51,0.17
+pair_share_above,independent values,200000,300,threshold,level 11,0.01,300,14,0.04666666666666667
+pair_poisson_shift,independent values,20000,1000,mann_whitney,raw,0.05,1000,584,0.584
+pair_poisson_shift,independent values,20000,1000,mann_whitney,raw,0.01,1000,350,0.35
+pair_poisson_shift,independent values,20000,1000,mann_whitney,level 5,0.05,1000,584,0.584
+pair_poisson_shift,independent values,20000,1000,mann_whitney,level 5,0.01,1000,350,0.35
+pair_poisson_shift,independent values,20000,1000,mann_whitney,level 8,0.05,1000,584,0.584
+pair_poisson_shift,independent values,20000,1000,mann_whitney,level 8,0.01,1000,350,0.35
+pair_poisson_shift,independent values,20000,1000,mann_whitney,level 11,0.05,1000,584,0.584
+pair_poisson_shift,independent values,20000,1000,mann_whitney,level 11,0.01,1000,350,0.35
+pair_poisson_shift,independent values,20000,1000,threshold,raw,0.05,1000,428,0.428
+pair_poisson_shift,independent values,20000,1000,threshold,raw,0.01,1000,233,0.233
+pair_poisson_shift,independent values,20000,1000,threshold,level 5,0.05,1000,428,0.428
+pair_poisson_shift,independent values,20000,1000,threshold,level 5,0.01,1000,233,0.233
+pair_poisson_shift,independent values,20000,1000,threshold,level 8,0.05,1000,428,0.428
+pair_poisson_shift,independent values,20000,1000,threshold,level 8,0.01,1000,233,0.233
+pair_poisson_shift,independent values,20000,1000,threshold,level 11,0.05,1000,428,0.428
+pair_poisson_shift,independent values,20000,1000,threshold,level 11,0.01,1000,233,0.233
+pair_poisson_shift,independent values,200000,300,mann_whitney,raw,0.05,300,300,1.0
+pair_poisson_shift,independent values,200000,300,mann_whitney,raw,0.01,300,300,1.0
+pair_poisson_shift,independent values,200000,300,mann_whitney,level 5,0.05,300,300,1.0
+pair_poisson_shift,independent values,200000,300,mann_whitney,level 5,0.01,300,300,1.0
+pair_poisson_shift,independent values,200000,300,mann_whitney,level 8,0.05,300,300,1.0
+pair_poisson_shift,independent values,200000,300,mann_whitney,level 8,0.01,300,300,1.0
+pair_poisson_shift,independent values,200000,300,mann_whitney,level 11,0.05,300,300,1.0
+pair_poisson_shift,independent values,200000,300,mann_whitney,level 11,0.01,300,300,1.0
+pair_poisson_shift,independent values,200000,300,threshold,raw,0.05,300,300,1.0
+pair_poisson_shift,independent values,200000,300,threshold,raw,0.01,300,300,1.0
+pair_poisson_shift,independent values,200000,300,threshold,level 5,0.05,300,300,1.0
+pair_poisson_shift,independent values,200000,300,threshold,level 5,0.01,300,300,1.0
+pair_poisson_shift,independent values,200000,300,threshold,level 8,0.05,300,300,1.0
+pair_poisson_shift,independent values,200000,300,threshold,level 8,0.01,300,300,1.0
+pair_poisson_shift,independent values,200000,300,threshold,level 11,0.05,300,300,1.0
+pair_poisson_shift,independent values,200000,300,threshold,level 11,0.01,300,300,1.0
+pair_clustered,one value per event,2000,3000,mann_whitney,raw,0.05,3000,1528,0.5093333333333333
+pair_clustered,one value per event,2000,3000,mann_whitney,raw,0.01,3000,1165,0.3883333333333333
+pair_clustered,one value per event,2000,3000,mann_whitney,level 5,0.05,3000,1526,0.5086666666666667
+pair_clustered,one value per event,2000,3000,mann_whitney,level 5,0.01,3000,1164,0.388
+pair_clustered,one value per event,2000,3000,mann_whitney,level 8,0.05,3000,1528,0.5093333333333333
+pair_clustered,one value per event,2000,3000,mann_whitney,level 8,0.01,3000,1165,0.3883333333333333
+pair_clustered,one value per event,2000,3000,mann_whitney,level 11,0.05,3000,1528,0.5093333333333333
+pair_clustered,one value per event,2000,3000,mann_whitney,level 11,0.01,3000,1165,0.3883333333333333
+pair_clustered,one value per event,2000,3000,threshold,raw,0.05,3000,1380,0.46
+pair_clustered,one value per event,2000,3000,threshold,raw,0.01,3000,977,0.32566666666666666
+pair_clustered,one value per event,2000,3000,threshold,level 5,0.05,3000,1387,0.4623333333333333
+pair_clustered,one value per event,2000,3000,threshold,level 5,0.01,3000,971,0.32366666666666666
+pair_clustered,one value per event,2000,3000,threshold,level 8,0.05,3000,1387,0.4623333333333333
+pair_clustered,one value per event,2000,3000,threshold,level 8,0.01,3000,968,0.32266666666666666
+pair_clustered,one value per event,2000,3000,threshold,level 11,0.05,3000,1381,0.4603333333333333
+pair_clustered,one value per event,2000,3000,threshold,level 11,0.01,3000,978,0.326
+pair_clustered,one value per user,2000,3000,mann_whitney,raw,0.05,3000,146,0.048666666666666664
+pair_clustered,one value per user,2000,3000,mann_whitney,raw,0.01,3000,30,0.01
+pair_clustered,one value per user,2000,3000,mann_whitney,level 5,0.05,3000,148,0.04933333333333333
+pair_clustered,one value per user,2000,3000,mann_whitney,level 5,0.01,3000,30,0.01
+pair_clustered,one value per user,2000,3000,mann_whitney,level 8,0.05,3000,146,0.048666666666666664
+pair_clustered,one value per user,2000,3000,mann_whitney,level 8,0.01,3000,30,0.01
+pair_clustered,one value per user,2000,3000,mann_whitney,level 11,0.05,3000,146,0.048666666666666664
+pair_clustered,one value per user,2000,3000,mann_whitney,level 11,0.01,3000,30,0.01
+pair_clustered,one value per user,2000,3000,threshold,raw,0.05,3000,152,0.050666666666666665
+pair_clustered,one value per user,2000,3000,threshold,raw,0.01,3000,34,0.011333333333333334
+pair_clustered,one value per user,2000,3000,threshold,level 5,0.05,3000,149,0.049666666666666665
+pair_clustered,one value per user,2000,3000,threshold,level 5,0.01,3000,36,0.012
+pair_clustered,one value per user,2000,3000,threshold,level 8,0.05,3000,151,0.050333333333333334
+pair_clustered,one value per user,2000,3000,threshold,level 8,0.01,3000,35,0.011666666666666667
+pair_clustered,one value per user,2000,3000,threshold,level 11,0.05,3000,153,0.051
+pair_clustered,one value per user,2000,3000,threshold,level 11,0.01,3000,35,0.011666666666666667

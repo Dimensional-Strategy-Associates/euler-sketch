@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 378" width="760" height="378" role="img" font-family="Helvetica, Arial, sans-serif">
+<title>normal_100_10</title>
+<desc>Distribution of normal_100_10 over 100,000,000 values from 44.3 to 155. Exact quantiles: p1 76.7, p10 87.2, p50 100, p90 113, p99 123, p99.9 131.</desc>
+<rect width="760" height="378" fill="#ffffff"/>
+<text x="56" y="16" font-size="13" fill="#191919" text-anchor="start" font-weight="bold">normal_100_10</text>
+<text x="56" y="29" font-size="10.5" fill="#666666" text-anchor="start">100,000,000 values</text>
+<line x1="512" y1="34" x2="512" y2="184" stroke="#e4e4e4" stroke-width="1"/>
+<line x1="512" y1="218" x2="512" y2="338" stroke="#e4e4e4" stroke-width="1"/>
+<text x="512" y="352" font-size="11" fill="#666666" text-anchor="middle">100</text>
+<text x="398" y="368" font-size="11" fill="#666666" text-anchor="middle">value (log scale, 20 bins per decade)</text>
+<path d="M56 184 L56 184 L113 184 L113 184 L170 184 L170 184 L227 184 L227 183.96 L284 183.96 L284 183.43 L341 183.43 L341 177.67 L398 177.67 L398 142.56 L455 142.56 L455 57.54 L512 57.54 L512 48 L569 48 L569 146.78 L626 146.78 L626 182.33 L683 182.33 L683 183.99 L740 183.99 L740 184 Z" fill="#257de0" stroke="none" stroke-width="1" stroke-linejoin="round" fill-opacity="0.75"/>
+<line x1="56" y1="184" x2="740" y2="184" stroke="#666666" stroke-width="1"/>
+<text x="50" y="48" font-size="11" fill="#666666" text-anchor="end">39%</text>
+<text x="50" y="184" font-size="11" fill="#666666" text-anchor="end">0</text>
+<text transform="rotate(-90 12 109)" x="12" y="109" font-size="11" fill="#666666" text-anchor="middle">share per bin</text>
+<line x1="56" y1="338" x2="740" y2="338" stroke="#666666" stroke-width="1"/>
+<text x="50" y="342" font-size="11" fill="#666666" text-anchor="end">0%</text>
+<line x1="56" y1="278" x2="740" y2="278" stroke="#e4e4e4" stroke-width="1"/>
+<text x="50" y="282" font-size="11" fill="#666666" text-anchor="end">50%</text>
+<line x1="56" y1="218" x2="740" y2="218" stroke="#e4e4e4" stroke-width="1"/>
+<text x="50" y="222" font-size="11" fill="#666666" text-anchor="end">100%</text>
+<text transform="rotate(-90 12 278)" x="12" y="278" font-size="11" fill="#666666" text-anchor="middle">cumulative share</text>
+<path d="M56 338 L113 338 L113 338 L170 338 L170 338 L227 338 L227 338 L284 338 L284 337.99 L341 337.99 L341 337.79 L398 337.79 L398 335.62 L455 335.62 L455 321.4 L512 321.4 L512 278.01 L569 278.01 L569 231.35 L626 231.35 L626 218.58 L683 218.58 L683 218 L740 218 L740 218" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round"/>
+<line x1="380.89" y1="34" x2="380.89" y2="338" stroke="#191919" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.55"/>
+<text x="380.89" y="196" font-size="9.5" fill="#191919" text-anchor="middle">p1</text>
+<line x1="444.12" y1="34" x2="444.12" y2="338" stroke="#191919" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.55"/>
+<text x="444.12" y="196" font-size="9.5" fill="#191919" text-anchor="middle">p10</text>
+<line x1="512.01" y1="34" x2="512.01" y2="338" stroke="#191919" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.55"/>
+<text x="512.01" y="196" font-size="9.5" fill="#191919" text-anchor="middle">p50</text>
+<line x1="571.7" y1="34" x2="571.7" y2="338" stroke="#191919" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.55"/>
+<text x="571.7" y="196" font-size="9.5" fill="#191919" text-anchor="middle">p90</text>
+<line x1="615.56" y1="34" x2="615.56" y2="338" stroke="#191919" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.55"/>
+<text x="615.56" y="196" font-size="9.5" fill="#191919" text-anchor="middle">p99</text>
+<line x1="645.35" y1="34" x2="645.35" y2="338" stroke="#191919" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.55"/>
+<text x="645.35" y="206" font-size="9.5" fill="#191919" text-anchor="middle">p99.9</text>
+</svg>

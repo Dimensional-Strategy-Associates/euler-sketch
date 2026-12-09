@@ -1,0 +1,22 @@
+language,operation,level,unit,value,detail
+rust,add,5,ns per value,12.23,10000000 lognormal values
+rust,encode,5,microseconds per call,4.776,sketches of 10000000 lognormal values (762 bytes)
+rust,decode,5,microseconds per call,7.227,sketches of 10000000 lognormal values (762 bytes)
+rust,merge,5,microseconds per call,2.667,sketches of 10000000 lognormal values (762 bytes)
+rust,quantile,5,microseconds per call,0.212,sketches of 10000000 lognormal values (762 bytes)
+rust,mann_whitney,5,microseconds per call,106.929,sketches of 10000000 lognormal values (762 bytes)
+rust,threshold_test,5,microseconds per call,6.428,sketches of 10000000 lognormal values (762 bytes)
+rust,add,8,ns per value,12.78,10000000 lognormal values
+rust,encode,8,microseconds per call,24.118,sketches of 10000000 lognormal values (4532 bytes)
+rust,decode,8,microseconds per call,30.751,sketches of 10000000 lognormal values (4532 bytes)
+rust,merge,8,microseconds per call,21.572,sketches of 10000000 lognormal values (4532 bytes)
+rust,quantile,8,microseconds per call,1.377,sketches of 10000000 lognormal values (4532 bytes)
+rust,mann_whitney,8,microseconds per call,786.032,sketches of 10000000 lognormal values (4532 bytes)
+rust,threshold_test,8,microseconds per call,12.266,sketches of 10000000 lognormal values (4532 bytes)
+rust,add,11,ns per value,12.56,10000000 lognormal values
+rust,encode,11,microseconds per call,183.906,sketches of 10000000 lognormal values (26426 bytes)
+rust,decode,11,microseconds per call,333.183,sketches of 10000000 lognormal values (26426 bytes)
+rust,merge,11,microseconds per call,248.358,sketches of 10000000 lognormal values (26426 bytes)
+rust,quantile,11,microseconds per call,9.836,sketches of 10000000 lognormal values (26426 bytes)
+rust,mann_whitney,11,microseconds per call,5686.718,sketches of 10000000 lognormal values (26426 bytes)
+rust,threshold_test,11,microseconds per call,80.099,sketches of 10000000 lognormal values (26426 bytes)
