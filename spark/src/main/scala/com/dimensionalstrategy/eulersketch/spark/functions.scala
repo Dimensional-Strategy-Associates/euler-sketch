@@ -4,7 +4,7 @@ import org.apache.spark.sql.Column
 import org.apache.spark.sql.functions.{call_function, lit}
 
 /**
- * The ten functions for the DataFrame API, with the same names and arguments as in SQL:
+ * The twenty-two functions for the DataFrame API, with the same names and arguments as in SQL:
  *
  * {{{
  * import com.dimensionalstrategy.eulersketch.spark.functions._
@@ -61,4 +61,77 @@ object functions {
 
   /** Reads a sketch from its text form. */
   def euler_sketch_from_text(text: Column): Column = call_function("euler_sketch_from_text", text)
+
+  /**
+   * The value at quantile q of a numeric column, at the default accuracy level: what
+   * `euler_sketch_quantile` returns for the sketch `euler_sketch_agg` builds. q is a fraction
+   * from 0 to 1, not a percentage.
+   */
+  def euler_approx_percentile(value: Column, q: Double): Column =
+    call_function("euler_approx_percentile", value, lit(q))
+
+  /** The value at quantile q of a numeric column, at an accuracy level from 1 to 16. */
+  def euler_approx_percentile(value: Column, q: Double, accuracyLevel: Int): Column =
+    call_function("euler_approx_percentile", value, lit(q), lit(accuracyLevel))
+
+  /** The values at several quantiles of a numeric column, from one sketch. */
+  def euler_approx_percentiles(value: Column, quantiles: Array[Double]): Column =
+    call_function("euler_approx_percentiles", value, lit(quantiles))
+
+  /** The values at several quantiles of a numeric column, at an accuracy level from 1 to 16. */
+  def euler_approx_percentiles(value: Column, quantiles: Array[Double], accuracyLevel: Int): Column =
+    call_function("euler_approx_percentiles", value, lit(quantiles), lit(accuracyLevel))
+
+  /** The certain range that holds the fraction of values at or below `value`. */
+  def euler_sketch_rank_bounds(sketch: Column, value: Column): Column =
+    call_function("euler_sketch_rank_bounds", sketch, value)
+
+  /** The certain range that holds the fraction of values at or below `value`. */
+  def euler_sketch_rank_bounds(sketch: Column, value: Double): Column =
+    euler_sketch_rank_bounds(sketch, lit(value))
+
+  /**
+   * The certain range that holds the number of values above `low` and at or below `high`. A
+   * NULL threshold means no limit on that side.
+   */
+  def euler_sketch_count_between_bounds(sketch: Column, low: Column, high: Column): Column =
+    call_function("euler_sketch_count_between_bounds", sketch, low, high)
+
+  /** The value at quantile q with the bounds on its value and on its rank. */
+  def euler_sketch_quantile_with_bounds(sketch: Column, q: Column): Column =
+    call_function("euler_sketch_quantile_with_bounds", sketch, q)
+
+  /** The value at quantile q with the bounds on its value and on its rank. */
+  def euler_sketch_quantile_with_bounds(sketch: Column, q: Double): Column =
+    euler_sketch_quantile_with_bounds(sketch, lit(q))
+
+  /** The estimated sum of the values: within the sketch's accuracy, not exact. */
+  def euler_sketch_sum(sketch: Column): Column = call_function("euler_sketch_sum", sketch)
+
+  /** The estimated mean of the values: within the sketch's accuracy, not exact. */
+  def euler_sketch_mean(sketch: Column): Column = call_function("euler_sketch_mean", sketch)
+
+  /** The estimated sum with bounds that always contain the true sum. */
+  def euler_sketch_sum_with_bounds(sketch: Column): Column =
+    call_function("euler_sketch_sum_with_bounds", sketch)
+
+  /** The estimated mean with bounds that always contain the true mean. */
+  def euler_sketch_mean_with_bounds(sketch: Column): Column =
+    call_function("euler_sketch_mean_with_bounds", sketch)
+
+  /** Removes sketch b's counts from sketch a. */
+  def euler_sketch_subtract(a: Column, b: Column): Column =
+    call_function("euler_sketch_subtract", a, b)
+
+  /** Tests whether values of sketch a tend to be larger than values of sketch b. */
+  def euler_sketch_ab_mann_whitney(a: Column, b: Column): Column =
+    call_function("euler_sketch_ab_mann_whitney", a, b)
+
+  /** Tests whether the share of values above `threshold` differs between the two sketches. */
+  def euler_sketch_ab_threshold_test(a: Column, b: Column, threshold: Column): Column =
+    call_function("euler_sketch_ab_threshold_test", a, b, threshold)
+
+  /** Tests whether the share of values above `threshold` differs between the two sketches. */
+  def euler_sketch_ab_threshold_test(a: Column, b: Column, threshold: Double): Column =
+    euler_sketch_ab_threshold_test(a, b, lit(threshold))
 }
