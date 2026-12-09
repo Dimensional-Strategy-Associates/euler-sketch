@@ -394,6 +394,7 @@ Two sketches can be compared with a significance test, for example the two arms 
 3. Every statistic is first formed as an exact number from whole-number counts, with no rounding in any product or sum, and then rounded once to a double. The totals can reach 2⁶³ − 1, so the products need whole-number arithmetic wider than 128 bits.
 4. A p-value is two-sided and comes from the normal distribution: the exact z², a ratio of two whole numbers, is rounded once to the nearest double, ties to even; then h = z² / 2, x = sqrt(h) and p = erfc(x). sqrt is the IEEE 754 square root, and erfc is fdlibm 5.3's, from s_erf.c, ported line for line as log and exp are. Java has no `StrictMath.erfc`, so the Java core carries the port too.
 5. A p-value below about 10⁻³⁰⁸ is returned as 0.0, which is what erfc gives.
+6. There is no minimum sample size. The normal distribution is the large-sample form of both tests, and the usual advice for small samples, such as at least 20 values per group for Mann-Whitney or an expected count of 5 in every cell for a two-proportion test, is convention, not a mathematical boundary. The functions return the large-sample p-value whenever it is defined, and `euler_sketch_count` tells a caller how much data stands behind it.
 
 **Mann-Whitney**
 
@@ -415,7 +416,7 @@ z^2 = \frac{3\,(2\,U_{\text{low}} + T - n_A n_B)^2\; N (N - 1)}{n_A n_B\,(N^3 - 
 
 - **probability** is the share of all pairs, one value from each sketch, in which A's value is the larger, with a tie counted as half. It is rounded to nearest. A value above 0.5 means A tends to be larger.
 - **probability_lower and probability_upper** are what the share would be if every tied pair went B's way or A's way. The share computed from the raw values always lies between them. They are rounded outward.
-- **p_value** follows the common rules. It is NULL when either total is below 20, where the normal approximation is not used, and when N³ − N − E is zero, which means every value of both sketches is in one bucket.
+- **p_value** follows the common rules. It is NULL when N³ − N − E is zero, which means every value of both sketches is in one bucket and nothing can be compared.
 - There is no continuity correction.
 - The p-value is a correct p-value for the tie-corrected test on the buckets. It is not a bound on the p-value the raw values would give: the gap between the two probability bounds does not shrink as the samples grow, while the test's own noise does.
 
@@ -432,7 +433,7 @@ The threshold test asks whether the share of values above a threshold differs be
 ```
 
 - **share_a and share_b** are exact quotients rounded to nearest.
-- **p_value** follows the common rules. It is the pooled two-proportion test, the same as a chi-square test on the two-by-two table without continuity correction. It is NULL when K is 0 or N, and when the smallest expected cell count is below 5, which is the whole-number test min(n_A, n_B) × min(K, N − K) < 5 × N.
+- **p_value** follows the common rules. It is the pooled two-proportion test, the same as a chi-square test on the two-by-two table without continuity correction. It is NULL when K is 0 or N, which means every value of both sketches is on one side of the split.
 - The counts on each side of the split are exact, so this p-value is exactly the one the raw values would give for the same split.
 
 **In the libraries**
@@ -539,14 +540,14 @@ The same ten functions exist in every engine, with the same names, arguments and
 | `euler_sketch_sum_with_bounds(sketch)` | Scalar | Three DOUBLEs: value, lower, upper | The estimated sum with bounds that always contain the true sum |
 | `euler_sketch_mean_with_bounds(sketch)` | Scalar | Three DOUBLEs: value, lower, upper | The estimated mean with bounds that always contain the true mean |
 | `euler_sketch_subtract(a, b)` | Scalar | Sketch | Removes sketch b's counts from sketch a |
-| `euler_sketch_mann_whitney(a, b)` | Scalar | Four DOUBLEs: probability, probability_lower, probability_upper, p_value | Tests whether values of sketch a tend to be larger than values of sketch b |
-| `euler_sketch_threshold_test(a, b, threshold)` | Scalar | Three DOUBLEs: share_a, share_b, p_value | Tests whether the share of values above `threshold` differs between the two sketches |
+| `euler_sketch_ab_mann_whitney(a, b)` | Scalar | Four DOUBLEs: probability, probability_lower, probability_upper, p_value | Tests whether values of sketch a tend to be larger than values of sketch b |
+| `euler_sketch_ab_threshold_test(a, b, threshold)` | Scalar | Three DOUBLEs: share_a, share_b, p_value | Tests whether the share of values above `threshold` differs between the two sketches |
 
 - **One-call percentiles:** `euler_approx_percentile(value, q, accuracy_level)` returns exactly what `euler_sketch_quantile(euler_sketch_agg(value, accuracy_level), q)` returns, and `euler_approx_percentiles` what `euler_sketch_quantiles` over the same aggregate returns. Every rule of those functions carries over: the inputs and their conversion, the level and its default of 5, NULL over no countable values, the checks on q and the rules for the array. q is a fraction from 0 to 1, never a percentage from 0 to 100, and the result is always a double, whatever the input type. The names differ from the `euler_sketch_` functions on purpose: nothing here takes or returns a sketch.
 - **q is a constant:** q and the array must be constants, like the level, and an engine checks them the way it checks the level. Trino checks row by row and accepts values that agree within a group.
 - **One sketch, several percentiles:** two `euler_approx_percentile` calls in one query build two sketches. Every connector's documentation points to the array form for several percentiles, and to `euler_sketch_agg` for anything that will be stored: a stored percentile cannot be merged, a stored sketch can.
 - **Bounds, sum and mean:** the bounds, sum and mean functions follow [Bounds, sums and subtraction](#bounds-sums-and-subtraction). Results with several fields are a struct in Spark, a ROW in Trino and a composite type in PostgreSQL, with the field names of the table above.
-- **Two-sample tests:** `euler_sketch_mann_whitney` and `euler_sketch_threshold_test` follow [Two-sample tests](#two-sample-tests). The `p_value` field is NULL where that section says so, while the other fields are still returned. Whether a sketch holds one value per user or one per event is decided by whoever builds it, and the connectors' documentation gives worked examples of both.
+- **Two-sample tests:** `euler_sketch_ab_mann_whitney` and `euler_sketch_ab_threshold_test` follow [Two-sample tests](#two-sample-tests). The functions carry `ab` in their names because they compare two groups, as an A/B experiment does. The `p_value` field is NULL where that section says so, while the other fields are still returned. Whether a sketch holds one value per user or one per event is decided by whoever builds it, and the connectors' documentation gives worked examples of both.
 - **Thresholds and NULL:** in `euler_sketch_count_between_bounds`, a NULL `low` or `high` means no limit on that side, the same as −∞ or +∞. That is the one exception to the rule that a NULL argument gives NULL; a NULL sketch still gives NULL.
 - **Empty sketches:** `euler_sketch_rank_bounds`, `euler_sketch_quantile_with_bounds` and the four sum and mean functions return NULL for an empty sketch, and `euler_sketch_count_between_bounds` returns 0 and 0.
 - **Sums are estimates:** every connector's documentation says that `euler_sketch_sum` and `euler_sketch_mean` are within α, not exact, shows the column of ones that sums 1% high at level 5, and points to an ordinary SUM column where an exact total matters.
