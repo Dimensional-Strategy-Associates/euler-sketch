@@ -41,7 +41,7 @@ Never let an API accept a level and a scaling factor in the same position, and n
 
 ## Layout and builds
 
-- One top-level folder per implementation: `java/` (the reference core), `rust/`, `python/`, `python-native/`, `spark/`, `trino/`, `postgres/`. The suite is in `conformance/v1/` and the docs in `docs/`.
+- One top-level folder per implementation: `java/` (the reference core), `rust/`, `python/`, `python-native/`, `spark/`, `trino/`, `postgres/`. The suite is in `conformance/v1/`, the docs in `docs/` and the public benchmark in `benchmarks/`.
 - The JVM modules build from the root `pom.xml`. `mvn verify -pl java` builds the core alone. The Java core compiles as Java 8 bytecode and its tests must compile and pass on Java 8, so use no newer language feature or API there.
 - The Spark plugin is in `spark/`: Scala sources, Java tests on JUnit, one source tree for Spark 3.5, 4.0, 4.1, 4.2 and 4.3. Build one line at a time with `mvn verify -pl spark -am -Pspark-3.5` (profiles `spark-3.5`, plus `scala-2.13` for that build, and `spark-4.0` to `spark-4.3`; no profile means the newest line), on a Java version that line runs on, and add `clean` when switching lines.
   - It holds no sketch arithmetic and no number conversions; those are calls into the Java core. Integer and decimal columns go through `addLong` and `addDecimal`.
@@ -71,8 +71,14 @@ Never let an API accept a level and a scaling factor in the same position, and n
   - The bindings hold no sketch arithmetic and no number conversions of their own; those stay in `rust/`.
   - PyO3 is its only dependency and maturin its only build tool. The two Python packages always have the same version and pin each other.
   - Test it by installing both (`pip install ./python ./python-native`), then running `python/tests` with `EULERSKETCH_EXPECT_IMPLEMENTATION=native` and `python-native/tests`.
-- CI (`.github/workflows/`) runs the Java core on Java 8, 11, 17, 21 and 25, the Rust port on Linux, macOS and Windows, on x86-64 and ARM64, the Python port on every Python release from 3.9 up, the compiled Python package on Linux, macOS and Windows, the Spark plugin on every supported Spark line with each Java version that line runs on, the Trino plugin on every supported Trino version, in a test cluster and in the official server image, and the PostgreSQL extension on every supported PostgreSQL version, in a real server. It also checks Rust, Python and the compiled package against Java on random cases (`rust/examples/random_cases.rs`, `python/tests/random_cases.py`). Add a job for each new implementation.
+- CI (`.github/workflows/`) runs the Java core on Java 8, 11, 17, 21 and 25, the Rust port on Linux, macOS and Windows, on x86-64 and ARM64, the Python port on every Python release from 3.9 up, the compiled Python package on Linux, macOS and Windows, the Spark plugin on every supported Spark line with each Java version that line runs on, the Trino plugin on every supported Trino version, in a test cluster and in the official server image, and the PostgreSQL extension on every supported PostgreSQL version, in a real server. It also checks Rust, Python and the compiled package against Java on random cases (`rust/examples/random_cases.rs`, `python/tests/random_cases.py`). It also checks the docs (`docs.yml`) and runs the benchmark's smoke run (`benchmarks.yml`). Add a job for each new implementation.
 - Never publish a package or tag a release. Releases need John Souza's explicit approval.
+
+## Documentation
+
+- Docs change with the code. Any change that adds a feature or changes behaviour updates every affected document in the same pull request: the usage hub and its pages (`docs/USAGE.md`, `docs/usage/`, `docs/patterns/`), `docs/SPEC.md`, `docs/DESIGN.md` (a new or changed decision gets an entry), `docs/CONFORMANCE.md`, the per-port READMEs, the README index and `llms.txt`, and the benchmark results if a size, an error rate or a speed could move. `CONTRIBUTING.md` says which document owns which kind of fact.
+- Every example in the docs is run in CI (`DocExamplesTest` in `spark/` and `trino/`, `docs/check_examples.py` for PostgreSQL, Python, links and headers). After changing an example, record its result and read it. `docs/usage/functions.md` is generated: run `python3 docs/generate_function_reference.py`.
+- Figures in the docs come from `benchmarks/RESULTS.md` and link to it. Never quote a size, error rate or speed that the benchmark did not measure.
 
 ## Conformance
 

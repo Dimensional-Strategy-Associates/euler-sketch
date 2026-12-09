@@ -4,6 +4,8 @@ EulerSketch is a relative-error quantile sketch with one compact byte format sha
 
 It uses the logarithmic bucket mapping of [DDSketch](https://arxiv.org/abs/1908.10693), so the accuracy guarantee and exact mergeability carry over. What it adds is a much smaller encoding and one byte format, with one portable logarithm, that Spark, Trino and other engines read, write and merge identically.
 
+**Want to use EulerSketch?** Start with the [usage guide](docs/USAGE.md): when to use it, when not to, and recipes for common cases. This README is the overview of the repository. Every document is listed under [Documentation](#documentation).
+
 Created by John Souza. Licensed under [Apache 2.0](LICENSE).
 
 ## Status
@@ -13,6 +15,8 @@ EulerSketch is in development and has not been released. Until the first release
 | Part | Folder | Status |
 | --- | --- | --- |
 | Specification | [`docs/SPEC.md`](docs/SPEC.md) | Written |
+| Usage docs | [`docs/USAGE.md`](docs/USAGE.md) | Written; every example is run in continuous integration |
+| Benchmark | [`benchmarks/`](benchmarks) | Public and reproducible; results in [`benchmarks/RESULTS.md`](benchmarks/RESULTS.md) |
 | Conformance suite | [`conformance/v1/`](conformance/v1), format in [`docs/CONFORMANCE.md`](docs/CONFORMANCE.md) | 1,986 library cases and 304 engine cases |
 | Java core (reference) | [`java/`](java) | Working; Java 8 or later |
 | Rust port | [`rust/`](rust) | Working; Rust 1.85 or later |
@@ -124,8 +128,61 @@ pip install ./python ./python-native
 
 The same Python tests then run against the compiled classes, and the tests in `python-native/` compare them with the pure ones call by call. Continuous integration does both on Linux, macOS and Windows, and checks the compiled classes against the Java core on random inputs.
 
-## Where things are
+## Documentation
 
-- [`docs/SPEC.md`](docs/SPEC.md) is the specification and the source of truth for the format, the math and engine behaviour.
-- [`docs/CONFORMANCE.md`](docs/CONFORMANCE.md) describes the conformance suite. An implementation is compliant only when it passes every case.
-- Each implementation lives in its own top-level folder and depends on as little as it can. The core libraries use only their language's standard library.
+Every document in the repository, grouped by who it is for. [`llms.txt`](llms.txt) lists the same documents for language models.
+
+**Using EulerSketch**
+
+| Document | What it answers |
+| --- | --- |
+| [Usage guide](docs/USAGE.md) | Whether EulerSketch fits your problem, which accuracy level to choose, and the core ideas. The place to start |
+| [Quick start](docs/usage/quick-start.md) | The shortest path to a first result in Spark, Trino, PostgreSQL, Java, Rust and Python |
+| [Patterns](docs/patterns/README.md) | Complete recipes for the fourteen common uses listed below |
+| [Function reference](docs/usage/functions.md) | Every SQL function: arguments, results, NULL behaviour, errors and each engine's syntax |
+| [Storing sketches](docs/usage/storing-sketches.md) | Column types, Parquet and Iceberg, recording the level, and how large sketches are |
+| [Limits and gotchas](docs/usage/limits.md) | What surprises people, and what to do about each |
+| [Comparison with alternatives](docs/usage/comparison.md) | How EulerSketch differs from exact percentiles, `approx_percentile`, KLL, REQ, t-digest and DDSketch |
+| [How it works underneath](docs/usage/how-it-works.md) | The machinery in plain terms, with links into the specification |
+
+**Patterns**
+
+| Pattern | What it answers |
+| --- | --- |
+| [Latency and SLO percentiles at scale](docs/patterns/latency-slo-percentiles.md) | Rolling hourly percentiles up to days and months |
+| [Medians in pre-aggregated tables and cubes](docs/patterns/medians-in-aggregate-tables.md) | Serving the median of any slice from an aggregate table |
+| [Write in one engine, read in another](docs/patterns/cross-engine.md) | Sharing stored sketches between Spark, Trino, PostgreSQL and Python |
+| [Skewed business metrics](docs/patterns/skewed-business-metrics.md) | Medians and upper percentiles of order values, prices and payouts |
+| [Engagement and session metrics](docs/patterns/engagement-metrics.md) | Session metrics sliced by device, region and version |
+| [ML features and drift monitoring](docs/patterns/ml-features-and-drift.md) | Percentile features per entity, and detecting a shifted distribution |
+| [Data-quality monitoring](docs/patterns/data-quality-monitoring.md) | Profiling a column per partition and alerting on a shift |
+| [Keeping distributions after raw data expires](docs/patterns/retention.md) | Distribution questions after retention deletes the rows |
+| [A/B experiments from stored sketches](docs/patterns/ab-tests.md) | The two-sample tests, what each asks, and where tests on means belong |
+| [Standard errors from replicate sketches](docs/patterns/replicate-standard-errors.md) | An error bar for a median or any other statistic |
+| [Rolling windows with subtraction](docs/patterns/rolling-windows.md) | Moving a trailing window forward by one merge and one subtraction |
+| [SLO compliance from count bounds](docs/patterns/slo-compliance.md) | Certain bounds on the share of requests over a target |
+| [Replacing approx_percentile](docs/patterns/replacing-approx-percentile.md) | A one-line change to a value-error guarantee |
+| [For AI agents answering distribution questions](docs/patterns/ai-agents.md) | What an agent should check, build and report |
+
+**The format itself**
+
+| Document | What it answers |
+| --- | --- |
+| [Specification](docs/SPEC.md) | The byte format, the math and every rule. The source of truth |
+| [Conformance suite format](docs/CONFORMANCE.md) | The shared test suite every implementation must pass, and the format of its files |
+| [Design goals and rationale](docs/DESIGN.md) | Why EulerSketch works the way it does: the decisions, their evidence and the alternatives |
+| [Research notes](docs/design/research-notes.md) | The math behind three decisions: no standard deviation, no tests on means, and why the two-sample tests are valid |
+| [Prior art](docs/design/prior-art.md) | Where the ideas come from and how EulerSketch differs: DDSketch, HdrHistogram, OpenTelemetry, DataSketches, t-digest |
+| [Benchmark](benchmarks/README.md) | What the public benchmark measures and how to rerun it |
+| [Benchmark results](benchmarks/RESULTS.md) | Every measured size, error, bound and speed |
+| [Benchmark datasets](benchmarks/DATASETS.md) | Every dataset, with its exact statistics and its figure |
+
+**Contributing**
+
+| Document | What it answers |
+| --- | --- |
+| [Contributing](CONTRIBUTING.md) | The docs-change-with-the-code rule, which document owns which fact, building and testing, adding a port |
+| [Java core](java/README.md), [Rust port](rust/README.md), [Python port](python/README.md), [compiled Python package](python-native/README.md) | Each library's API, build and tests |
+| [Spark plugin](spark/README.md), [Trino plugin](trino/README.md), [PostgreSQL extension](postgres/README.md) | Each plugin's setup, supported versions, syntax and tests |
+
+Each implementation lives in its own top-level folder and depends on as little as it can. The core libraries use only their language's standard library.

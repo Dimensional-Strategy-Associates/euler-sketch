@@ -1,0 +1,51 @@
+# EulerSketch
+
+> EulerSketch is a relative-error quantile sketch: it answers median and percentile queries with a guaranteed relative error on the returned value (about 1% by default), merges exactly, and has one byte format that Spark, Trino, PostgreSQL, Java, Rust and Python read and write identically. Release 0.1.0 is in development and not yet published.
+
+Rules to know before using it: users choose an accuracy level from 1 to 16 (default 5, about 1%), which is not the scaling factor m of the byte format. q is a fraction from 0 to 1, never a percentage. Store sketches, not percentiles: only sketches merge. Sums and means from a sketch are estimates within the accuracy, not exact.
+
+## Using EulerSketch
+
+- [Usage guide](docs/USAGE.md): whether EulerSketch fits a problem, which accuracy level to choose, and the core ideas. Read this first.
+- [Quick start](docs/usage/quick-start.md): a first result in Spark, Trino, PostgreSQL, Java, Rust and Python.
+- [Function reference](docs/usage/functions.md): all twenty-two SQL functions with arguments, results, NULL behaviour, errors and each engine's syntax.
+- [Limits and gotchas](docs/usage/limits.md): the behaviours that surprise people and agents, each with what to do.
+- [Storing sketches](docs/usage/storing-sketches.md): column types, Parquet and Iceberg, recording the level, and measured sizes.
+- [Comparison with alternatives](docs/usage/comparison.md): exact percentiles, approx_percentile, KLL, REQ, t-digest and DDSketch.
+- [How it works underneath](docs/usage/how-it-works.md): the machinery in plain terms, with links into the specification.
+
+## Patterns
+
+- [Patterns index](docs/patterns/README.md): one line on each recipe below.
+- [Latency and SLO percentiles at scale](docs/patterns/latency-slo-percentiles.md): rolling hourly percentiles up to days and months.
+- [Medians in pre-aggregated tables and cubes](docs/patterns/medians-in-aggregate-tables.md): the median of any slice from an aggregate table.
+- [Write in one engine, read in another](docs/patterns/cross-engine.md): the same stored sketches in Spark, Trino, PostgreSQL and Python.
+- [Skewed business metrics](docs/patterns/skewed-business-metrics.md): medians and upper percentiles of money and size metrics.
+- [Engagement and session metrics](docs/patterns/engagement-metrics.md): session metrics sliced by device, region and version.
+- [ML features and drift monitoring](docs/patterns/ml-features-and-drift.md): percentile features per entity, and detecting drift.
+- [Data-quality monitoring](docs/patterns/data-quality-monitoring.md): profiling a column per partition.
+- [Keeping distributions after raw data expires](docs/patterns/retention.md): distribution questions after rows are deleted.
+- [A/B experiments from stored sketches](docs/patterns/ab-tests.md): the Mann-Whitney and threshold tests, and where tests on means belong.
+- [Standard errors from replicate sketches](docs/patterns/replicate-standard-errors.md): an error bar for any statistic.
+- [Rolling windows with subtraction](docs/patterns/rolling-windows.md): moving a trailing window with one merge and one subtraction.
+- [SLO compliance from count bounds](docs/patterns/slo-compliance.md): certain bounds on the share of requests over a target.
+- [Replacing approx_percentile](docs/patterns/replacing-approx-percentile.md): a one-line change to a value-error guarantee.
+- [For AI agents answering distribution questions](docs/patterns/ai-agents.md): what an agent should check, build and report.
+
+## The format itself
+
+- [Specification](docs/SPEC.md): the byte format, the math and every rule. The source of truth.
+- [Conformance suite format](docs/CONFORMANCE.md): the shared test suite and the format of its files.
+- [Design goals and rationale](docs/DESIGN.md): the decisions, their evidence and the alternatives turned down.
+- [Research notes](docs/design/research-notes.md): the math behind no standard deviation, no tests on means, and the validity of the two-sample tests.
+- [Prior art](docs/design/prior-art.md): DDSketch, HdrHistogram, OpenTelemetry, DataSketches, t-digest and related systems.
+- [Benchmark](benchmarks/README.md): what the public benchmark measures and how to rerun it.
+- [Benchmark results](benchmarks/RESULTS.md): every measured size, error, bound and speed.
+- [Benchmark datasets](benchmarks/DATASETS.md): every dataset with its exact statistics.
+
+## Contributing
+
+- [Contributing](CONTRIBUTING.md): the docs-change-with-the-code rule, document ownership, building and testing.
+- [README](README.md): repository overview and status.
+- [Java core](java/README.md), [Rust port](rust/README.md), [Python port](python/README.md), [compiled Python package](python-native/README.md): each library's API.
+- [Spark plugin](spark/README.md), [Trino plugin](trino/README.md), [PostgreSQL extension](postgres/README.md): each plugin's setup and syntax.

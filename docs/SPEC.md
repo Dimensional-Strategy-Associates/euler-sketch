@@ -1,6 +1,36 @@
 # EulerSketch v1 Product Specification
 
-2026-11-30, revised 2026-12-04 · John Souza
+The normative definition of EulerSketch: the byte format, the math, the rules of every query and function, and how the engines behave. It is the source of truth for every implementation in this repository. If code and this document disagree, this document is right.
+
+**Read this when** you are implementing or changing an encoder, decoder, merge or query, or need the exact rule behind a behaviour that the usage docs describe.
+
+**Applies to:** EulerSketch 0.1.0 (in development, not yet released), format version 1. By John Souza, 2026-11-30, last revised 2026-12-09.
+
+- **Up:** [Documentation index (README)](../README.md#documentation)
+- **Related:** [Usage guide, for people using EulerSketch rather than implementing it](USAGE.md) · [Design goals and rationale](DESIGN.md)
+- **Deeper:** [Conformance suite format](CONFORMANCE.md) · [Public benchmark and its results](../benchmarks/README.md)
+
+## Contents
+
+- [Overview](#overview)
+- [Design decisions](#design-decisions)
+- [Accuracy vocabulary](#accuracy-vocabulary)
+- [Index mapping](#index-mapping)
+- [Binary layout](#binary-layout)
+- [Store layouts](#store-layouts)
+- [Block bit-packing](#block-bit-packing)
+- [Encoding](#encoding)
+- [Decoding, merging and queries](#decoding-merging-and-queries)
+- [Bounds, sums and subtraction](#bounds-sums-and-subtraction)
+- [Two-sample tests](#two-sample-tests)
+- [Numeric inputs](#numeric-inputs)
+- [Text form](#text-form)
+- [Worked example](#worked-example)
+- [Engine integration](#engine-integration)
+- [Repository and implementations](#repository-and-implementations)
+- [Out of scope for v1](#out-of-scope-for-v1)
+- [Future work](#future-work)
+- [Open questions](#open-questions)
 
 ## Overview
 
