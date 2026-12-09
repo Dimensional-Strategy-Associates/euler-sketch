@@ -5,6 +5,12 @@ use crate::fdlibm;
 use crate::store::Store;
 use crate::text;
 
+mod analysis;
+
+pub use analysis::{
+    CountBounds, MannWhitney, QuantileWithBounds, RankBounds, ThresholdTest, ValueWithBounds,
+};
+
 /// The largest count a single bucket, or the zero count, may hold: 2^56 − 1.
 pub(crate) const MAX_BUCKET_COUNT: u64 = (1 << 56) - 1;
 

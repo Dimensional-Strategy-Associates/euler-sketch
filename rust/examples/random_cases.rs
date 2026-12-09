@@ -7,7 +7,7 @@
 //! ```
 //!
 //! The files use the format of docs/CONFORMANCE.md, so the reference's own runner reads them.
-//! Each round adds one case of every kind below; the default is 2,000 rounds.
+//! Each round adds cases of every kind below; the default is 2,000 rounds.
 
 #[path = "../tests/common/mod.rs"]
 mod common;
@@ -205,6 +205,87 @@ fn main() {
             vec![("a", hex(&sketch)), ("b", hex(&other))],
         );
 
+        // Bounds, sums and the two-sample tests on the same sketches.
+        let mut probes = vec![
+            double(f64::NEG_INFINITY),
+            double(0.0),
+            double(f64::INFINITY),
+        ];
+        let mut ranges = Vec::new();
+        for _ in 0..4 {
+            let x = random_value(&mut random, m);
+            let y = random_value(&mut random, m);
+            probes.push(double(x));
+            let (low, high) = if x <= y || random.below(20) == 0 {
+                (x, y)
+            } else {
+                (y, x)
+            };
+            ranges.push(Json::Object(vec![
+                ("low".into(), double(low)),
+                ("high".into(), double(high)),
+            ]));
+        }
+        suite.add(
+            "bounds",
+            "rank_bounds",
+            vec![("sketch", hex(&sketch)), ("values", Json::Array(probes))],
+        );
+        suite.add(
+            "bounds",
+            "count_between_bounds",
+            vec![("sketch", hex(&sketch)), ("ranges", Json::Array(ranges))],
+        );
+        let mut quantiles = vec![double(0.0), double(0.5), double(1.0)];
+        for _ in 0..3 {
+            quantiles.push(double((random.next() >> 11) as f64 / (1u64 << 53) as f64));
+        }
+        suite.add(
+            "bounds",
+            "quantile_with_bounds",
+            vec![
+                ("sketch", hex(&sketch)),
+                ("quantiles", Json::Array(quantiles)),
+            ],
+        );
+        for op in ["sum", "mean", "sum_with_bounds", "mean_with_bounds"] {
+            suite.add("sum", op, vec![("sketch", hex(&sketch))]);
+        }
+        suite.add(
+            "tests",
+            "mann_whitney",
+            vec![("a", hex(&sketch)), ("b", hex(&other))],
+        );
+        suite.add(
+            "tests",
+            "threshold_test",
+            vec![
+                ("a", hex(&sketch)),
+                ("b", hex(&other)),
+                ("threshold", double(random_value(&mut random, m))),
+            ],
+        );
+        // subtract: usually what a merge put in, sometimes an unrelated sketch.
+        let mut merged = sketch.clone();
+        if random.below(8) != 0 && merged.merge(&other).is_ok() {
+            let part = if random.below(2) == 0 {
+                &other
+            } else {
+                &sketch
+            };
+            suite.add(
+                "subtract",
+                "subtract",
+                vec![("a", hex(&merged)), ("b", hex(part))],
+            );
+        } else {
+            suite.add(
+                "subtract",
+                "subtract",
+                vec![("a", hex(&sketch)), ("b", hex(&other))],
+            );
+        }
+
         // decode: damaged bytes, which both readers must accept or refuse alike. These go in
         // accept.json because that file's inputs need not be canonical.
         let damaged = mutate(&mut random, &sketch.encode(), &other.encode());
@@ -285,6 +366,14 @@ fn main() {
             if x.is_finite() && fdlibm::exp(x).is_finite() {
                 suite.add("math", "exp", vec![("x", double(x))]);
             }
+            // erfc: every argument a p-value could pass, which is never negative.
+            let x = match random.below(4) {
+                0 => unit * 28.5,
+                1 => unit * 1.3,
+                2 => f64::from_bits(random.below(0x7FEF_FFFF_FFFF_FFFF)),
+                _ => (unit * 40.0).sqrt(),
+            };
+            suite.add("math", "erfc", vec![("x", double(x))]);
         }
     }
 
@@ -293,7 +382,7 @@ fn main() {
     for (file, cases) in &suite.files {
         total += cases.len();
         let mut out = String::from(
-            "{\"suite\":\"eulersketch-conformance\",\"format\":2,\"sketch_version\":1,\"cases\":[\n",
+            "{\"suite\":\"eulersketch-conformance\",\"format\":3,\"sketch_version\":1,\"cases\":[\n",
         );
         for (j, case) in cases.iter().enumerate() {
             if j > 0 {

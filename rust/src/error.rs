@@ -92,7 +92,8 @@ pub enum Error {
     InvalidAccuracy(f64),
     /// A quantile that is NaN or outside 0 to 1.
     InvalidQuantile(f64),
-    /// A merge of two scaling factors where neither is a whole multiple of the other.
+    /// A merge, a subtraction or a two-sample test of two scaling factors where neither is a
+    /// whole multiple of the other.
     IncompatibleFactors(u32, u32),
     /// A bucket count, or the zero count, would reach 2^56. The sketch is left unchanged.
     CountLimit,
@@ -105,6 +106,15 @@ pub enum Error {
     NotOnLadder(u32),
     /// Text that does not spell a decimal number.
     InvalidDecimal,
+    /// A NaN where a value or a threshold was asked for.
+    InvalidValue,
+    /// A low threshold above the high threshold.
+    InvalidRange(f64, f64),
+    /// A sum, or one of its bounds, too large for a double.
+    SumTooLarge,
+    /// A subtraction that would take a count below zero: the sketch taken out was not part of
+    /// the other. The sketch is left unchanged.
+    NegativeCount,
 }
 
 impl fmt::Display for Error {
@@ -126,7 +136,7 @@ impl fmt::Display for Error {
             Error::InvalidQuantile(q) => write!(f, "quantile must be from 0 to 1, got {q}"),
             Error::IncompatibleFactors(a, b) => write!(
                 f,
-                "cannot merge scaling factors {a} and {b}: neither divides the other"
+                "cannot combine scaling factors {a} and {b}: neither divides the other"
             ),
             Error::CountLimit => write!(f, "a bucket count would reach 2^56"),
             Error::TotalOverflow => write!(f, "the total count would exceed 2^63 - 1"),
@@ -136,6 +146,12 @@ impl fmt::Display for Error {
                 "a ladder sketch needs a scaling factor that is a power of two, got {m}"
             ),
             Error::InvalidDecimal => write!(f, "the text does not spell a decimal number"),
+            Error::InvalidValue => write!(f, "a value or threshold must not be NaN"),
+            Error::InvalidRange(low, high) => {
+                write!(f, "low must not be above high, got {low} and {high}")
+            }
+            Error::SumTooLarge => write!(f, "the sum is too large for a double"),
+            Error::NegativeCount => write!(f, "a count would go below zero"),
         }
     }
 }
