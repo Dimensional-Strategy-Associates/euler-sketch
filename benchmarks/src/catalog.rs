@@ -153,7 +153,7 @@ pub fn datasets() -> Vec<Dataset> {
             "Small integers: ten distinct values, so the sparse layout applies at every size.",
             D::Floor(b(D::Uniform(1.0, 11.0)))),
         all("integers_1_1000", T, "Whole numbers 1 to 1,000, equally likely.",
-            "The integer case of the spec's preliminary rank-bound table.",
+            "The integer case of the spec's rank-bound table.",
             D::Floor(b(D::Uniform(1.0, 1001.0)))),
         all("zipf_integers", T, "Whole numbers 1 to 100,000 with weight 1/k^1.1 (Zipf).",
             "Long-tailed integer data, which the format's sparse layout was tested on.",

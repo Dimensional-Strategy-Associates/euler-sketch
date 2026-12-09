@@ -503,7 +503,7 @@ Seed text of chunk 0: `eulersketch-benchmarks/small_integers_1_10/v1/main/chunk-
 
 Whole numbers 1 to 1,000, equally likely.
 
-**Why it is included:** The integer case of the spec's preliminary rank-bound table.
+**Why it is included:** The integer case of the spec's rank-bound table.
 
 ![Distribution of integers_1_1000 over 100,000,000 values from 1 to 1,000. Exact quantiles: p1 11, p10 100, p50 500, p90 901, p99 990, p99.9 999.](figures/datasets/integers_1_1000.svg)
 
