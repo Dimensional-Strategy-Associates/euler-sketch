@@ -20,8 +20,11 @@ String text = sketch.toText();
 
 | Class | Role |
 | --- | --- |
-| `EulerSketch` | General sketch: any whole scaling factor m from 1 to 32,768. Add, merge, quantile, encode, decode. |
+| `EulerSketch` | General sketch: any whole scaling factor m from 1 to 32,768. Add, merge, subtract, quantile, bounds, sum and mean, two-sample tests, encode, decode. |
 | `LadderEulerSketch` | The class most users want. Created from an accuracy level, 1 to 16 (`ofAccuracyLevel(5)` is about 1%), so any two of its sketches merge. A level is not a scaling factor: level L means m = 2^(L − 1). |
+| `RankBounds`, `CountBounds`, `QuantileWithBounds`, `ValueWithBounds` | Results of `rankBounds`, `countBetweenBounds`, `quantileWithBounds`, `sumWithBounds` and `meanWithBounds`: certain bounds, rounded outward. `sum()` and `mean()` return the estimate alone. |
+| `MannWhitneyResult`, `ThresholdTestResult` | Results of `mannWhitney(other)` and `thresholdTest(other, threshold)`, the two-sample tests. Their p-value is empty where the test has none. |
+| `Erfc` | A line-for-line port of fdlibm 5.3's `erfc`, behind the p-values, since Java has no `StrictMath.erfc`. |
 | `DoubleConversion` | Whole numbers and decimals to the nearest double, ties to even, behind `addLong` and `addDecimal`. |
 | `Codec` | The byte format: one-pass dense/sparse sizing, canonical encode, lenient decode with every reject rule. |
 | `Store` | In-memory bucket counts for one sign (a hash map from index to count). |

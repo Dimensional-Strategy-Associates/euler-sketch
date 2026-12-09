@@ -13,7 +13,7 @@ EulerSketch is in development and has not been released. Until the first release
 | Part | Folder | Status |
 | --- | --- | --- |
 | Specification | [`docs/SPEC.md`](docs/SPEC.md) | Written |
-| Conformance suite | [`conformance/v1/`](conformance/v1), format in [`docs/CONFORMANCE.md`](docs/CONFORMANCE.md) | 1,105 library cases and 142 engine cases |
+| Conformance suite | [`conformance/v1/`](conformance/v1), format in [`docs/CONFORMANCE.md`](docs/CONFORMANCE.md) | 1,986 library cases and 304 engine cases |
 | Java core (reference) | [`java/`](java) | Working; Java 8 or later |
 | Rust port | [`rust/`](rust) | Working; Rust 1.85 or later |
 | Python port (pure) | [`python/`](python) | Working; Python 3.9 or later |
@@ -39,6 +39,16 @@ A sketch is built at an accuracy level from 1 to 16. Each level is twice as accu
 
 The specification explains how a level relates to a sketch's accuracy and to the scaling factor stored in its bytes.
 
+## Beyond quantiles
+
+Bucket counts are exact, so the same sketch answers more than quantile queries, in every library and every engine:
+
+- **Bounds that are certain:** the range that holds a value's rank, the number of values between two thresholds, and a quantile with the bounds on its value and its rank.
+- **Sum and mean:** estimates within the sketch's accuracy, with bounds that always contain the true sum or mean.
+- **Subtraction:** the inverse of merging, for sliding windows.
+- **Two-sample tests:** Mann-Whitney and a threshold test with p-values, for comparing two groups such as the arms of an A/B experiment.
+- **Percentiles in one call:** the SQL aggregates `euler_approx_percentile` and `euler_approx_percentiles` build a sketch and read its quantiles in one step.
+
 ## Java example
 
 ```java
@@ -56,7 +66,7 @@ sketch.merge(other);
 
 ## Spark example
 
-The Spark plugin adds ten `euler_sketch_` functions to Spark SQL. Sketches live in ordinary binary columns. See [`spark/README.md`](spark/README.md) for setup and the full list.
+The Spark plugin adds twenty-two functions to Spark SQL. Sketches live in ordinary binary columns. See [`spark/README.md`](spark/README.md) for setup and the full list.
 
 ```sql
 SELECT day, euler_sketch_agg(latency_ms) AS sketch FROM requests GROUP BY day;

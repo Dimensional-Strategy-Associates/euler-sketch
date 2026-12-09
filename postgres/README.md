@@ -1,6 +1,6 @@
 # EulerSketch PostgreSQL extension
 
-The PostgreSQL extension adds an `eulersketch` column type and the ten `euler_sketch_` SQL functions. A sketch is stored in the one byte format that every EulerSketch implementation reads and writes, so a sketch built by a PostgreSQL query is readable byte for byte by the Java, Rust and Python libraries and by the Spark and Trino plugins, and the other way round.
+The PostgreSQL extension adds an `eulersketch` column type and twenty-two SQL functions. A sketch is stored in the one byte format that every EulerSketch implementation reads and writes, so a sketch built by a PostgreSQL query is readable byte for byte by the Java, Rust and Python libraries and by the Spark and Trino plugins, and the other way round.
 
 The extension is in development and has not been released. The behaviour it implements is in [`docs/SPEC.md`](../docs/SPEC.md) under "Engine integration".
 
@@ -113,11 +113,79 @@ The rules, which are the same in every engine:
 - **No level.** A sketch written by a library with a scaling factor that is not a power of two has no accuracy level, and `euler_sketch_accuracy_level` returns NULL for it. Every other function reads it like any other sketch.
 - **Factors that cannot merge.** Two such sketches merge only when one scaling factor divides the other. `euler_sketch_merge_agg` fails if any two of its inputs cannot merge, whatever order the rows arrive in. Sketches built by `euler_sketch_agg` always merge.
 
-An error's message starts with `eulersketch:` and ends with a short reason in brackets: `malformed_sketch`, `invalid_quantile`, `invalid_accuracy_level`, `incompatible_factors`, `count_limit` or `total_overflow`. The SQLSTATE is `22P02` or `22P03` for a malformed sketch (text or bytes), `22023` for a quantile or level, `22000` for factors that cannot merge and `22003` for the two count limits.
+An error's message starts with `eulersketch:` and ends with a short reason in brackets: `malformed_sketch`, `invalid_quantile`, `invalid_accuracy_level`, `incompatible_factors`, `count_limit`, `total_overflow`, `invalid_value`, `invalid_range`, `sum_too_large` or `negative_count`. The SQLSTATE is `22P02` or `22P03` for a malformed sketch (text or bytes), `22023` for a quantile, a level, a NaN value or a low threshold above the high one, `22000` for factors that cannot merge and for a subtraction that would take a count below zero, and `22003` for the two count limits and a sum too large for a double.
+
+## Percentiles, bounds, sums and tests
+
+Twelve more functions read more from the same sketches. None of them changes what a sketch stores.
+
+| Function | Returns | What it does |
+| --- | --- | --- |
+| `euler_approx_percentile(value, q [, accuracy_level])` | `double precision` | Aggregate. The value at quantile q of a numeric column, in one call |
+| `euler_approx_percentiles(value, array [, accuracy_level])` | `double precision[]` | Aggregate. Several quantiles of a column from one sketch |
+| `euler_sketch_rank_bounds(sketch, value)` | Row: `lower`, `upper` | The certain range that holds the fraction of values at or below `value` |
+| `euler_sketch_count_between_bounds(sketch, low, high)` | Row: `lower`, `upper` (`bigint`) | The certain range that holds the number of values above `low` and at or below `high` |
+| `euler_sketch_quantile_with_bounds(sketch, q)` | Row: `value`, `value_lower`, `value_upper`, `rank_lower`, `rank_upper` | The quantile with the bounds on its value and on its rank |
+| `euler_sketch_sum(sketch)` | `double precision` | The estimated sum of the values |
+| `euler_sketch_mean(sketch)` | `double precision` | The estimated mean of the values |
+| `euler_sketch_sum_with_bounds(sketch)` | Row: `value`, `lower`, `upper` | The estimated sum with bounds that always contain the true sum |
+| `euler_sketch_mean_with_bounds(sketch)` | Row: `value`, `lower`, `upper` | The estimated mean with bounds that always contain the true mean |
+| `euler_sketch_subtract(a, b)` | `eulersketch` | Removes sketch b's counts from sketch a, the inverse of `euler_sketch_merge` |
+| `euler_sketch_ab_mann_whitney(a, b)` | Row: `probability`, `probability_lower`, `probability_upper`, `p_value` | Tests whether values of sketch a tend to be larger than values of sketch b |
+| `euler_sketch_ab_threshold_test(a, b, threshold)` | Row: `share_a`, `share_b`, `p_value` | Tests whether the share of values above `threshold` differs between the two sketches |
+
+A result with several fields is a row with the names above. Read one field as `(euler_sketch_rank_bounds(sketch, 250)).upper`, or all of them:
+
+```sql
+SELECT day, t.value, t.lower, t.upper
+FROM daily, euler_sketch_sum_with_bounds(sketch) AS t;
+```
+
+**Percentiles in one call.** `euler_approx_percentile(x, 0.99)` returns exactly what `euler_sketch_quantile(euler_sketch_agg(x), 0.99)` returns, with the same inputs, the same skipped values, the same accuracy levels and NULL over nothing to count. The result is always a double.
+
+- **q is a fraction from 0 to 1, not a percentage.** The 99th percentile is `0.99`; `99` is an error.
+- q and the array must be constants, like the accuracy level: a literal, an expression of constants or a query parameter. A q read from a column, a NaN, or a number outside 0 to 1 is an error, checked when the first row of a group arrives. As a window function, with `OVER`, the rows must agree instead. A NULL q, or a NULL array, gives NULL, and an array must have one dimension.
+- **For several percentiles use the array form.** Two `euler_approx_percentile` calls in one query build two sketches; `euler_approx_percentiles(x, ARRAY[0.5, 0.9, 0.99])` builds one.
+- **Store sketches, not percentiles.** A stored percentile cannot be merged, and a stored sketch can. For anything that will be kept and combined later, such as daily results rolled up into months, store `euler_sketch_agg(x)` and read the percentiles from the merged sketch.
+
+**Bounds are certain.** Bucket counts are exact, so the bounds are not confidence intervals: the true answer for the values the sketch was built from is always inside them. A rank is the fraction of values at or below a value. In `euler_sketch_count_between_bounds` a NULL `low` or `high` means no limit on that side, which is the one place where a NULL argument does not give NULL. An empty sketch gives NULL from every one of these functions except that one, which gives 0 and 0.
+
+**Sums and means are estimates, not exact.** `euler_sketch_sum` and `euler_sketch_mean` are within the sketch's accuracy of the truth when all values have the same sign, about 1% at level 5, and the error can reach that limit: a column of one million rows that all hold `1.0` sums to about 1,010,000, because 1.0 sits on the low edge of its bucket. With mixed signs the error is within the accuracy times the sum of the absolute values, so positives and negatives that cancel can leave a large relative error; the with-bounds forms show when that has happened. Where an exact total matters, keep an ordinary `SUM` column beside the sketch.
+
+**Subtraction** undoes a merge, which is what a sliding window needs: a 30-day sketch becomes the next 30-day sketch by merging the new day and subtracting the oldest. A sketch holds counts, not values, so it can only refuse a subtraction that would take a count below zero. Subtract only what was merged in.
+
+**Comparing two groups.** The two `ab` functions compare two sketches, such as the arms of an A/B experiment, and return a two-sided p-value. They take sketches of any size and answer in one pass over the buckets.
+
+```sql
+-- One value per event: do checkout latencies differ between the arms?
+SELECT (t).probability, (t).p_value
+FROM (
+  SELECT euler_sketch_ab_mann_whitney(
+           euler_sketch_agg(latency_ms) FILTER (WHERE arm = 'treatment'),
+           euler_sketch_agg(latency_ms) FILTER (WHERE arm = 'control')) AS t
+  FROM checkout_events
+) AS x;
+
+-- One value per user: does the share of users who spent more than 100 differ?
+SELECT (t).share_a, (t).share_b, (t).p_value
+FROM (
+  SELECT euler_sketch_ab_threshold_test(
+           euler_sketch_agg(spend) FILTER (WHERE arm = 'treatment'),
+           euler_sketch_agg(spend) FILTER (WHERE arm = 'control'),
+           100) AS t
+  FROM (SELECT user_id, arm, sum(amount) AS spend FROM orders GROUP BY user_id, arm) AS per_user
+) AS x;
+```
+
+- **What a row is, is your choice.** A p-value assumes the values are independent. When users were assigned to the arms, a sketch of one value per user, as in the second query, meets that; a sketch of one value per event treats every event as independent, which overstates the evidence when a few users produce many events.
+- **`probability`** is the share of pairs, one value from each sketch, in which a's value is the larger, with ties counted as half. Above 0.5 means a tends to be larger. Its two bounds say how far values sharing a bucket could move it.
+- **The threshold test** splits at the top of the threshold's bucket, at most about twice the sketch's accuracy above the threshold asked for, and its p-value is exactly what the raw values would give for that split.
+- **`p_value` is NULL** when the test cannot be computed: every value of both sketches is in one bucket, or on one side of the threshold. The other fields are still returned. If either sketch is empty the whole result is NULL.
+- There is no minimum sample size. The p-values are the large-sample forms of both tests, and `euler_sketch_count` says how much data stands behind one.
 
 ## Parallel queries
 
-Both aggregates are marked parallel safe and have combine, serialize and deserialize functions, so PostgreSQL can build partial sketches in parallel workers, or one per partition, and merge them. Merges are exact, so the result has the same bytes however the rows were split. Every scalar function is immutable and parallel safe.
+Every aggregate, the one-call percentiles included, is marked parallel safe and has combine, serialize and deserialize functions, so PostgreSQL can build partial sketches in parallel workers, or one per partition, and merge them. Merges are exact, so the result has the same bytes however the rows were split. Every scalar function is immutable and parallel safe.
 
 ## How it is built
 
@@ -137,4 +205,4 @@ The argument is any connection string `psql` accepts, for a user who may create 
 
 - every case of the shared engine suite in [`conformance/v1/engine/`](../conformance/v1/engine) through SQL. Each aggregate case runs five ways: as it stands, with its rows in order, in reverse, split across parallel workers, and split across the partitions of a table. Each scalar case runs on constants and on columns. The `tinyint` case is left out, since PostgreSQL has no such type, and so is the one case that hands a function a malformed sketch with a NULL q, by the allowance described under Functions;
 - the library suite's decode and text cases through the `eulersketch` type: what it accepts and stores in canonical form, what it rejects, and what it prints;
-- the extension's own tests: the type and its casts, binary `COPY`, the level rules, window functions, `numeric` values beyond any double, and 200,000 rows built and merged in one process, across parallel workers and across partitions, with the same bytes each time.
+- the extension's own tests: the type and its casts, binary `COPY`, the level and q rules, window functions, the row results, `numeric` values beyond any double, and 200,000 rows built and merged in one process, across parallel workers and across partitions, with the same bytes each time.

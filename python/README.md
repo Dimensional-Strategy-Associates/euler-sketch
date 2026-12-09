@@ -54,6 +54,8 @@ An accuracy level is not the scaling factor m that a sketch's bytes store. Level
 
 All three errors are kinds of `ValueError`.
 
+The methods that return several numbers return named tuples, which the package also exports: `RankBounds`, `CountBounds`, `QuantileWithBounds`, `ValueWithBounds`, `MannWhitneyResult` and `ThresholdTestResult`. A `p_value` is `None` where the test has none. A sum too large for a float raises `OverflowError`.
+
 | Member | What it does |
 | --- | --- |
 | `add(value, count=1)` | Adds a value. A count of 0 adds nothing. |
@@ -61,6 +63,14 @@ All three errors are kinds of `ValueError`.
 | `quantile(q)` | The value at quantile q from 0 to 1, or `None` for an empty sketch. |
 | `quantiles(qs)` | A list of values, in the order given. |
 | `merge(other)` | Merges another sketch into this one. The result keeps the coarser accuracy. |
+| `subtract(other)` | Removes another sketch's counts from this one, the inverse of `merge`. `ValueError` if a count would go below zero. |
+| `rank_bounds(value)` | The certain range, `lower` and `upper`, that holds the fraction of values at or below `value`. `None` for an empty sketch. |
+| `count_between_bounds(low, high)` | The certain range that holds the number of values above `low` and at or below `high`. `-math.inf` and `math.inf` mean no limit. |
+| `quantile_with_bounds(q)` | The quantile with the bounds on its value and on its rank. `None` for an empty sketch. |
+| `sum()`, `mean()` | The estimated sum and mean, within the sketch's accuracy and not exact. `None` for an empty sketch. |
+| `sum_with_bounds()`, `mean_with_bounds()` | The estimate as `value`, with a `lower` and an `upper` that always contain the true sum or mean. |
+| `mann_whitney(other)` | The Mann-Whitney test of this sketch against another: `probability`, its two bounds and a two-sided `p_value`. `None` if either is empty. |
+| `threshold_test(other, threshold)` | Whether the share of values above a threshold differs between the two: `share_a`, `share_b` and `p_value`. `None` if either is empty. |
 | `copy()` | An independent copy. |
 | `to_bytes()`, `from_bytes(data)` | The shared byte format. |
 | `to_text()`, `from_text(text)` | The same bytes as Base64 on one line. |

@@ -23,7 +23,7 @@ The suite has to let a port prove compliance "in both directions" as the spec de
 - Readable by all four implementations with almost no code: Java, Rust, pure Python (standard library only) and JavaScript around WebAssembly.
 - Each case is small enough to read and check by hand, with a `note` saying which rule it exercises.
 - Stable case ids, so "add a conformance case for every bug fixed" (CLAUDE.md) means appending one entry.
-- Pin what the ten SQL functions do in every engine, such as NULL handling, numeric inputs and `euler_sketch_agg` returning NULL over no rows. Those cases are a second, separate set of files for engine plugins, described under [Engine suite](#engine-suite); a library port does not run them.
+- Pin what the twenty-two SQL functions do in every engine, such as NULL handling, numeric inputs and `euler_sketch_agg` returning NULL over no rows. Those cases are a second, separate set of files for engine plugins, described under [Engine suite](#engine-suite); a library port does not run them.
 
 **Non-goals**
 
@@ -46,20 +46,24 @@ The suite is a flat directory of UTF-8 JSON files, one per operation, and a runn
 | `level.json` | `level_to_m`, `level_of`, `choose_level` | Accuracy levels 1 to 16: the factor and accuracy of each, the level a sketch reports, and the level chosen for a requested α |
 | `convert.json` | `convert_integer`, `convert_decimal` | Whole numbers and decimals become the nearest double, ties to even, or are skipped when too large |
 | `text.json` | `to_text`, `from_text` | The Base64 text form in both directions, and the texts a reader must reject |
-| `math.json` | `log`, `exp` | Raw fdlibm vectors, so a port can prove its math before it has a codec |
+| `math.json` | `log`, `exp`, `erfc` | Raw fdlibm vectors, so a port can prove its math before it has a codec |
+| `bounds.json` | `rank_bounds`, `count_between_bounds`, `quantile_with_bounds` | The certain bounds on a value's rank, on a count between two thresholds and on a quantile, with their outward rounding |
+| `sum.json` | `sum`, `mean`, `sum_with_bounds`, `mean_with_bounds` | The exact sum rounded once, its bounds, and the sum that is too large for a double |
+| `subtract.json` | `subtract` | Subtraction as the inverse of merging, across factors, and the subtractions that must fail |
+| `tests.json` | `mann_whitney`, `threshold_test` | The two-sample tests: every statistic and p-value bit for bit, the cases with no p-value, and the order of the checks |
 
 Every file has the same envelope:
 
 ```json
 {
   "suite": "eulersketch-conformance",
-  "format": 2,
+  "format": 3,
   "sketch_version": 1,
   "cases": [ ]
 }
 ```
 
-- `format` is the version of this file format and `sketch_version` is the sketch's version byte. A runner refuses a `format` it does not know rather than skipping silently. Format 2 added the operations of `level.json`, `convert.json`, `text.json` and `math.json`; no format 1 case changed.
+- `format` is the version of this file format and `sketch_version` is the sketch's version byte. A runner refuses a `format` it does not know rather than skipping silently. Format 2 added the operations of `level.json`, `convert.json`, `text.json` and `math.json`. Format 3 added those of `bounds.json`, `sum.json`, `subtract.json` and `tests.json`, and `erfc` in `math.json`. No earlier case changed either time.
 - Every case has a unique `id` (`<file>/<short-name>`, never reused or renamed), an `op`, a free-text `note`, the operation's inputs, and an `expect` object.
 - An unknown `op` or an unknown key is a runner failure, so a port cannot pass by ignoring cases it does not understand.
 - JSON has no comments, so explanation goes in `note`. JSON numbers are used only for `format` and `sketch_version`; everything else is a string, because JavaScript and many JSON parsers cannot hold a 64-bit count or guarantee a double's last bit.
@@ -89,7 +93,7 @@ Parsing support: Java reads this with `Double.parseDouble` and Python with `floa
 
 ## Case types
 
-Fourteen operations cover the spec. Each `expect` holds either a result or an `error`, never both.
+Twenty-five operations cover the spec. Each `expect` holds either a result or an `error`, never both.
 
 | `op` | Inputs | `expect` |
 | --- | --- | --- |
@@ -105,7 +109,15 @@ Fourteen operations cover the spec. Each `expect` holds either a result or an `e
 | `convert_decimal` | `unscaled`, `scale` | `double` |
 | `to_text` | `sketch` | `text` |
 | `from_text` | `text` | `canonical` or `error` |
-| `log`, `exp` | `x` | `y` |
+| `log`, `exp`, `erfc` | `x` | `y` |
+| `rank_bounds` | `sketch`, `values` | `bounds`; or `error` |
+| `count_between_bounds` | `sketch`, `ranges` | `counts`; or `error` |
+| `quantile_with_bounds` | `sketch`, `quantiles` | `results`; or `error` |
+| `sum`, `mean` | `sketch` | `sum` or `mean`; or `error` |
+| `sum_with_bounds`, `mean_with_bounds` | `sketch` | `result`; or `error` |
+| `subtract` | `a`, `b` | `sketch` or `error` |
+| `mann_whitney` | `a`, `b` | `result` or `error` |
+| `threshold_test` | `a`, `b`, `threshold` | `result` or `error` |
 
 ### build
 
@@ -351,9 +363,9 @@ A port whose decimal type is narrower than a case's `unscaled` still has to pass
 
 The error code `text` means the text is not the padded standard Base64 of any bytes once spaces and line breaks are removed. Text that is good Base64 of bad bytes reports the decode code for those bytes, such as `version` or `truncated`. Both are advisory, like every reject code.
 
-### log and exp
+### log, exp and erfc
 
-Each case gives one argument `x` and expects `y`, the result of fdlibm 5.3's `log` or `exp`, compared by its bits. These cases use no sketch at all, so a port can run them the day its math is written.
+Each case gives one argument `x` and expects `y`, the result of fdlibm 5.3's `log`, `exp` or `erfc`, compared by its bits. These cases use no sketch at all, so a port can run them the day its math is written.
 
 ```json
 { "id": "math/log-two", "op": "log", "note": "log(2)",
@@ -362,7 +374,72 @@ Each case gives one argument `x` and expects `y`, the result of fdlibm 5.3's `lo
   "x": "0x1.47ae147ae147bp-6", "expect": { "y": "0x1.052bea3ec0132p0" } }
 ```
 
-Arguments and results are always finite, and `log` arguments are positive. A sketch only ever takes `log` of a positive finite value and `exp` of an index divided by s, so the behaviour of a port's functions for other arguments is not tested.
+Arguments and results are always finite, and `log` arguments are positive. A sketch only ever takes `log` of a positive finite value and `exp` of an index divided by s, so the behaviour of a port's functions for other arguments is not tested. `erfc` is the function behind the p-values of the two-sample tests, which only ever pass it a finite argument of zero or more; its cases cover every branch of fdlibm's code for those.
+
+### rank_bounds, count_between_bounds and quantile_with_bounds
+
+These three follow the spec's Bounds, sums and subtraction section. Each case decodes one `sketch` and asks several questions of it, and the answers come back in the same order.
+
+- `rank_bounds` takes `values`, an array of doubles that may hold `-Infinity` and `Infinity`. `bounds` holds one `{"lower", "upper"}` object of hex floats per value, or `null` per value for an empty sketch.
+- `count_between_bounds` takes `ranges`, an array of `{"low", "high"}` objects. `counts` holds one `{"lower", "upper"}` object of integers per range.
+- `quantile_with_bounds` takes `quantiles`, as `query` does. `results` holds one object per quantile with the five fields `value`, `value_lower`, `value_upper`, `rank_lower` and `rank_upper`, or `null` per quantile for an empty sketch.
+
+```json
+{ "id": "bounds/rank-empty", "op": "rank_bounds",
+  "note": "an empty sketch has no rank: NULL for every value, the infinities included",
+  "sketch": "01 00 10", "values": ["0x1.0p0", "0x0.0p0", "-Infinity", "Infinity"],
+  "expect": { "bounds": [null, null, null, null] } },
+{ "id": "bounds/count-empty-low-above-high", "op": "count_between_bounds",
+  "note": "low above high is an error even on an empty sketch",
+  "sketch": "01 00 10", "ranges": [{ "low": "0x1.0p0", "high": "0x0.0p0" }],
+  "expect": { "error": "invalid_range" } }
+```
+
+One invalid input fails the whole case. Error codes: `invalid_value` (a NaN value or threshold), `invalid_range` (low above high) and `invalid_quantile`.
+
+### sum, mean and their bounds
+
+Each case decodes one `sketch`. `sum` expects `sum` and `mean` expects `mean`: a hex float, or `null` for an empty sketch. The with-bounds forms expect `result`: an object with `value`, `lower` and `upper`, or `null`. A zero is always `0x0.0p0`, never the negative zero.
+
+```json
+{ "id": "sum/sum-with-bounds-spec-worked-example", "op": "sum_with_bounds",
+  "note": "the worked example: true sum 7.62, mean 0.762",
+  "sketch": "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00",
+  "expect": { "result": { "value": "0x1.e8e3aeb3c7e3p2", "lower": "0x1.e21ecbbe19affp2",
+                          "upper": "0x1.efc199d8b4dd1p2" } } },
+{ "id": "sum/sum-too-large", "op": "sum",
+  "note": "three of the largest finite double: the sum is an error, the mean is not",
+  "sketch": "01 04 10 01 c2 aa 04 02 03", "expect": { "error": "sum_too_large" } }
+```
+
+The one error code is `sum_too_large`, for `sum` and `sum_with_bounds` only.
+
+### subtract
+
+Decode `a` and `b`, subtract `b` from `a`, encode. It is not commutative, so it runs one way only.
+
+```json
+{ "id": "subtract/error-count-too-small", "op": "subtract",
+  "note": "b has three in a bucket where a has two",
+  "a": "01 02 10 02 00 06 21 01 01", "b": "01 04 10 01 00 02 03",
+  "expect": { "error": "negative_count" } }
+```
+
+Error codes: `incompatible_factors`, `count_limit` (folding the finer sketch would take a count to 2⁵⁶) and `negative_count`. The cases pin the order of the checks: the factors, then the fold, then the counts.
+
+### mann_whitney and threshold_test
+
+Decode `a` and `b` and run the test with `a` as sketch A. `threshold_test` also takes `threshold`, a double. `result` is `null` when either sketch is empty; otherwise it is an object of hex floats, `probability`, `probability_lower`, `probability_upper` and `p_value` for `mann_whitney`, and `share_a`, `share_b` and `p_value` for `threshold_test`. `p_value` alone may be `null`, where the spec says the test has none.
+
+```json
+{ "id": "tests/mann-whitney-one-bucket", "op": "mann_whitney",
+  "note": "every value of both sketches in one bucket: probability 0.5 between 0 and 1, and no p-value",
+  "a": "01 04 10 01 a0 01 02 02", "b": "01 04 10 01 a0 01 02 03",
+  "expect": { "result": { "probability": "0x1.0p-1", "probability_lower": "0x0.0p0",
+                          "probability_upper": "0x1.0p0", "p_value": null } } }
+```
+
+Error codes: `incompatible_factors`, `invalid_value` (a NaN threshold) and `count_limit`. The cases pin the order of the checks: the factors, then the threshold, then emptiness, then the fold.
 
 ## Runner contract
 
@@ -370,30 +447,30 @@ A port is compliant when its runner loads every file in `conformance/v1/` and ev
 
 1. **Exact comparison.** Bytes must be equal byte for byte. Doubles must have equal bit patterns. Counts and m must be equal integers. No tolerance, anywhere.
 2. **Implicit round trip.** For every sketch string that is canonical (every `expect.sketch`, every `expect.canonical`, and every input `sketch`, `a` and `b` outside `accept.json` and `reject.json`; `text` values are not sketch strings), the runner decodes it and re-encodes it and expects identical bytes. This is the spec's "both directions" rule applied to the whole suite.
-3. **Rejects.** A case expecting `error` passes only if the operation fails with an error. Returning a sketch, a NULL or a partial result is a failure, and so is a crash, panic or out-of-memory. **(guess)** The error code is advisory in format 1: a port that reports categories should match it, but a mismatch is a warning, because a malformed sketch can break two rules and decoders check them in different orders.
+3. **Rejects.** A case expecting `error` passes only if the operation fails with an error. Returning a sketch, a NULL or a partial result is a failure, and so is a crash, panic or out-of-memory. **(guess)** The error code is advisory: a port that reports categories should match it, but a mismatch is a warning, because a malformed sketch can break two rules and decoders check them in different orders.
 4. **Commutative merge.** Each `merge` case runs as (a, b) and as (b, a) with the same expectation.
 5. **No silent passes.** Unknown `op`, unknown key, unknown `format` or a file that fails to parse fails the run. The runner prints the number of cases run, so two ports can confirm they ran the same suite.
 6. **Failure output.** A failing case reports its `id`, then expected and actual in the suite's own encodings (hex bytes, hex floats).
 
 **How the files are produced.** The Java reference generates every file from a checked-in list of inputs, `ConformanceCases.java` in the Java module's tests, so expectations are never typed by hand. The inputs of `accept.json` and `reject.json` are written by hand there, since no conforming writer can produce them; the generator fills in `canonical` for accepted cases and refuses to run if a reject case fails for a different reason than the one written down. The files are committed, and `mvn test` regenerates them in memory and fails on any diff. To add a case, add it to `ConformanceCases.java` and run `mvn test -Dconformance.regenerate=true` in `java/`. **(guess)**
 
-**Changing the suite.** Cases are only added. A case is changed or removed only when the spec itself changes, in the same commit. New operations or keys bump `format`, as the operations added on 2026-12-04 did, from 1 to 2.
+**Changing the suite.** Cases are only added. A case is changed or removed only when the spec itself changes, in the same commit. New operations or keys bump `format`, as the operations added on 2026-12-04 did, from 1 to 2, and those added on 2026-12-09, from 2 to 3.
 
 ## Engine suite
 
-The engine suite pins the ten SQL functions of the spec's Engine integration section. It lives in `conformance/v1/engine/`, apart from the library files, because it has different runners: each engine plugin runs it through its own SQL, and the library ports never load it. Added on 2026-12-07; the format below is a proposal for review.
+The engine suite pins the twenty-two SQL functions of the spec's Engine integration section. It lives in `conformance/v1/engine/`, apart from the library files, because it has different runners: each engine plugin runs it through its own SQL, and the library ports never load it. Added on 2026-12-07 as format 1, with the ten functions that existed then. Format 2, on 2026-12-09, added the other twelve: two keys for the percentile aggregates and results with several fields. No format 1 case changed. The format 2 additions are a proposal for review.
 
 | File | `op` | What it proves |
 | --- | --- | --- |
-| `engine/aggregate.json` | `aggregate` | `euler_sketch_agg` and `euler_sketch_merge_agg` over a column: skipped values, every numeric type, the accuracy-level argument, building and merging over nothing, and merges that must fail |
-| `engine/scalar.json` | `scalar` | The eight scalar functions: results, NULL arguments, quantile arrays, malformed sketches and the text form |
+| `engine/aggregate.json` | `aggregate` | `euler_sketch_agg`, `euler_sketch_merge_agg`, `euler_approx_percentile` and `euler_approx_percentiles` over a column: skipped values, every numeric type, the accuracy-level argument, q, building and merging over nothing, and merges that must fail |
+| `engine/scalar.json` | `scalar` | The eighteen scalar functions: results, NULL arguments, quantile arrays, malformed sketches, the text form, results with several fields and the errors of the bounds, sum, subtraction and test functions |
 
 The envelope has the same four keys as the library files, with its own suite name and its own format number, so that neither set of runners can mistake the other's files for its own:
 
 ```json
 {
   "suite": "eulersketch-engine-conformance",
-  "format": 1,
+  "format": 2,
   "sketch_version": 1,
   "cases": [ ]
 }
@@ -413,7 +490,7 @@ One aggregate function over one column. `type` names the column's SQL type and `
 | `decimal(p,s)` | Plain decimal digits with exactly s digits after the point (none, and no point, when s is 0), such as `"-1.50"` for `decimal(5,2)` |
 | `sketch` | Sketch bytes; the only type `euler_sketch_merge_agg` takes |
 
-`euler_sketch_agg` cases may carry `accuracy_level`. When the key is absent the function is called with one argument. Otherwise it is the second argument: a signed integer is that constant, JSON `null` is a constant NULL, and an array of signed integers, one per row, is a level read from a column, which is an error. An engine that cannot tell a constant from a column cannot reject such a column when its rows all agree; see rule 7 of the runner contract.
+`euler_sketch_agg` and percentile cases may carry `accuracy_level`. When the key is absent the function is called without one. Otherwise it is the last argument: a signed integer is that constant, JSON `null` is a constant NULL, and an array of signed integers, one per row, is a level read from a column, which is an error. An engine that cannot tell a constant from a column cannot reject such a column when its rows all agree; see rule 7 of the runner contract.
 
 ```json
 { "id": "aggregate/agg-skips-null-nan-infinity", "op": "aggregate",
@@ -439,6 +516,20 @@ One aggregate function over one column. `type` names the column's SQL type and `
 
 `result` is the sketch's canonical bytes, or `null`. Every level-error case has at least one countable row, because an engine may only look at the level when a row arrives.
 
+A percentile case carries exactly one of `q` and `q_rows`, and no other case carries either.
+
+- `q` is the constant second argument. For `euler_approx_percentile` it is a hex float, `NaN`, or JSON `null` for a constant NULL. For `euler_approx_percentiles` it is an array of hex floats and `null`s, or `null` for a NULL array.
+- `q_rows` holds one such value per row and means q is read from a column, which is an error. As with a level column, an engine that sees only row values cannot reject a column whose rows agree; see rule 7.
+- `result` is a hex float or `null` for `euler_approx_percentile`, and an array of hex floats and `null`s, or `null`, for `euler_approx_percentiles`. A NULL q or a NULL array gives NULL. Every q-error case has at least one countable row, for the same reason as the level.
+
+```json
+{ "id": "aggregate/percentile-error-q-column", "op": "aggregate",
+  "note": "a q read from a column is not a constant, even when every row agrees",
+  "function": "euler_approx_percentile", "type": "double",
+  "values": ["0x1.0p0", "0x1.0p1"], "q_rows": ["0x1.0p-1", "0x1.0p-1"],
+  "expect": { "error": "invalid_quantile" } }
+```
+
 ### scalar
 
 One call of a scalar function. `args` holds its arguments in order, each written by the function's own signature: a sketch as bytes, q as a hex float, the quantile array as an array of hex floats and `null`s, and text as the text itself. Any argument may be `null`.
@@ -453,6 +544,16 @@ One call of a scalar function. `args` holds its arguments in order, each written
 | `euler_sketch_accuracy_level` | sketch | A signed integer, or `null` for a sketch off the ladder |
 | `euler_sketch_to_text` | sketch | Sketch text |
 | `euler_sketch_from_text` | text | Canonical sketch bytes |
+| `euler_sketch_rank_bounds` | sketch, value | `lower`, `upper` as hex floats; `null` for an empty sketch |
+| `euler_sketch_count_between_bounds` | sketch, low, high | `lower`, `upper` as integers |
+| `euler_sketch_quantile_with_bounds` | sketch, q | `value`, `value_lower`, `value_upper`, `rank_lower`, `rank_upper` as hex floats; `null` for an empty sketch |
+| `euler_sketch_sum`, `euler_sketch_mean` | sketch | A hex float, or `null` for an empty sketch |
+| `euler_sketch_sum_with_bounds`, `euler_sketch_mean_with_bounds` | sketch | `value`, `lower`, `upper` as hex floats; `null` for an empty sketch |
+| `euler_sketch_subtract` | sketch, sketch | Canonical sketch bytes |
+| `euler_sketch_ab_mann_whitney` | sketch, sketch | `probability`, `probability_lower`, `probability_upper`, `p_value` as hex floats; `null` if either sketch is empty |
+| `euler_sketch_ab_threshold_test` | sketch, sketch, threshold | `share_a`, `share_b`, `p_value` as hex floats; `null` if either sketch is empty |
+
+A result with several fields is a JSON object keyed by the spec's field names, which a runner reads from the engine's struct, ROW or row by those names. A `p_value` may be `null` inside an object whose other fields are not. A value or a threshold is a hex float, `NaN`, `Infinity` or `-Infinity`.
 
 ```json
 { "id": "scalar/quantiles-null-elements", "op": "scalar",
@@ -470,11 +571,11 @@ One call of a scalar function. `args` holds its arguments in order, each written
   "expect": { "error": "invalid_quantile" } }
 ```
 
-A NULL argument gives NULL before anything else is checked, as a strict function does in every engine. So a NULL sketch with an invalid q is NULL, and so is a malformed sketch with a NULL q. An engine whose sketch type checks the bytes itself fails on that last one instead; see rule 8 of the runner contract.
+A NULL argument gives NULL before anything else is checked, as a strict function does in every engine. So a NULL sketch with an invalid q is NULL, and so is a malformed sketch with a NULL q. The one exception is `euler_sketch_count_between_bounds`, where a NULL `low` or `high` means no limit on that side: there a malformed sketch with NULL thresholds is an error, and only a NULL sketch gives NULL. An engine whose sketch type checks the bytes itself fails on that last one instead; see rule 8 of the runner contract.
 
 ### Engine error codes
 
-`malformed_sketch` (bytes or text that a reader must reject, for any of the decode reasons), `invalid_quantile`, `invalid_accuracy_level`, `incompatible_factors`, `count_limit` and `total_overflow`. As in the library suite, the code is advisory: the query must fail, and a plugin that reports categories should match. No case breaks two rules at once.
+`malformed_sketch` (bytes or text that a reader must reject, for any of the decode reasons), `invalid_quantile`, `invalid_accuracy_level`, `incompatible_factors`, `count_limit`, `total_overflow`, `invalid_value` (a NaN value or threshold), `invalid_range` (low above high), `sum_too_large` and `negative_count`. As in the library suite, the code is advisory: the query must fail, and a plugin that reports categories should match. No case breaks two rules at once.
 
 ### Engine runner contract
 
@@ -486,7 +587,7 @@ A plugin is compliant when its runner loads every file in `conformance/v1/engine
 4. **Rows in any order.** An aggregate's result must not depend on row order or on how the engine splits the rows. A runner should run each aggregate case more than one way where the engine allows, such as in one partition, across several, and in reverse order, and expect the same result each time.
 5. **Columns and constants.** Where an engine treats constant arguments differently from column values, for example by evaluating them while planning, a runner should run each scalar case both ways.
 6. **Types the engine lacks.** A runner may leave out the cases of a column `type` its engine does not have, such as `tinyint` in PostgreSQL, and must print how many it left out. Nothing else is skipped, apart from rules 7 and 8.
-7. **Constants the engine cannot see.** The spec lets an engine whose functions see only row values, such as Trino, accept a level column whose rows all agree. Its runner may leave out the cases whose `accuracy_level` is an array of equal levels, which is `aggregate/agg-error-level-column` today, and must print which ones it left out. The plugin's own tests then pin what the engine returns for them: the sketch at that level. A case whose levels differ, such as `aggregate/agg-error-level-varies`, is never left out.
+7. **Constants the engine cannot see.** The spec lets an engine whose functions see only row values, such as Trino, accept a level column whose rows all agree, and the same for q. Its runner may leave out the cases whose `accuracy_level` or `q_rows` is an array of equal entries, which are `aggregate/agg-error-level-column`, `aggregate/percentile-error-q-column` and `aggregate/percentiles-error-array-column` today, and must print which ones it left out. The plugin's own tests then pin what the engine returns for them: the sketch at that level, or the percentile at that q. A case whose rows differ, such as `aggregate/agg-error-level-varies`, is never left out.
 8. **Sketches the engine's type checks.** The spec lets an engine whose sketch type checks the bytes itself, such as PostgreSQL's `eulersketch`, fail on a malformed sketch before a function's other arguments are looked at. Its runner may leave out the cases that expect NULL from a call holding both a malformed sketch and a NULL argument, which is `scalar/quantile-null-q-malformed` today, and must print which ones it left out. The plugin's own tests then pin what the engine does for them: the query fails with `malformed_sketch`. A runner for such an engine writes a sketch argument as bytes cast to the type, so every other malformed case still runs.
 9. **No silent passes.** An unknown `op`, key, `function`, `type` or `format` fails the run, and the runner prints the number of cases run.
 
@@ -513,4 +614,4 @@ Three spec readings also need a yes or no, because the cases depend on them:
 - [ ] **Long varints apply to every varint**, including m (`90 00` for 16), k, n and the zero count, up to 10 bytes. I assumed yes, which means a non-canonical header can exceed 5 bytes.
 - [ ] **Accuracy of an empty sketch.** I assumed `euler_sketch_accuracy` works on an empty sketch and returns α from the stored m, and that count returns 0.
 
-Done since: accuracy levels, numeric conversion, the text form and raw `log` and `exp` vectors joined the suite as format 2, taking it from 370 to 1,105 cases. The generator runs against the Java reference, and coverage includes every power-of-two m, negative-index folding, the N above 2⁵³ walk, the 2⁵⁶ and 2⁶³ limits, multi-block stores, and sparse and dense ties. The engine suite followed on 2026-12-07 with 142 SQL-level cases, which the Spark plugin runs on every supported Spark line. The Trino plugin runs them on every supported Trino version, inside a test cluster and again through a real server, with the one allowance of runner rule 7. The PostgreSQL extension runs them on every supported PostgreSQL version through a real server, each aggregate also across parallel workers and across partitions, with the allowances of runner rules 6 and 8.
+Done since: accuracy levels, numeric conversion, the text form and raw `log` and `exp` vectors joined the suite as format 2, taking it from 370 to 1,105 cases. The generator runs against the Java reference, and coverage includes every power-of-two m, negative-index folding, the N above 2⁵³ walk, the 2⁵⁶ and 2⁶³ limits, multi-block stores, and sparse and dense ties. On 2026-12-09 bounds, sums, subtraction, the two-sample tests and raw `erfc` vectors joined as format 3, taking it to 1,986 cases. The engine suite followed on 2026-12-07 with 142 SQL-level cases, and grew to 304 with the twelve functions of its format 2, which the Spark plugin runs on every supported Spark line. The Trino plugin runs them on every supported Trino version, inside a test cluster and again through a real server, with the one allowance of runner rule 7. The PostgreSQL extension runs them on every supported PostgreSQL version through a real server, each aggregate also across parallel workers and across partitions, with the allowances of runner rules 6 and 8.
