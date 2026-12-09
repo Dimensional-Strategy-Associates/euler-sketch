@@ -12,8 +12,8 @@ library and the psql client, and does three things:
    workers (which sends partial states between processes), and split across the partitions of a
    table. A scalar case runs twice: with constant arguments and with arguments read from a table.
 2. Feeds the library suite's accept, reject and text cases through the eulersketch type.
-3. Runs the extension's own tests: what the type, the casts and the aggregates do beyond the
-   shared rules.
+3. Runs the extension's own tests: what the type, the casts, the aggregates and the row results
+   do beyond the shared rules.
 
 Results come back as hex text made by PostgreSQL itself (encode, float8send), so no number is
 parsed or printed on the way.
@@ -45,9 +45,13 @@ COLUMN_TYPES = {
 DECIMAL = re.compile(r"^decimal\((\d+),(\d+)\)$")
 
 CASE_KEYS = {
-    "aggregate": {"id", "op", "note", "function", "type", "values", "accuracy_level", "expect"},
+    "aggregate": {"id", "op", "note", "function", "type", "values", "accuracy_level", "q", "q_rows",
+                  "expect"},
     "scalar": {"id", "op", "note", "function", "args", "expect"},
 }
+# A result with several fields is a row: whether its fields are doubles or whole numbers, then
+# their names, which are the spec's.
+ROW = lambda *names: ("row", "double", names)  # noqa: E731
 SCALARS = {
     # function: (argument kinds, result kind)
     "euler_sketch_merge": (("sketch", "sketch"), "sketch"),
@@ -58,6 +62,29 @@ SCALARS = {
     "euler_sketch_accuracy_level": (("sketch",), "plain"),
     "euler_sketch_to_text": (("sketch",), "text"),
     "euler_sketch_from_text": (("text",), "sketch"),
+    "euler_sketch_rank_bounds": (("sketch", "double"), ROW("lower", "upper")),
+    "euler_sketch_count_between_bounds": (
+        ("sketch", "double", "double"), ("row", "bigint", ("lower", "upper"))),
+    "euler_sketch_quantile_with_bounds": (
+        ("sketch", "double"),
+        ROW("value", "value_lower", "value_upper", "rank_lower", "rank_upper")),
+    "euler_sketch_sum": (("sketch",), "double"),
+    "euler_sketch_mean": (("sketch",), "double"),
+    "euler_sketch_sum_with_bounds": (("sketch",), ROW("value", "lower", "upper")),
+    "euler_sketch_mean_with_bounds": (("sketch",), ROW("value", "lower", "upper")),
+    "euler_sketch_subtract": (("sketch", "sketch"), "sketch"),
+    "euler_sketch_ab_mann_whitney": (
+        ("sketch", "sketch"),
+        ROW("probability", "probability_lower", "probability_upper", "p_value")),
+    "euler_sketch_ab_threshold_test": (
+        ("sketch", "sketch", "double"), ROW("share_a", "share_b", "p_value")),
+}
+AGGREGATES = {
+    # function: result kind
+    "euler_sketch_agg": "sketch",
+    "euler_sketch_merge_agg": "sketch",
+    "euler_approx_percentile": "double",
+    "euler_approx_percentiles": "doubles",
 }
 ARGUMENT_TYPES = {
     "sketch": "bytea", "double": "double precision", "doubles": "double precision[]",
@@ -193,6 +220,16 @@ def value_literal(case_type, value):
     return "'%s'::%s" % (value, column)
 
 
+def quantile_literal(q, several):
+    """The q of a percentile case: one double, or an array of them for the plural function."""
+    if q is None:
+        return "NULL"
+    if several:
+        return "ARRAY[%s]::double precision[]" % ", ".join(
+            "NULL" if e is None else double_literal(e) for e in q)
+    return double_literal(q)
+
+
 def column_type(case_type):
     if case_type in COLUMN_TYPES:
         return COLUMN_TYPES[case_type]
@@ -210,6 +247,14 @@ def render(kind, expression):
         return "encode(float8send(%s), 'hex')" % expression
     if kind == "text":
         return "encode(convert_to(%s, 'UTF8'), 'hex')" % expression
+    if isinstance(kind, tuple):
+        # A row is read field by field, by name, after whether the row itself is NULL.
+        _, of, names = kind
+        fields = ["coalesce(%s, 'null')" % (
+            "encode(float8send((r).%s), 'hex')" % name if of == "double" else "((r).%s)::text" % name)
+            for name in names]
+        return ("(SELECT (r IS NULL)::text || '|' || %s FROM (SELECT %s AS r) AS one)"
+                % (" || '|' || ".join(fields), expression))
     if kind == "doubles":
         return ("(SELECT CASE WHEN r IS NULL THEN NULL ELSE '[' || coalesce((SELECT string_agg("
                 "coalesce(encode(float8send(e), 'hex'), 'null'), ',' ORDER BY i) "
@@ -220,6 +265,16 @@ def render(kind, expression):
 
 def expected(kind, want):
     """The line PostgreSQL prints for an expected result."""
+    if isinstance(kind, tuple):
+        _, of, names = kind
+        if want is None:
+            return "|".join(["true"] + ["null"] * len(names))
+        if set(want) != set(names):
+            raise SystemExit("a result has fields %s, expected %s" % (sorted(want), names))
+        return "|".join(["false"] + [
+            "null" if want[name] is None
+            else expected("double", want[name]) if of == "double" else str(int(want[name]))
+            for name in names])
     if want is None:
         return NULL
     if kind == "sketch":
@@ -242,7 +297,13 @@ def aggregate_steps(script, number, case):
     column = column_type(case["type"])
     level = case.get("accuracy_level")
     plain, parts = "%s.a%d" % (SCHEMA, number), "%s.p%d" % (SCHEMA, number)
-    columns = "(ord integer, v %s, lvl integer)" % column
+    function = case["function"]
+    percentile = function.startswith("euler_approx_")
+    several = function == "euler_approx_percentiles"
+    if percentile != (("q" in case) != ("q_rows" in case)):
+        raise SystemExit("%s: a percentile case has q or q_rows, and no other case" % case["id"])
+    q_type = "double precision[]" if several else "double precision"
+    columns = "(ord integer, v %s, lvl integer, q %s)" % (column, q_type)
     script.run_quietly("CREATE TABLE %s %s;" % (plain, columns))
     script.run_quietly("CREATE TABLE %s %s PARTITION BY HASH (ord);" % (parts, columns))
     for i in range(3):
@@ -251,12 +312,17 @@ def aggregate_steps(script, number, case):
     rows = []
     for i, value in enumerate(case["values"]):
         row_level = str(level[i]) if isinstance(level, list) else "NULL"
-        rows.append("(%d, %s, %s)" % (i, value_literal(case["type"], value), row_level))
+        row_q = quantile_literal(case["q_rows"][i], several) if "q_rows" in case else "NULL"
+        rows.append("(%d, %s, %s, %s)" % (i, value_literal(case["type"], value), row_level, row_q))
     if rows:
         script.run_quietly("INSERT INTO %s VALUES %s;" % (plain, ", ".join(rows)))
         script.run_quietly("INSERT INTO %s SELECT * FROM %s;" % (parts, plain))
 
     value = "v::eulersketch" if case["type"] == "sketch" else "v"
+    if "q_rows" in case:
+        value += ", q"  # read from a column, which is an error
+    elif percentile:
+        value += ", " + quantile_literal(case["q"], several)
     if "accuracy_level" not in case:
         arguments = value
     elif level is None:
@@ -265,10 +331,10 @@ def aggregate_steps(script, number, case):
         arguments = value + ", lvl"
     else:
         arguments = "%s, %d" % (value, int(level))
-    function = case["function"]
+    kind = AGGREGATES[function]
 
     def query(order, table):
-        return "SELECT %s FROM %s" % (render("sketch", "%s(%s%s)" % (function, arguments, order)),
+        return "SELECT %s FROM %s" % (render(kind, "%s(%s%s)" % (function, arguments, order)),
                                       table)
 
     steps = []
@@ -348,8 +414,8 @@ def engine_suite(script):
     for path in files:
         envelope = json.loads(path.read_text(encoding="utf-8"))
         if (envelope.get("suite"), envelope.get("format"), envelope.get("sketch_version")) != (
-                "eulersketch-engine-conformance", 1, 1):
-            raise SystemExit("%s: not an engine suite file of format 1" % path)
+                "eulersketch-engine-conformance", 2, 1):
+            raise SystemExit("%s: not an engine suite file of format 2" % path)
         for case in envelope["cases"]:
             number += 1
             op = case.get("op")
@@ -358,12 +424,13 @@ def engine_suite(script):
             if set(case["expect"]) not in ({"result"}, {"error"}):
                 raise SystemExit("%s: expect must hold result or error" % case["id"])
             if op == "aggregate":
-                if case["function"] not in ("euler_sketch_agg", "euler_sketch_merge_agg"):
+                if case["function"] not in AGGREGATES:
                     raise SystemExit("%s: unknown function" % case["id"])
                 if case["type"] == "tinyint":
                     left_out += 1  # PostgreSQL has no one-byte integer type.
                     continue
-                planned.append((case, "sketch", aggregate_steps(script, number, case)))
+                planned.append((case, AGGREGATES[case["function"]],
+                                aggregate_steps(script, number, case)))
             else:
                 if case["function"] not in SCALARS:
                     raise SystemExit("%s: unknown function" % case["id"])
@@ -508,6 +575,104 @@ def own_tests(script, binary_file):
     test("a transition function is not callable on its own",
          "SELECT euler_sketch_agg_float8(NULL, 1.0)", "error:0A000")
 
+    # A percentile in one call is the quantile of the sketch euler_sketch_agg builds. q is a
+    # constant like the level: a literal of any numeric type, a folded expression or a parameter.
+    def same_as_quantile(arguments, q, level=""):
+        return ("SELECT euler_approx_percentile(v, %s) = euler_sketch_quantile(euler_sketch_agg(v%s"
+                "), %s) FROM %s.numbers" % (arguments, level, q, s))
+
+    percentile_of = "SELECT euler_approx_percentile(v, %s) FROM " + s + ".%s"
+    test("percentile: a numeric literal", same_as_quantile("0.5", "0.5"), ["t"])
+    test("percentile: a constant expression", same_as_quantile("1.0 / 4", "0.25"), ["t"])
+    test("percentile: an integer literal", same_as_quantile("1", "1.0"), ["t"])
+    test("percentile: with a level", same_as_quantile("0.9, 9", "0.9", ", 9"), ["t"])
+    test("percentile: a column whose rows agree is still an error",
+         percentile_of % ("lvl / 14.0", "numbers"), "error:invalid_quantile")
+    test("percentile: a subquery is not a constant", percentile_of % ("(SELECT 0.5)", "numbers"),
+         "error:invalid_quantile")
+    test("percentile: a percentage is not a fraction", percentile_of % ("50", "numbers"),
+         "error:invalid_quantile")
+    test("percentile: q is only looked at when a row arrives",
+         "SELECT euler_approx_percentile(v, lvl::double precision) FROM %s.nothing" % s, [NULL])
+    test("percentile: a level column is an error",
+         "SELECT euler_approx_percentile(v, 0.5, lvl) FROM %s.numbers" % s,
+         "error:invalid_accuracy_level")
+    script.run_quietly("PREPARE with_q(double precision) AS %s;"
+                       % same_as_quantile("$1", "$1"))
+    test("percentile: a query parameter", "EXECUTE with_q(0.75)", ["t"])
+    script.run_quietly("SET plan_cache_mode = force_generic_plan;")
+    test("percentile: a query parameter in a generic plan", "EXECUTE with_q(0.1)", ["t"])
+    test("percentile: a bad query parameter", "EXECUTE with_q(1.5)", "error:invalid_quantile")
+    script.run_quietly("RESET plan_cache_mode;")
+    test("percentile: every numeric type", "SELECT count(DISTINCT p) FROM (SELECT unnest(ARRAY["
+         "euler_approx_percentile(ord::smallint, 0.5), euler_approx_percentile(ord::integer, 0.5), "
+         "euler_approx_percentile(ord::bigint, 0.5), euler_approx_percentile(ord::real, 0.5), "
+         "euler_approx_percentile(ord::numeric, 0.5), euler_approx_percentile(v, 0.5)]) AS p "
+         "FROM %s.numbers) AS x" % s, ["1"])
+    test("percentile: grouped", "SELECT mixed, euler_approx_percentile(v, 1.0) = "
+         "euler_sketch_quantile(euler_sketch_agg(v), 1.0) FROM %s.numbers GROUP BY mixed "
+         "ORDER BY mixed" % s, ["1|t", "2|t", "3|t"])
+    test("percentiles: a numeric array literal", "SELECT euler_approx_percentiles(v, ARRAY[0.1, "
+         "NULL, 0.9]) = euler_sketch_quantiles(euler_sketch_agg(v), ARRAY[0.1, NULL, 0.9]) "
+         "FROM %s.numbers" % s, ["t"])
+    test("percentiles: a text array literal with a level", "SELECT euler_approx_percentiles(v, "
+         "'{0.5,1}', 3) = euler_sketch_quantiles(euler_sketch_agg(v, 3), '{0.5,1}') "
+         "FROM %s.numbers" % s, ["t"])
+    test("percentiles: an empty array", "SELECT euler_approx_percentiles(v, "
+         "'{}'::double precision[]) FROM %s.numbers" % s, ["{}"])
+    test("percentiles: an array built from a column is an error", "SELECT "
+         "euler_approx_percentiles(v, ARRAY[lvl / 14.0]) FROM %s.numbers" % s,
+         "error:invalid_quantile")
+    test("percentiles: a two-dimensional array", "SELECT euler_approx_percentiles(v, "
+         "'{{0.1,0.2},{0.3,0.4}}') FROM %s.numbers" % s, "error:invalid_quantile")
+    test("window: a running percentile", "SELECT bool_and(p = euler_sketch_quantile(w, 0.5)) FROM "
+         "(SELECT euler_approx_percentile(v, 0.5) OVER (ORDER BY ord) AS p, euler_sketch_agg(v) "
+         "OVER (ORDER BY ord) AS w FROM %s.numbers) AS x" % s, ["t"])
+    test("window: a q column whose rows agree", "SELECT DISTINCT euler_approx_percentile(v, "
+         "lvl / 14.0) OVER () = (SELECT euler_approx_percentile(v, 0.5) FROM %s.numbers) "
+         "FROM %s.numbers" % (s, s), ["t"])
+    test("window: a q column that varies", "SELECT euler_approx_percentile(v, mixed / 4.0) "
+         "OVER () FROM %s.numbers" % s, "error:invalid_quantile")
+    test("window: an array column that varies", "SELECT euler_approx_percentiles(v, "
+         "ARRAY[mixed / 4.0]) OVER () FROM %s.numbers" % s, "error:invalid_quantile")
+    test("a percentile transition function is not callable on its own",
+         "SELECT euler_approx_percentile_float8(NULL, 1.0, 0.5)", "error:0A000")
+
+    # A result with several fields is a row whose columns have the spec's names.
+    worked = "'%s'::eulersketch" % WORKED_TEXT
+    test("row: one field by name", "SELECT (euler_sketch_rank_bounds(%s, 'Infinity')).upper"
+         % worked, ["1"])
+    test("row: every field as a column", "SELECT lower, upper FROM "
+         "euler_sketch_count_between_bounds(%s, NULL, NULL)" % worked, ["10|10"])
+    for function, arguments, names in (
+            ("rank_bounds", "%s, 1.0", "lower,upper"),
+            ("count_between_bounds", "%s, 1.0, 2.0", "lower,upper"),
+            ("quantile_with_bounds", "%s, 0.5",
+             "value,value_lower,value_upper,rank_lower,rank_upper"),
+            ("sum_with_bounds", "%s", "value,lower,upper"),
+            ("mean_with_bounds", "%s", "value,lower,upper"),
+            ("ab_mann_whitney", "%s, 'AQAQ'",
+             "probability,probability_lower,probability_upper,p_value"),
+            ("ab_threshold_test", "%s, 'AQAQ', 1.0", "share_a,share_b,p_value")):
+        test("row: the columns of euler_sketch_%s" % function,
+             "SELECT string_agg(key, ',' ORDER BY ordinality) FROM json_object_keys(to_json("
+             "(SELECT r FROM euler_sketch_%s(%s) AS r))) WITH ORDINALITY AS k(key, ordinality)"
+             % (function, arguments % worked), [names])
+    test("row: a NULL sketch gives a NULL row", "SELECT euler_sketch_count_between_bounds(NULL, "
+         "1.0, 2.0) IS NULL, euler_sketch_sum_with_bounds(NULL) IS NULL", ["t|t"])
+    test("row: an empty sketch gives a NULL row", "SELECT euler_sketch_mean_with_bounds('AQAQ') "
+         "IS NULL, euler_sketch_ab_mann_whitney(%s, 'AQAQ') IS NULL" % worked, ["t|t"])
+    test("row: the bounds hold the estimate", "SELECT lower <= value AND value <= upper AND "
+         "value = euler_sketch_sum(sk) FROM (SELECT euler_sketch_agg(v) AS sk FROM %s.numbers) "
+         "AS x, LATERAL euler_sketch_sum_with_bounds(sk)" % s, ["t"])
+    test("subtract undoes merge", "SELECT euler_sketch_subtract(euler_sketch_merge(a, b), b)"
+         "::bytea = a::bytea FROM (SELECT euler_sketch_agg(v) FILTER (WHERE ord <= 4) AS a, "
+         "euler_sketch_agg(v) FILTER (WHERE ord > 4) AS b FROM %s.numbers) AS x" % s, ["t"])
+    test("subtract: more than was there", "SELECT euler_sketch_subtract('AQAQ', %s)" % worked,
+         "error:negative_count")
+    test("tests: the same sample on both sides", "SELECT probability, p_value FROM "
+         "euler_sketch_ab_mann_whitney(%s, %s)" % (worked, worked), ["0.5|1"])
+
     # numeric has no fixed width: digits beyond any double, NaN and the infinities.
     def numerics(values):
         return ("SELECT %s FROM (VALUES %s) AS t(v)"
@@ -556,6 +721,8 @@ def own_tests(script, binary_file):
                        "FROM generate_series(1, 200000) AS g;" % s)
     script.run_quietly("ANALYZE %s.big;" % s)
     whole = "SELECT md5(euler_sketch_agg(v, 9)::bytea) FROM %s.big" % s
+    percentile = ("SELECT euler_approx_percentile(v, 0.99, 9), euler_approx_percentiles(v, "
+                  "ARRAY[0, 0.5, NULL, 1]) FROM %s.big" % s)
     grouped = ("SELECT md5(string_agg(sk::text, ',' ORDER BY grp)) FROM (SELECT grp, "
                "euler_sketch_agg(v) AS sk FROM %s.big GROUP BY grp) AS g" % s)
     script.run_quietly("CREATE TABLE %s.daily AS %s;" % (s, " UNION ALL ".join(
@@ -564,7 +731,8 @@ def own_tests(script, binary_file):
         % (4 + i, s, i) for i in range(3))))
     script.run_quietly("ANALYZE %s.daily;" % s)
     merged = "SELECT md5(euler_sketch_merge_agg(sk)::bytea) FROM %s.daily" % s
-    for name, query in (("build", whole), ("grouped build", grouped), ("merge", merged)):
+    for name, query in (("build", whole), ("grouped build", grouped), ("merge", merged),
+                        ("percentile", percentile)):
         script.run_quietly(SERIAL)
         base = script.step(query)
         tests.append(("big %s: one process" % name, base, "any"))
@@ -573,6 +741,10 @@ def own_tests(script, binary_file):
         script.run_quietly(PARTITIONED)
         tests.append(("big %s: partitions" % name, script.step(query), ("same", base)))
     script.run_quietly(SERIAL)
+    test("the big percentiles are the big sketch's quantiles",
+         "SELECT (%s) = (SELECT (euler_sketch_quantile(euler_sketch_agg(v, 9), 0.99), "
+         "euler_sketch_quantiles(euler_sketch_agg(v), ARRAY[0, 0.5, NULL, 1])) FROM %s.big)"
+         % (percentile.replace("SELECT ", "SELECT (", 1).replace(" FROM", ") FROM", 1), s), ["t"])
     test("merging the daily sketches equals building at the coarsest level",
          "SELECT (SELECT euler_sketch_merge_agg(sk)::bytea FROM %s.daily) = "
          "(SELECT euler_sketch_agg(v, 4)::bytea FROM %s.big)" % (s, s), ["t"])
@@ -584,6 +756,9 @@ def own_tests(script, binary_file):
                   ("plan", ["Finalize Aggregate", "Gather", "Partial Aggregate"])))
     tests.append(("the parallel merge plan does too",
                   script.step("EXPLAIN (COSTS OFF) " + merged),
+                  ("plan", ["Finalize Aggregate", "Gather", "Partial Aggregate"])))
+    tests.append(("the parallel percentile plan does too",
+                  script.step("EXPLAIN (COSTS OFF) " + percentile),
                   ("plan", ["Finalize Aggregate", "Gather", "Partial Aggregate"])))
     script.run_quietly(PARTITIONED)
     tests.append(("the partitioned plan combines one partial state per partition",
@@ -631,8 +806,7 @@ def main():
         "SELECT count(DISTINCT p.proname) FROM pg_proc AS p JOIN pg_depend AS d ON d.objid = p.oid "
         "JOIN pg_extension AS e ON e.oid = d.refobjid WHERE e.extname = 'eulersketch' "
         "AND d.deptype = 'e' AND p.proname IN (%s)"
-        % ", ".join("'%s'" % f for f in list(SCALARS) + ["euler_sketch_agg",
-                                                           "euler_sketch_merge_agg"]))
+        % ", ".join("'%s'" % f for f in list(SCALARS) + list(AGGREGATES)))
     engine, left_out, by_type = engine_suite(script)
     types = type_suite(script)
     with tempfile.TemporaryDirectory() as folder:
@@ -643,8 +817,8 @@ def main():
     if outcomes[version_step][0] != "ok":
         raise SystemExit("cannot query the server: %s" % outcomes[version_step][1])
     version = outcomes[version_step][1][0]
-    if outcomes[functions_step] != ("ok", ["10"]):
-        raise SystemExit("expected the ten euler_sketch_ functions, the server answered %r"
+    if outcomes[functions_step] != ("ok", ["22"]):
+        raise SystemExit("expected the twenty-two functions, the server answered %r"
                          % (outcomes[functions_step],))
 
     failures = []
