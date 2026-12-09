@@ -1,6 +1,6 @@
 {
   "suite": "eulersketch-engine-conformance",
-  "format": 1,
+  "format": 2,
   "sketch_version": 1,
   "cases": [
     {
@@ -825,6 +825,583 @@
       ],
       "expect": {
         "error": "total_overflow"
+      }
+    },
+    {
+      "id": "aggregate/percentile-worked-median",
+      "op": "aggregate",
+      "note": "the median of the worked example at the default level: what euler_sketch_quantile returns for the sketch euler_sketch_agg builds",
+      "function": "euler_approx_percentile",
+      "type": "double",
+      "values": [
+        "0x1.0p0", "0x1.0p0", "0x1.0p0", "0x1.028f5c28f5c29p0", "0x1.07ae147ae147bp0",
+        "0x1.07ae147ae147bp0", "0x1.0cccccccccccdp0", "0x1.0p1", "0x0.0p0", "-0x1.8p0"
+      ],
+      "q": "0x1.0p-1",
+      "expect": {
+        "result": "0x1.028f56915c8b3p0"
+      }
+    },
+    {
+      "id": "aggregate/percentile-q-0",
+      "op": "aggregate",
+      "note": "q = 0: the lowest value's bucket",
+      "function": "euler_approx_percentile",
+      "type": "double",
+      "values": [
+        "0x1.0p0", "0x1.0p0", "0x1.0p0", "0x1.028f5c28f5c29p0", "0x1.07ae147ae147bp0",
+        "0x1.07ae147ae147bp0", "0x1.0cccccccccccdp0", "0x1.0p1", "0x0.0p0", "-0x1.8p0"
+      ],
+      "q": "0x0.0p0",
+      "expect": {
+        "result": "-0x1.81b9df7eeaed8p0"
+      }
+    },
+    {
+      "id": "aggregate/percentile-q-1",
+      "op": "aggregate",
+      "note": "q = 1: the highest value's bucket",
+      "function": "euler_approx_percentile",
+      "type": "double",
+      "values": [
+        "0x1.0p0", "0x1.0p0", "0x1.0p0", "0x1.028f5c28f5c29p0", "0x1.07ae147ae147bp0",
+        "0x1.07ae147ae147bp0", "0x1.0cccccccccccdp0", "0x1.0p1", "0x0.0p0", "-0x1.8p0"
+      ],
+      "q": "0x1.0p0",
+      "expect": {
+        "result": "0x1.fe5d9bc37e8dp0"
+      }
+    },
+    {
+      "id": "aggregate/percentile-level-1",
+      "op": "aggregate",
+      "note": "level 1, the coarsest",
+      "function": "euler_approx_percentile",
+      "type": "double",
+      "values": [
+        "0x1.0p0", "0x1.0p0", "0x1.0p0", "0x1.028f5c28f5c29p0", "0x1.07ae147ae147bp0",
+        "0x1.07ae147ae147bp0", "0x1.0cccccccccccdp0", "0x1.0p1", "0x0.0p0", "-0x1.8p0"
+      ],
+      "accuracy_level": "1",
+      "q": "0x1.ccccccccccccdp-1",
+      "expect": {
+        "result": "0x1.289d3039845eep0"
+      }
+    },
+    {
+      "id": "aggregate/percentile-level-16",
+      "op": "aggregate",
+      "note": "level 16, the finest, and not the scaling factor 16",
+      "function": "euler_approx_percentile",
+      "type": "double",
+      "values": [
+        "0x1.0p0", "0x1.0p0", "0x1.0p0", "0x1.028f5c28f5c29p0", "0x1.07ae147ae147bp0",
+        "0x1.07ae147ae147bp0", "0x1.0cccccccccccdp0", "0x1.0p1", "0x0.0p0", "-0x1.8p0"
+      ],
+      "accuracy_level": "16",
+      "q": "0x1.ccccccccccccdp-1",
+      "expect": {
+        "result": "0x1.0ccd0f68a8992p0"
+      }
+    },
+    {
+      "id": "aggregate/percentile-integer",
+      "op": "aggregate",
+      "note": "an integer column: the result is still a double",
+      "function": "euler_approx_percentile",
+      "type": "integer",
+      "values": [
+        "1", "2", "3", "4", "100"
+      ],
+      "q": "0x1.0p-1",
+      "expect": {
+        "result": "0x1.7cb023d48f14bp1"
+      }
+    },
+    {
+      "id": "aggregate/percentile-bigint-beyond-2-53",
+      "op": "aggregate",
+      "note": "bigint values go through the library's conversion",
+      "function": "euler_approx_percentile",
+      "type": "bigint",
+      "values": [
+        "9007199254740993", "9223372036854775807", "-9223372036854775808"
+      ],
+      "q": "0x1.0p0",
+      "expect": {
+        "result": "0x1.006e0982382ffp63"
+      }
+    },
+    {
+      "id": "aggregate/percentile-decimal",
+      "op": "aggregate",
+      "note": "a decimal column",
+      "function": "euler_approx_percentile",
+      "type": "decimal(10,2)",
+      "values": [
+        "1.50", "2.25", "-3.00", "0.00"
+      ],
+      "accuracy_level": "9",
+      "q": "0x1.8p-1",
+      "expect": {
+        "result": "0x1.800fb337889d9p0"
+      }
+    },
+    {
+      "id": "aggregate/percentile-real",
+      "op": "aggregate",
+      "note": "a real column",
+      "function": "euler_approx_percentile",
+      "type": "real",
+      "values": [
+        "0x1.8p0", "0x1.4p1", "0x1.0p-2"
+      ],
+      "q": "0x1.0p-1",
+      "expect": {
+        "result": "0x1.81b9df7eeaed8p0"
+      }
+    },
+    {
+      "id": "aggregate/percentile-skips-null-nan-infinity",
+      "op": "aggregate",
+      "note": "NULL, NaN and both infinities are skipped",
+      "function": "euler_approx_percentile",
+      "type": "double",
+      "values": [
+        "0x1.0p0", null, "NaN", "Infinity", "0x1.0p1", "-Infinity"
+      ],
+      "q": "0x1.0p0",
+      "expect": {
+        "result": "0x1.fe5d9bc37e8dp0"
+      }
+    },
+    {
+      "id": "aggregate/percentile-no-rows",
+      "op": "aggregate",
+      "note": "no rows: NULL",
+      "function": "euler_approx_percentile",
+      "type": "double",
+      "values": [],
+      "q": "0x1.0p-1",
+      "expect": {
+        "result": null
+      }
+    },
+    {
+      "id": "aggregate/percentile-no-countable-values",
+      "op": "aggregate",
+      "note": "only NULL and NaN: NULL",
+      "function": "euler_approx_percentile",
+      "type": "double",
+      "values": [
+        null, "NaN", null
+      ],
+      "q": "0x1.0p-1",
+      "expect": {
+        "result": null
+      }
+    },
+    {
+      "id": "aggregate/percentile-null-q",
+      "op": "aggregate",
+      "note": "a NULL q gives NULL, as euler_sketch_quantile does",
+      "function": "euler_approx_percentile",
+      "type": "double",
+      "values": [
+        "0x1.0p0", "0x1.0p0", "0x1.0p0", "0x1.028f5c28f5c29p0", "0x1.07ae147ae147bp0",
+        "0x1.07ae147ae147bp0", "0x1.0cccccccccccdp0", "0x1.0p1", "0x0.0p0", "-0x1.8p0"
+      ],
+      "q": null,
+      "expect": {
+        "result": null
+      }
+    },
+    {
+      "id": "aggregate/percentile-error-q-above-1",
+      "op": "aggregate",
+      "note": "q is a fraction, not a percentage: 50 is an error",
+      "function": "euler_approx_percentile",
+      "type": "double",
+      "values": [
+        "0x1.0p0", "0x1.0p0", "0x1.0p0", "0x1.028f5c28f5c29p0", "0x1.07ae147ae147bp0",
+        "0x1.07ae147ae147bp0", "0x1.0cccccccccccdp0", "0x1.0p1", "0x0.0p0", "-0x1.8p0"
+      ],
+      "q": "0x1.9p5",
+      "expect": {
+        "error": "invalid_quantile"
+      }
+    },
+    {
+      "id": "aggregate/percentile-error-q-negative",
+      "op": "aggregate",
+      "note": "q below 0",
+      "function": "euler_approx_percentile",
+      "type": "double",
+      "values": [
+        "0x1.0p0", "0x1.0p0", "0x1.0p0", "0x1.028f5c28f5c29p0", "0x1.07ae147ae147bp0",
+        "0x1.07ae147ae147bp0", "0x1.0cccccccccccdp0", "0x1.0p1", "0x0.0p0", "-0x1.8p0"
+      ],
+      "q": "-0x1.999999999999ap-4",
+      "expect": {
+        "error": "invalid_quantile"
+      }
+    },
+    {
+      "id": "aggregate/percentile-error-q-nan",
+      "op": "aggregate",
+      "note": "a NaN q",
+      "function": "euler_approx_percentile",
+      "type": "double",
+      "values": [
+        "0x1.0p0", "0x1.0p0", "0x1.0p0", "0x1.028f5c28f5c29p0", "0x1.07ae147ae147bp0",
+        "0x1.07ae147ae147bp0", "0x1.0cccccccccccdp0", "0x1.0p1", "0x0.0p0", "-0x1.8p0"
+      ],
+      "q": "NaN",
+      "expect": {
+        "error": "invalid_quantile"
+      }
+    },
+    {
+      "id": "aggregate/percentile-error-q-varies",
+      "op": "aggregate",
+      "note": "a q that varies by row",
+      "function": "euler_approx_percentile",
+      "type": "double",
+      "values": [
+        "0x1.0p0", "0x1.0p1"
+      ],
+      "q_rows": [
+        "0x1.0p-1", "0x1.ccccccccccccdp-1"
+      ],
+      "expect": {
+        "error": "invalid_quantile"
+      }
+    },
+    {
+      "id": "aggregate/percentile-error-q-column",
+      "op": "aggregate",
+      "note": "a q read from a column is not a constant, even when every row agrees",
+      "function": "euler_approx_percentile",
+      "type": "double",
+      "values": [
+        "0x1.0p0", "0x1.0p1"
+      ],
+      "q_rows": [
+        "0x1.0p-1", "0x1.0p-1"
+      ],
+      "expect": {
+        "error": "invalid_quantile"
+      }
+    },
+    {
+      "id": "aggregate/percentile-error-level-0",
+      "op": "aggregate",
+      "note": "level 0 is below the ladder",
+      "function": "euler_approx_percentile",
+      "type": "double",
+      "values": [
+        "0x1.0p0"
+      ],
+      "accuracy_level": "0",
+      "q": "0x1.0p-1",
+      "expect": {
+        "error": "invalid_accuracy_level"
+      }
+    },
+    {
+      "id": "aggregate/percentile-error-level-32",
+      "op": "aggregate",
+      "note": "32 is a valid scaling factor but not a level",
+      "function": "euler_approx_percentile",
+      "type": "double",
+      "values": [
+        "0x1.0p0"
+      ],
+      "accuracy_level": "32",
+      "q": "0x1.0p-1",
+      "expect": {
+        "error": "invalid_accuracy_level"
+      }
+    },
+    {
+      "id": "aggregate/percentile-error-level-null",
+      "op": "aggregate",
+      "note": "a NULL level is an error, not the default",
+      "function": "euler_approx_percentile",
+      "type": "double",
+      "values": [
+        "0x1.0p0"
+      ],
+      "accuracy_level": null,
+      "q": "0x1.0p-1",
+      "expect": {
+        "error": "invalid_accuracy_level"
+      }
+    },
+    {
+      "id": "aggregate/percentile-error-level-varies",
+      "op": "aggregate",
+      "note": "a level that varies by row",
+      "function": "euler_approx_percentile",
+      "type": "double",
+      "values": [
+        "0x1.0p0", "0x1.0p1"
+      ],
+      "accuracy_level": [
+        "5", "6"
+      ],
+      "q": "0x1.0p-1",
+      "expect": {
+        "error": "invalid_accuracy_level"
+      }
+    },
+    {
+      "id": "aggregate/percentiles-worked",
+      "op": "aggregate",
+      "note": "five quantiles in the order asked",
+      "function": "euler_approx_percentiles",
+      "type": "double",
+      "values": [
+        "0x1.0p0", "0x1.0p0", "0x1.0p0", "0x1.028f5c28f5c29p0", "0x1.07ae147ae147bp0",
+        "0x1.07ae147ae147bp0", "0x1.0cccccccccccdp0", "0x1.0p1", "0x0.0p0", "-0x1.8p0"
+      ],
+      "q": [
+        "0x0.0p0", "0x1.0p-2", "0x1.0p-1", "0x1.ccccccccccccdp-1", "0x1.0p0"
+      ],
+      "expect": {
+        "result": [
+          "-0x1.81b9df7eeaed8p0", "0x1.028f56915c8b3p0", "0x1.028f56915c8b3p0",
+          "0x1.0d1ca86cd2899p0", "0x1.fe5d9bc37e8dp0"
+        ]
+      }
+    },
+    {
+      "id": "aggregate/percentiles-order-and-repeats",
+      "op": "aggregate",
+      "note": "order and repeats are kept",
+      "function": "euler_approx_percentiles",
+      "type": "double",
+      "values": [
+        "0x1.0p0", "0x1.0p0", "0x1.0p0", "0x1.028f5c28f5c29p0", "0x1.07ae147ae147bp0",
+        "0x1.07ae147ae147bp0", "0x1.0cccccccccccdp0", "0x1.0p1", "0x0.0p0", "-0x1.8p0"
+      ],
+      "q": [
+        "0x1.0p0", "0x1.0p-1", "0x1.0p-1", "0x0.0p0"
+      ],
+      "expect": {
+        "result": [
+          "0x1.fe5d9bc37e8dp0", "0x1.028f56915c8b3p0", "0x1.028f56915c8b3p0", "-0x1.81b9df7eeaed8p0"
+        ]
+      }
+    },
+    {
+      "id": "aggregate/percentiles-level-9",
+      "op": "aggregate",
+      "note": "level 9",
+      "function": "euler_approx_percentiles",
+      "type": "double",
+      "values": [
+        "0x1.0p0", "0x1.0p0", "0x1.0p0", "0x1.028f5c28f5c29p0", "0x1.07ae147ae147bp0",
+        "0x1.07ae147ae147bp0", "0x1.0cccccccccccdp0", "0x1.0p1", "0x0.0p0", "-0x1.8p0"
+      ],
+      "accuracy_level": "9",
+      "q": [
+        "0x1.999999999999ap-4", "0x1.ccccccccccccdp-1"
+      ],
+      "expect": {
+        "result": [
+          "-0x1.800fb337889d9p0", "0x1.0cf50ae22bd28p0"
+        ]
+      }
+    },
+    {
+      "id": "aggregate/percentiles-decimal",
+      "op": "aggregate",
+      "note": "a decimal column",
+      "function": "euler_approx_percentiles",
+      "type": "decimal(10,2)",
+      "values": [
+        "1.50", "2.25", "-3.00", "0.00"
+      ],
+      "q": [
+        "0x0.0p0", "0x1.0p-1", "0x1.0p0"
+      ],
+      "expect": {
+        "result": [
+          "-0x1.7cb023d48f14bp1", "0x0.0p0", "0x1.1fb7c41e5ee6ap1"
+        ]
+      }
+    },
+    {
+      "id": "aggregate/percentiles-null-elements",
+      "op": "aggregate",
+      "note": "a NULL element gives NULL in that position",
+      "function": "euler_approx_percentiles",
+      "type": "double",
+      "values": [
+        "0x1.0p0", "0x1.0p0", "0x1.0p0", "0x1.028f5c28f5c29p0", "0x1.07ae147ae147bp0",
+        "0x1.07ae147ae147bp0", "0x1.0cccccccccccdp0", "0x1.0p1", "0x0.0p0", "-0x1.8p0"
+      ],
+      "q": [
+        "0x1.0p-1", null, "0x1.ccccccccccccdp-1", null
+      ],
+      "expect": {
+        "result": [
+          "0x1.028f56915c8b3p0", null, "0x1.0d1ca86cd2899p0", null
+        ]
+      }
+    },
+    {
+      "id": "aggregate/percentiles-empty-array",
+      "op": "aggregate",
+      "note": "an empty array gives an empty array",
+      "function": "euler_approx_percentiles",
+      "type": "double",
+      "values": [
+        "0x1.0p0", "0x1.0p0", "0x1.0p0", "0x1.028f5c28f5c29p0", "0x1.07ae147ae147bp0",
+        "0x1.07ae147ae147bp0", "0x1.0cccccccccccdp0", "0x1.0p1", "0x0.0p0", "-0x1.8p0"
+      ],
+      "q": [],
+      "expect": {
+        "result": []
+      }
+    },
+    {
+      "id": "aggregate/percentiles-null-array",
+      "op": "aggregate",
+      "note": "a NULL array: NULL",
+      "function": "euler_approx_percentiles",
+      "type": "double",
+      "values": [
+        "0x1.0p0", "0x1.0p0", "0x1.0p0", "0x1.028f5c28f5c29p0", "0x1.07ae147ae147bp0",
+        "0x1.07ae147ae147bp0", "0x1.0cccccccccccdp0", "0x1.0p1", "0x0.0p0", "-0x1.8p0"
+      ],
+      "q": null,
+      "expect": {
+        "result": null
+      }
+    },
+    {
+      "id": "aggregate/percentiles-no-rows",
+      "op": "aggregate",
+      "note": "no rows: NULL, not an array of NULLs",
+      "function": "euler_approx_percentiles",
+      "type": "double",
+      "values": [],
+      "q": [
+        "0x1.0p-1", "0x1.ccccccccccccdp-1"
+      ],
+      "expect": {
+        "result": null
+      }
+    },
+    {
+      "id": "aggregate/percentiles-no-countable-values",
+      "op": "aggregate",
+      "note": "only NULLs: NULL",
+      "function": "euler_approx_percentiles",
+      "type": "double",
+      "values": [
+        null, null
+      ],
+      "q": [
+        "0x1.0p-1", "0x1.ccccccccccccdp-1"
+      ],
+      "expect": {
+        "result": null
+      }
+    },
+    {
+      "id": "aggregate/percentiles-error-one-bad",
+      "op": "aggregate",
+      "note": "one out-of-range element fails the whole call",
+      "function": "euler_approx_percentiles",
+      "type": "double",
+      "values": [
+        "0x1.0p0", "0x1.0p0", "0x1.0p0", "0x1.028f5c28f5c29p0", "0x1.07ae147ae147bp0",
+        "0x1.07ae147ae147bp0", "0x1.0cccccccccccdp0", "0x1.0p1", "0x0.0p0", "-0x1.8p0"
+      ],
+      "q": [
+        "0x1.0p-1", "0x1.8p0", "0x1.ccccccccccccdp-1"
+      ],
+      "expect": {
+        "error": "invalid_quantile"
+      }
+    },
+    {
+      "id": "aggregate/percentiles-error-nan",
+      "op": "aggregate",
+      "note": "a NaN element fails the whole call",
+      "function": "euler_approx_percentiles",
+      "type": "double",
+      "values": [
+        "0x1.0p0", "0x1.0p0", "0x1.0p0", "0x1.028f5c28f5c29p0", "0x1.07ae147ae147bp0",
+        "0x1.07ae147ae147bp0", "0x1.0cccccccccccdp0", "0x1.0p1", "0x0.0p0", "-0x1.8p0"
+      ],
+      "q": [
+        "0x1.0p-1", "NaN"
+      ],
+      "expect": {
+        "error": "invalid_quantile"
+      }
+    },
+    {
+      "id": "aggregate/percentiles-error-array-varies",
+      "op": "aggregate",
+      "note": "an array that varies by row",
+      "function": "euler_approx_percentiles",
+      "type": "double",
+      "values": [
+        "0x1.0p0", "0x1.0p1"
+      ],
+      "q_rows": [
+        [
+          "0x1.0p-1"
+        ],
+        [
+          "0x1.0p-1", "0x1.ccccccccccccdp-1"
+        ]
+      ],
+      "expect": {
+        "error": "invalid_quantile"
+      }
+    },
+    {
+      "id": "aggregate/percentiles-error-array-column",
+      "op": "aggregate",
+      "note": "an array read from a column is not a constant, even when every row agrees",
+      "function": "euler_approx_percentiles",
+      "type": "double",
+      "values": [
+        "0x1.0p0", "0x1.0p1"
+      ],
+      "q_rows": [
+        [
+          "0x1.0p-1", "0x1.ccccccccccccdp-1"
+        ],
+        [
+          "0x1.0p-1", "0x1.ccccccccccccdp-1"
+        ]
+      ],
+      "expect": {
+        "error": "invalid_quantile"
+      }
+    },
+    {
+      "id": "aggregate/percentiles-error-level-17",
+      "op": "aggregate",
+      "note": "level 17 is above the ladder",
+      "function": "euler_approx_percentiles",
+      "type": "double",
+      "values": [
+        "0x1.0p0"
+      ],
+      "accuracy_level": "17",
+      "q": [
+        "0x1.0p-1"
+      ],
+      "expect": {
+        "error": "invalid_accuracy_level"
       }
     }
   ]

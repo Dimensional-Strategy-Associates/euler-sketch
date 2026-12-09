@@ -41,6 +41,8 @@ final class EngineCases {
     c.aggCases();
     c.mergeAggCases();
     c.scalarCases();
+    c.percentileCases();
+    c.addedScalarCases();
     Map<String, String> out = new LinkedHashMap<>();
     for (Map.Entry<String, List<Map<String, Object>>> e : c.files.entrySet()) {
       Map<String, Object> envelope = new LinkedHashMap<>();
@@ -117,6 +119,20 @@ final class EngineCases {
     c.put("function", "euler_sketch_" + function);
     c.put("args", list(args));
     add("scalar", name, note, error, c);
+  }
+
+  /** A case of euler_approx_percentile or euler_approx_percentiles; qKey is "q" or "q_rows". */
+  private void pct(String name, String note, String error, String function, String type, Object level,
+      List<Object> values, String qKey, Object q) {
+    Map<String, Object> c = new LinkedHashMap<>();
+    c.put("function", "euler_approx_" + function);
+    c.put("type", type);
+    c.put("values", values);
+    if (level != DEFAULT_LEVEL) {
+      c.put("accuracy_level", level);
+    }
+    c.put(qKey, q);
+    add("aggregate", name, note, error, c);
   }
 
   // ------------------------------------------------------------------ aggregate.json
@@ -415,5 +431,301 @@ final class EngineCases {
         "");
     scalar("from-text-error-malformed-bytes", "good Base64 of bytes with version 2", "malformed_sketch",
         "from_text", "AgAQ");
+  }
+
+  // ------------------------------------------------------------------ the one-call percentiles
+
+  private void percentileCases() {
+    List<Object> worked = doubles(1.0, 1.0, 1.0, 1.01, 1.03, 1.03, 1.05, 2.0, 0.0, -1.5);
+    String one = "percentile";
+    String many = "percentiles";
+
+    // euler_approx_percentile
+    pct("percentile-worked-median", "the median of the worked example at the default level: what "
+        + "euler_sketch_quantile returns for the sketch euler_sketch_agg builds", null, one, "double",
+        DEFAULT_LEVEL, worked, "q", d(0.5));
+    pct("percentile-q-0", "q = 0: the lowest value's bucket", null, one, "double", DEFAULT_LEVEL, worked,
+        "q", d(0.0));
+    pct("percentile-q-1", "q = 1: the highest value's bucket", null, one, "double", DEFAULT_LEVEL, worked,
+        "q", d(1.0));
+    pct("percentile-level-1", "level 1, the coarsest", null, one, "double", "1", worked, "q", d(0.9));
+    pct("percentile-level-16", "level 16, the finest, and not the scaling factor 16", null, one, "double",
+        "16", worked, "q", d(0.9));
+    pct("percentile-integer", "an integer column: the result is still a double", null, one, "integer",
+        DEFAULT_LEVEL, list("1", "2", "3", "4", "100"), "q", d(0.5));
+    pct("percentile-bigint-beyond-2-53", "bigint values go through the library's conversion", null, one,
+        "bigint", DEFAULT_LEVEL, list("9007199254740993", "9223372036854775807", "-9223372036854775808"),
+        "q", d(1.0));
+    pct("percentile-decimal", "a decimal column", null, one, "decimal(10,2)", "9",
+        list("1.50", "2.25", "-3.00", "0.00"), "q", d(0.75));
+    pct("percentile-real", "a real column", null, one, "real", DEFAULT_LEVEL, doubles(1.5, 2.5, 0.25), "q",
+        d(0.5));
+    pct("percentile-skips-null-nan-infinity", "NULL, NaN and both infinities are skipped", null, one,
+        "double", DEFAULT_LEVEL,
+        doubles(1.0, null, Double.NaN, Double.POSITIVE_INFINITY, 2.0, Double.NEGATIVE_INFINITY), "q",
+        d(1.0));
+    pct("percentile-no-rows", "no rows: NULL", null, one, "double", DEFAULT_LEVEL, list(), "q", d(0.5));
+    pct("percentile-no-countable-values", "only NULL and NaN: NULL", null, one, "double", DEFAULT_LEVEL,
+        doubles(null, Double.NaN, null), "q", d(0.5));
+    pct("percentile-null-q", "a NULL q gives NULL, as euler_sketch_quantile does", null, one, "double",
+        DEFAULT_LEVEL, worked, "q", null);
+    pct("percentile-error-q-above-1", "q is a fraction, not a percentage: 50 is an error",
+        "invalid_quantile", one, "double", DEFAULT_LEVEL, worked, "q", d(50.0));
+    pct("percentile-error-q-negative", "q below 0", "invalid_quantile", one, "double", DEFAULT_LEVEL,
+        worked, "q", d(-0.1));
+    pct("percentile-error-q-nan", "a NaN q", "invalid_quantile", one, "double", DEFAULT_LEVEL, worked, "q",
+        "NaN");
+    pct("percentile-error-q-varies", "a q that varies by row", "invalid_quantile", one, "double",
+        DEFAULT_LEVEL, doubles(1.0, 2.0), "q_rows", doubles(0.5, 0.9));
+    pct("percentile-error-q-column", "a q read from a column is not a constant, even when every row "
+        + "agrees", "invalid_quantile", one, "double", DEFAULT_LEVEL, doubles(1.0, 2.0), "q_rows",
+        doubles(0.5, 0.5));
+    pct("percentile-error-level-0", "level 0 is below the ladder", "invalid_accuracy_level", one,
+        "double", "0", doubles(1.0), "q", d(0.5));
+    pct("percentile-error-level-32", "32 is a valid scaling factor but not a level",
+        "invalid_accuracy_level", one, "double", "32", doubles(1.0), "q", d(0.5));
+    pct("percentile-error-level-null", "a NULL level is an error, not the default",
+        "invalid_accuracy_level", one, "double", null, doubles(1.0), "q", d(0.5));
+    pct("percentile-error-level-varies", "a level that varies by row", "invalid_accuracy_level", one,
+        "double", list("5", "6"), doubles(1.0, 2.0), "q", d(0.5));
+
+    // euler_approx_percentiles
+    pct("percentiles-worked", "five quantiles in the order asked", null, many, "double", DEFAULT_LEVEL,
+        worked, "q", doubles(0.0, 0.25, 0.5, 0.9, 1.0));
+    pct("percentiles-order-and-repeats", "order and repeats are kept", null, many, "double",
+        DEFAULT_LEVEL, worked, "q", doubles(1.0, 0.5, 0.5, 0.0));
+    pct("percentiles-level-9", "level 9", null, many, "double", "9", worked, "q", doubles(0.1, 0.9));
+    pct("percentiles-decimal", "a decimal column", null, many, "decimal(10,2)", DEFAULT_LEVEL,
+        list("1.50", "2.25", "-3.00", "0.00"), "q", doubles(0.0, 0.5, 1.0));
+    pct("percentiles-null-elements", "a NULL element gives NULL in that position", null, many, "double",
+        DEFAULT_LEVEL, worked, "q", doubles(0.5, null, 0.9, null));
+    pct("percentiles-empty-array", "an empty array gives an empty array", null, many, "double",
+        DEFAULT_LEVEL, worked, "q", list());
+    pct("percentiles-null-array", "a NULL array: NULL", null, many, "double", DEFAULT_LEVEL, worked, "q",
+        null);
+    pct("percentiles-no-rows", "no rows: NULL, not an array of NULLs", null, many, "double",
+        DEFAULT_LEVEL, list(), "q", doubles(0.5, 0.9));
+    pct("percentiles-no-countable-values", "only NULLs: NULL", null, many, "double", DEFAULT_LEVEL,
+        doubles(null, null), "q", doubles(0.5, 0.9));
+    pct("percentiles-error-one-bad", "one out-of-range element fails the whole call", "invalid_quantile",
+        many, "double", DEFAULT_LEVEL, worked, "q", doubles(0.5, 1.5, 0.9));
+    pct("percentiles-error-nan", "a NaN element fails the whole call", "invalid_quantile", many, "double",
+        DEFAULT_LEVEL, worked, "q", list(d(0.5), "NaN"));
+    pct("percentiles-error-array-varies", "an array that varies by row", "invalid_quantile", many,
+        "double", DEFAULT_LEVEL, doubles(1.0, 2.0), "q_rows", list(doubles(0.5), doubles(0.5, 0.9)));
+    pct("percentiles-error-array-column", "an array read from a column is not a constant, even when "
+        + "every row agrees", "invalid_quantile", many, "double", DEFAULT_LEVEL, doubles(1.0, 2.0),
+        "q_rows", list(doubles(0.5, 0.9), doubles(0.5, 0.9)));
+    pct("percentiles-error-level-17", "level 17 is above the ladder", "invalid_accuracy_level", many,
+        "double", "17", doubles(1.0), "q", doubles(0.5));
+  }
+
+  // ------------------------------------------------------------------ the added scalar functions
+
+  private void addedScalarCases() {
+    String worked = sk(16, boxed(WORKED));
+    String empty = sk(16);
+    String offLadder = sk(24, 1.0, 1.5);
+    String inf = d(Double.POSITIVE_INFINITY);
+    String minusInf = d(Double.NEGATIVE_INFINITY);
+
+    // euler_sketch_rank_bounds
+    scalar("rank-bounds-worked", "the worked example at 1.03: its bucket holds two of ten values", null,
+        "rank_bounds", worked, d(1.03));
+    scalar("rank-bounds-between-buckets", "1.5 is in a bucket no value fell in: the bounds meet", null,
+        "rank_bounds", worked, d(1.5));
+    scalar("rank-bounds-zero", "0 is in the zero bucket", null, "rank_bounds", worked, d(0.0));
+    scalar("rank-bounds-negative", "-1.5, the one negative value", null, "rank_bounds", worked, d(-1.5));
+    scalar("rank-bounds-below-all", "below every value: 0 and 0", null, "rank_bounds", worked, d(-100.0));
+    scalar("rank-bounds-above-all", "above every value: 1 and 1", null, "rank_bounds", worked, d(100.0));
+    scalar("rank-bounds-minus-infinity", "-Infinity: 0 and 0", null, "rank_bounds", worked, minusInf);
+    scalar("rank-bounds-plus-infinity", "+Infinity: 1 and 1", null, "rank_bounds", worked, inf);
+    scalar("rank-bounds-thirds", "one of three values: 1/3 rounded down and 2/3 rounded up", null,
+        "rank_bounds", sk(16, 1.0, 2.0, 3.0), d(2.0));
+    scalar("rank-bounds-off-ladder", "a sketch off the ladder", null, "rank_bounds", offLadder, d(1.2));
+    scalar("rank-bounds-empty", "an empty sketch: NULL", null, "rank_bounds", empty, d(1.0));
+    scalar("rank-bounds-null-sketch", "a NULL sketch: NULL", null, "rank_bounds", null, d(1.0));
+    scalar("rank-bounds-null-value", "a NULL value: NULL", null, "rank_bounds", worked, null);
+    scalar("rank-bounds-error-nan", "a NaN value is an error", "invalid_value", "rank_bounds", worked,
+        "NaN");
+    scalar("rank-bounds-error-nan-empty", "a NaN value is an error even on an empty sketch",
+        "invalid_value", "rank_bounds", empty, "NaN");
+    scalar("rank-bounds-error-malformed", "malformed bytes", "malformed_sketch", "rank_bounds", MALFORMED,
+        d(1.0));
+
+    // euler_sketch_count_between_bounds
+    scalar("count-between-worked", "above 1.0 and at or below 1.04 in the worked example", null,
+        "count_between_bounds", worked, d(1.0), d(1.04));
+    scalar("count-between-whole-buckets", "thresholds in buckets no value fell in: the bounds meet", null,
+        "count_between_bounds", worked, d(0.5), d(1.5));
+    scalar("count-between-same-bucket", "both thresholds in one bucket: 0 to that bucket's count", null,
+        "count_between_bounds", worked, d(1.0), d(1.001));
+    scalar("count-between-equal", "low equal to high: 0 and 0", null, "count_between_bounds", worked,
+        d(1.0), d(1.0));
+    scalar("count-between-infinities", "-Infinity to +Infinity: everything", null, "count_between_bounds",
+        worked, minusInf, inf);
+    scalar("count-between-null-low", "a NULL low means no lower limit", null, "count_between_bounds",
+        worked, null, d(1.02));
+    scalar("count-between-null-high", "a NULL high means no upper limit", null, "count_between_bounds",
+        worked, d(1.02), null);
+    scalar("count-between-null-both", "both thresholds NULL: everything", null, "count_between_bounds",
+        worked, null, null);
+    scalar("count-between-across-zero", "from a negative threshold to a positive one", null,
+        "count_between_bounds", worked, d(-1.5), d(1.0));
+    scalar("count-between-largest", "the largest total fits a signed 64-bit integer", null,
+        "count_between_bounds", largestTotal(127), null, null);
+    scalar("count-between-empty", "an empty sketch: 0 and 0, not NULL", null, "count_between_bounds",
+        empty, d(1.0), d(2.0));
+    scalar("count-between-null-sketch", "a NULL sketch: NULL", null, "count_between_bounds", null, d(1.0),
+        d(2.0));
+    scalar("count-between-null-sketch-null-thresholds", "a NULL sketch with NULL thresholds: NULL", null,
+        "count_between_bounds", null, null, null);
+    scalar("count-between-error-low-above-high", "low above high is an error", "invalid_range",
+        "count_between_bounds", worked, d(2.0), d(1.0));
+    scalar("count-between-error-nan-low", "a NaN low is an error", "invalid_value",
+        "count_between_bounds", worked, "NaN", d(1.0));
+    scalar("count-between-error-nan-high", "a NaN high is an error", "invalid_value",
+        "count_between_bounds", worked, d(1.0), "NaN");
+    scalar("count-between-error-malformed", "malformed bytes", "malformed_sketch", "count_between_bounds",
+        MALFORMED, d(1.0), d(2.0));
+    scalar("count-between-error-malformed-null-thresholds", "malformed bytes are an error although both "
+        + "thresholds are NULL: a NULL threshold is a value here", "malformed_sketch",
+        "count_between_bounds", MALFORMED, null, null);
+
+    // euler_sketch_quantile_with_bounds
+    scalar("quantile-with-bounds-median", "the median of the worked example: the value euler_sketch_quantile "
+        + "returns, its bucket's edges and its ranks", null, "quantile_with_bounds", worked, d(0.5));
+    scalar("quantile-with-bounds-q-0", "q = 0 lands in the negative store: the value bounds are negated "
+        + "and swapped", null, "quantile_with_bounds", worked, d(0.0));
+    scalar("quantile-with-bounds-q-1", "q = 1", null, "quantile_with_bounds", worked, d(1.0));
+    scalar("quantile-with-bounds-zero", "a quantile in the zero bucket: bounds of minus and plus the "
+        + "zero threshold", null, "quantile_with_bounds", sk(16, -1.0, 0.0, 0.0, 0.0, 1.0), d(0.5));
+    scalar("quantile-with-bounds-largest-double", "the top bucket's upper edge is capped at the largest "
+        + "finite double", null, "quantile_with_bounds", sk(16, Double.MAX_VALUE), d(0.5));
+    scalar("quantile-with-bounds-off-ladder", "a sketch off the ladder", null, "quantile_with_bounds",
+        offLadder, d(0.5));
+    scalar("quantile-with-bounds-empty", "an empty sketch: NULL", null, "quantile_with_bounds", empty,
+        d(0.5));
+    scalar("quantile-with-bounds-null-sketch", "a NULL sketch: NULL", null, "quantile_with_bounds", null,
+        d(0.5));
+    scalar("quantile-with-bounds-null-q", "a NULL q: NULL", null, "quantile_with_bounds", worked, null);
+    scalar("quantile-with-bounds-error-q", "q above 1", "invalid_quantile", "quantile_with_bounds", worked,
+        d(1.5));
+    scalar("quantile-with-bounds-error-empty-bad-q", "an invalid q is an error even on an empty sketch",
+        "invalid_quantile", "quantile_with_bounds", empty, "NaN");
+    scalar("quantile-with-bounds-error-malformed", "malformed bytes", "malformed_sketch",
+        "quantile_with_bounds", MALFORMED, d(0.5));
+
+    // euler_sketch_sum, euler_sketch_mean and the two with bounds
+    String ones = sk(16, rep(1.0, 100));
+    String mixed = sk(16, 5.0, -5.0, 2.0);
+    String tooLarge = sk(16, rep(Double.MAX_VALUE, 3));
+    for (String f : new String[] {"sum", "mean", "sum_with_bounds", "mean_with_bounds"}) {
+      String id = f.replace('_', '-');
+      scalar(id + "-worked", "the worked example", null, f, worked);
+      scalar(id + "-ones", "a hundred ones: an estimate within the accuracy, about 1% high at level 5, "
+          + "not an exact total", null, f, ones);
+      scalar(id + "-mixed-signs", "values of both signs", null, f, mixed);
+      scalar(id + "-only-zeros", "only zeros: the estimate is 0, the bounds are the zero threshold's", null,
+          f, sk(16, rep(0.0, 7)));
+      scalar(id + "-off-ladder", "a sketch off the ladder", null, f, offLadder);
+      scalar(id + "-empty", "an empty sketch: NULL", null, f, empty);
+      scalar(id + "-null", "NULL: NULL", null, f, (Object) null);
+      scalar(id + "-error-malformed", "malformed bytes", "malformed_sketch", f, MALFORMED);
+      boolean sum = f.startsWith("sum");
+      scalar(id + (sum ? "-error-too-large" : "-of-largest-doubles"),
+          sum ? "three of the largest finite double: too large for a double"
+              : "three of the largest finite double: the mean never overflows",
+          sum ? "sum_too_large" : null, f, tooLarge);
+    }
+
+    // euler_sketch_subtract
+    String six = sk(16, 3.0, 4.0, 5.0, 5.0, 0.0, -2.0);
+    scalar("subtract-undoes-merge", "the worked example merged with six more values, minus those six, is "
+        + "the worked example", null, "subtract", ConformanceCases.merged(worked, six), six);
+    scalar("subtract-from-itself", "a sketch minus itself is an empty sketch, not NULL", null, "subtract",
+        worked, worked);
+    scalar("subtract-empty", "subtracting an empty sketch changes nothing", null, "subtract", worked,
+        empty);
+    scalar("subtract-fold-a", "a at m=64 minus b at m=16: the result has the coarser factor", null,
+        "subtract", sk(64, 1.0, 2.0, 3.0), sk(16, 2.0));
+    scalar("subtract-fold-b", "b at m=32 is folded to m=16 before its counts come out", null, "subtract",
+        worked, sk(32, 1.0, 2.0));
+    scalar("subtract-off-ladder", "m=24 minus m=8", null, "subtract", offLadder, sk(8, 1.5));
+    scalar("subtract-non-canonical", "non-canonical bytes are accepted and the result is canonical", null,
+        "subtract", NON_CANONICAL, empty);
+    scalar("subtract-null-a", "a NULL first argument: NULL", null, "subtract", null, worked);
+    scalar("subtract-null-b", "a NULL second argument: NULL", null, "subtract", worked, null);
+    scalar("subtract-error-negative-count", "b has a value a does not have", "negative_count", "subtract",
+        worked, sk(16, 7.0));
+    scalar("subtract-error-from-empty", "anything from an empty sketch", "negative_count", "subtract",
+        empty, worked);
+    scalar("subtract-error-factors", "neither factor divides the other", "incompatible_factors",
+        "subtract", worked, offLadder);
+    scalar("subtract-error-malformed-a", "malformed bytes first", "malformed_sketch", "subtract",
+        MALFORMED, worked);
+    scalar("subtract-error-malformed-b", "malformed bytes second", "malformed_sketch", "subtract", worked,
+        MALFORMED);
+
+    // euler_sketch_ab_mann_whitney
+    String low = sk(16, 1.0, 2.0, 3.0);
+    String high = sk(16, 4.0, 5.0, 6.0);
+    scalar("mann-whitney-complete-separation", "A = 1, 2, 3 against B = 4, 5, 6: no A value is larger",
+        null, "ab_mann_whitney", low, high);
+    scalar("mann-whitney-swapped", "the same swapped: probability 1, the same p", null, "ab_mann_whitney",
+        high, low);
+    scalar("mann-whitney-ties", "values in one bucket count as ties, and the bounds show them", null,
+        "ab_mann_whitney", sk(16, 1.0, 2.0, 2.0), sk(16, 2.0, 3.0));
+    scalar("mann-whitney-worked", "the worked example against six other values", null, "ab_mann_whitney",
+        worked, six);
+    scalar("mann-whitney-one-bucket", "every value of both sketches in one bucket: the p-value is NULL, "
+        + "the other fields are not", null, "ab_mann_whitney", sk(16, 1.0, 1.0), sk(16, 1.0));
+    scalar("mann-whitney-identical", "a sketch against itself: probability 0.5 and p exactly 1", null,
+        "ab_mann_whitney", worked, worked);
+    scalar("mann-whitney-fold", "A at m=64 is folded to m=4 first", null, "ab_mann_whitney",
+        sk(64, 1.0, 1.05, 1.1, 1.2, 2.0, 3.0), sk(4, 1.0, 1.15, 2.5, 2.5));
+    scalar("mann-whitney-large-counts", "counts of 2^40", null, "ab_mann_whitney",
+        sk(16, rep(1.0, 1L << 40), rep(2.0, 3L << 40)), sk(16, rep(1.0, 3L << 40), rep(2.0, 1L << 40)));
+    scalar("mann-whitney-empty-a", "an empty A: NULL, not a row of NULLs", null, "ab_mann_whitney", empty,
+        low);
+    scalar("mann-whitney-empty-b", "an empty B: NULL", null, "ab_mann_whitney", low, empty);
+    scalar("mann-whitney-null-a", "a NULL A: NULL", null, "ab_mann_whitney", null, low);
+    scalar("mann-whitney-null-b", "a NULL B: NULL", null, "ab_mann_whitney", low, null);
+    scalar("mann-whitney-error-factors", "neither factor divides the other", "incompatible_factors",
+        "ab_mann_whitney", low, offLadder);
+    scalar("mann-whitney-error-factors-empty", "the factors are checked before emptiness",
+        "incompatible_factors", "ab_mann_whitney", empty, sk(24));
+    scalar("mann-whitney-error-malformed", "malformed bytes", "malformed_sketch", "ab_mann_whitney", low,
+        MALFORMED);
+
+    // euler_sketch_ab_threshold_test
+    String a = sk(16, rep(1.0, 70), rep(10.0, 30));
+    String b = sk(16, rep(1.0, 110), rep(10.0, 90));
+    scalar("threshold-test-two-shares", "30 of 100 against 90 of 200 above 5: z^2 = 6.25, p about 0.0124",
+        null, "ab_threshold_test", a, b, d(5.0));
+    scalar("threshold-test-swapped", "the same swapped: the shares swap, p is the same", null,
+        "ab_threshold_test", b, a, d(5.0));
+    scalar("threshold-test-in-a-bucket", "the split is at the top of the threshold's bucket: nothing is "
+        + "above 10, so the p-value is NULL and the shares are 0", null, "ab_threshold_test", a, b, d(10.0));
+    scalar("threshold-test-minus-infinity", "-Infinity: everything is above", null, "ab_threshold_test", a,
+        b, minusInf);
+    scalar("threshold-test-equal-shares", "a sketch against itself: p is exactly 1", null,
+        "ab_threshold_test", a, a, d(5.0));
+    scalar("threshold-test-fold", "the threshold is placed with the coarser factor", null,
+        "ab_threshold_test", sk(64, 1.0, 1.05, 1.1, 1.2, 2.0, 3.0), sk(4, 1.0, 1.15, 2.5, 2.5), d(1.1));
+    scalar("threshold-test-empty-a", "an empty A: NULL", null, "ab_threshold_test", empty, a, d(5.0));
+    scalar("threshold-test-empty-b", "an empty B: NULL", null, "ab_threshold_test", a, empty, d(5.0));
+    scalar("threshold-test-null-a", "a NULL A: NULL", null, "ab_threshold_test", null, b, d(5.0));
+    scalar("threshold-test-null-b", "a NULL B: NULL", null, "ab_threshold_test", a, null, d(5.0));
+    scalar("threshold-test-null-threshold", "a NULL threshold: NULL", null, "ab_threshold_test", a, b,
+        null);
+    scalar("threshold-test-error-nan", "a NaN threshold is an error", "invalid_value",
+        "ab_threshold_test", a, b, "NaN");
+    scalar("threshold-test-error-nan-empty", "a NaN threshold is an error even when a sketch is empty",
+        "invalid_value", "ab_threshold_test", a, empty, "NaN");
+    scalar("threshold-test-error-factors", "neither factor divides the other", "incompatible_factors",
+        "ab_threshold_test", a, offLadder, d(5.0));
+    scalar("threshold-test-error-malformed", "malformed bytes", "malformed_sketch", "ab_threshold_test",
+        MALFORMED, b, d(5.0));
   }
 }

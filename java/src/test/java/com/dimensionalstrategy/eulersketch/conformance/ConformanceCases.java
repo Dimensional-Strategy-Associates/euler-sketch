@@ -1355,7 +1355,7 @@ final class ConformanceCases {
   }
 
   /** The merge of two sketches, for use as a subtraction's input. */
-  private static String merged(String a, String b) {
+  static String merged(String a, String b) {
     Map<String, Object> c = new LinkedHashMap<>();
     c.put("id", "(input)");
     c.put("op", "merge");

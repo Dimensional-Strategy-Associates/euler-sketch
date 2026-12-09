@@ -494,18 +494,18 @@ final class ConformanceRunner {
     }
   }
 
-  private static Map<String, Object> pair(String lower, String upper) {
+  static Map<String, Object> pair(String lower, String upper) {
     Map<String, Object> out = new LinkedHashMap<>();
     out.put("lower", lower);
     out.put("upper", upper);
     return out;
   }
 
-  private static String optional(OptionalDouble d) {
+  static String optional(OptionalDouble d) {
     return d.isPresent() ? formatDouble(d.getAsDouble()) : null;
   }
 
-  private static Map<String, Object> withBounds(Optional<ValueWithBounds> r) {
+  static Map<String, Object> withBounds(Optional<ValueWithBounds> r) {
     if (!r.isPresent()) {
       return null;
     }
