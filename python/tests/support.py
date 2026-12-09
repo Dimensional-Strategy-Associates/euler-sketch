@@ -277,16 +277,119 @@ def evaluate(case: dict) -> dict:
             )
         return {"double": _finite_or_null(d)}
 
-    if op in ("log", "exp"):
+    if op in ("log", "exp", "erfc"):
         x = parse_double(case["x"])
-        y = (_fdlibm.log if op == "log" else _fdlibm.exp)(x)
+        y = getattr(_fdlibm, op)(x)
         if _NATIVE is not None:
-            native_y = (_NATIVE._log if op == "log" else _NATIVE._exp)(x)
+            native_y = getattr(_NATIVE, "_" + op)(x)
             if not same_bits(native_y, y):
                 raise AssertionError(f"the compiled package computes {op}({x!r}) differently")
         if x != x or y != y or abs(x) == float("inf") or abs(y) == float("inf"):
             raise ValueError("math vectors must be finite")
+        if op == "erfc" and x < 0.0:
+            raise ValueError("erfc vectors must not be negative")
         return {"y": format_double(y)}
+
+    if op == "rank_bounds":
+        sketch = decode(case["sketch"])
+        bounds = []
+        for value in case["values"]:
+            try:
+                result = sketch.rank_bounds(parse_double(value))
+            except ValueError:
+                return {"error": "invalid_value"}
+            bounds.append(
+                None
+                if result is None
+                else {"lower": format_double(result.lower), "upper": format_double(result.upper)}
+            )
+        return {"bounds": bounds}
+
+    if op == "count_between_bounds":
+        sketch = decode(case["sketch"])
+        counts = []
+        for one in case["ranges"]:
+            _only_keys(one, ("low", "high"))
+            low, high = parse_double(one["low"]), parse_double(one["high"])
+            try:
+                result = sketch.count_between_bounds(low, high)
+            except ValueError:
+                return {"error": "invalid_value" if low != low or high != high else "invalid_range"}
+            if type(result.lower) is not int or type(result.upper) is not int:
+                raise AssertionError("counts must be whole numbers")
+            counts.append({"lower": str(result.lower), "upper": str(result.upper)})
+        return {"counts": counts}
+
+    if op == "quantile_with_bounds":
+        sketch = decode(case["sketch"])
+        results = []
+        for q in case["quantiles"]:
+            q = parse_double(q)
+            try:
+                result = sketch.quantile_with_bounds(q)
+            except ValueError:
+                return {"error": "invalid_quantile"}
+            if result is None:
+                results.append(None)
+                continue
+            # The value must be the plain quantile, bit for bit.
+            if not same_bits(result.value, sketch.quantile(q)):
+                raise AssertionError("quantile_with_bounds disagrees with quantile")
+            results.append({name: format_double(v) for name, v in zip(result._fields, result)})
+        return {"results": results}
+
+    if op in ("sum", "mean"):
+        sketch = decode(case["sketch"])
+        try:
+            result = sketch.sum() if op == "sum" else sketch.mean()
+        except OverflowError:
+            return {"error": "sum_too_large"}
+        return {op: None if result is None else format_double(result)}
+
+    if op in ("sum_with_bounds", "mean_with_bounds"):
+        sketch = decode(case["sketch"])
+        try:
+            result = getattr(sketch, op)()
+        except OverflowError:
+            return {"error": "sum_too_large"}
+        if result is None:
+            return {"result": None}
+        return {"result": {name: format_double(v) for name, v in zip(result._fields, result)}}
+
+    if op == "subtract":
+        a, b = decode(case["a"]), decode(case["b"])
+        before = a.copy()
+        try:
+            a.subtract(b)
+        except IncompatibleSketchesError:
+            code = "incompatible_factors"
+        except ValueError:
+            code = "negative_count"
+        else:
+            return {"sketch": format_bytes(a.to_bytes())}
+        if a != before:
+            raise AssertionError("a failed subtract changed the sketch")
+        return {"error": code}
+
+    if op in ("mann_whitney", "threshold_test"):
+        a, b = decode(case["a"]), decode(case["b"])
+        try:
+            if op == "mann_whitney":
+                result = a.mann_whitney(b)
+            else:
+                result = a.threshold_test(b, parse_double(case["threshold"]))
+        except IncompatibleSketchesError:
+            return {"error": "incompatible_factors"}
+        except ValueError:
+            return {"error": "invalid_value"}
+        if result is None:
+            return {"result": None}
+        return {
+            "result": {
+                name: None if v is None else format_double(v)
+                for name, v in zip(result._fields, result)
+            }
+        }
 
     raise ValueError(f'unknown op "{op}"')
 

@@ -15,7 +15,7 @@ import unittest
 from support import decode, evaluate, format_bytes, suite_dir
 
 SUITE = "eulersketch-conformance"
-FORMAT = 2
+FORMAT = 3
 SKETCH_VERSION = 1
 
 #: The input keys and the result keys of each operation.
@@ -34,6 +34,17 @@ KEYS = {
     "convert_decimal": (["unscaled", "scale"], ["double"]),
     "log": (["x"], ["y"]),
     "exp": (["x"], ["y"]),
+    "erfc": (["x"], ["y"]),
+    "rank_bounds": (["sketch", "values"], ["bounds"]),
+    "count_between_bounds": (["sketch", "ranges"], ["counts"]),
+    "quantile_with_bounds": (["sketch", "quantiles"], ["results"]),
+    "sum": (["sketch"], ["sum"]),
+    "mean": (["sketch"], ["mean"]),
+    "sum_with_bounds": (["sketch"], ["result"]),
+    "mean_with_bounds": (["sketch"], ["result"]),
+    "subtract": (["a", "b"], ["sketch"]),
+    "mann_whitney": (["a", "b"], ["result"]),
+    "threshold_test": (["a", "b", "threshold"], ["result"]),
 }
 
 
@@ -107,7 +118,7 @@ class ConformanceTest(unittest.TestCase):
     def test_passes_every_case_of_the_shared_suite(self):
         count = self.run_directory(suite_dir())
         print(f"conformance: {count} cases passed")
-        self.assertGreaterEqual(count, 1105)
+        self.assertGreaterEqual(count, 1977)
 
     @unittest.skipUnless(os.environ.get("EULERSKETCH_EXTRA_CASES"), "no extra cases given")
     def test_passes_every_extra_case(self):

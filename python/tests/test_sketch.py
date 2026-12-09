@@ -11,11 +11,17 @@ import support  # noqa: F401 - puts the package on the path when it is not insta
 
 import eulersketch
 from eulersketch import (
+    CountBounds,
     EulerSketch,
     IncompatibleSketchesError,
     LadderEulerSketch,
     MalformedSketchError,
+    MannWhitneyResult,
     NotOnLadderError,
+    QuantileWithBounds,
+    RankBounds,
+    ThresholdTestResult,
+    ValueWithBounds,
 )
 
 WORKED_EXAMPLE = [1.0, 1.0, 1.0, 1.01, 1.03, 1.03, 1.05, 2.0, 0.0, -1.5]
@@ -360,6 +366,240 @@ class MergingTest(unittest.TestCase):
         self.assertEqual(full.accuracy_level, 6)
 
 
+class BoundsTest(unittest.TestCase):
+    def test_rank_bounds(self):
+        sketch = LadderEulerSketch()
+        sketch.add_many([1.0, 2.0, 2.0, 3.0])
+        bounds = sketch.rank_bounds(2.0)
+        self.assertIs(type(bounds), RankBounds)
+        self.assertEqual(bounds, (0.25, 0.75))
+        self.assertEqual((bounds.lower, bounds.upper), (0.25, 0.75))
+        lower, upper = sketch.rank_bounds(1.5)  # no bucket there: the bounds meet
+        self.assertEqual((lower, upper), (0.25, 0.25))
+        self.assertEqual(sketch.rank_bounds(float("-inf")), (0.0, 0.0))
+        self.assertEqual(sketch.rank_bounds(float("inf")), (1.0, 1.0))
+        # Whole numbers and decimals are taken as the number they are.
+        self.assertEqual(sketch.rank_bounds(2), bounds)
+        self.assertEqual(sketch.rank_bounds(Decimal("2.0")), bounds)
+        self.assertEqual(sketch.rank_bounds(10**400), (1.0, 1.0))
+
+    def test_rank_bounds_empty_and_invalid(self):
+        self.assertIsNone(LadderEulerSketch().rank_bounds(1.0))
+        for sketch in (LadderEulerSketch(), worked_example()):
+            with self.assertRaisesRegex(ValueError, "value must not be NaN"):
+                sketch.rank_bounds(float("nan"))
+            with self.assertRaises(TypeError):
+                sketch.rank_bounds("1.0")
+            with self.assertRaises(TypeError):
+                sketch.rank_bounds(None)
+            with self.assertRaises(TypeError):
+                sketch.rank_bounds(True)
+
+    def test_count_between_bounds(self):
+        sketch = LadderEulerSketch()
+        sketch.add_many([-3.0, -3.0, 0.0, 1.0, 2.0, 2.0, 3.0])
+        counts = sketch.count_between_bounds(1.0, 3.0)
+        self.assertIs(type(counts), CountBounds)
+        self.assertEqual(counts, (2, 4))
+        self.assertIs(type(counts.lower), int)
+        self.assertEqual(sketch.count_between_bounds(float("-inf"), float("inf")), (7, 7))
+        self.assertEqual(sketch.count_between_bounds(2.0, 2.0), (0, 0))
+        self.assertEqual(sketch.count_between_bounds(1, 3), (2, 4))
+        self.assertEqual(LadderEulerSketch().count_between_bounds(1.0, 2.0), (0, 0))
+        with self.assertRaisesRegex(ValueError, "low and high must not be NaN"):
+            sketch.count_between_bounds(float("nan"), 1.0)
+        with self.assertRaisesRegex(ValueError, "low must not be above high, got 2.0 and 1.0"):
+            sketch.count_between_bounds(2.0, 1.0)
+        with self.assertRaises(TypeError):
+            sketch.count_between_bounds(None, 1.0)  # no limit is an infinity, not None
+
+    def test_quantile_with_bounds(self):
+        sketch = worked_example()
+        result = sketch.quantile_with_bounds(0.5)
+        self.assertIs(type(result), QuantileWithBounds)
+        self.assertEqual(result.value, sketch.quantile(0.5))
+        self.assertLessEqual(result.value_lower, 1.0)
+        self.assertGreaterEqual(result.value_upper, 1.01)
+        self.assertEqual((result.rank_lower, result.rank_upper), sketch.rank_bounds(1.0))
+        value, value_lower, value_upper, rank_lower, rank_upper = result
+        self.assertEqual(value, result.value)
+        self.assertIsNone(LadderEulerSketch().quantile_with_bounds(0.5))
+        with self.assertRaises(ValueError):
+            LadderEulerSketch().quantile_with_bounds(1.5)
+
+    def test_sum_and_mean(self):
+        sketch = LadderEulerSketch()
+        sketch.add(1.0, 1000)
+        c = sketch.quantile(0.5)
+        self.assertEqual(sketch.mean(), c)
+        self.assertAlmostEqual(sketch.sum(), 1000 * c, delta=1e-9)
+        self.assertAlmostEqual(sketch.mean(), 1.0 + sketch.relative_accuracy, delta=1e-15)
+        bounds = sketch.sum_with_bounds()
+        self.assertIs(type(bounds), ValueWithBounds)
+        self.assertEqual(bounds.value, sketch.sum())
+        self.assertLess(bounds.lower, 1000.0)
+        self.assertGreater(bounds.upper, bounds.value)
+        mean = sketch.mean_with_bounds()
+        self.assertIs(type(mean), ValueWithBounds)
+        self.assertLess(mean.lower, 1.0)
+        for empty in (LadderEulerSketch(), EulerSketch()):
+            self.assertIsNone(empty.sum())
+            self.assertIsNone(empty.mean())
+            self.assertIsNone(empty.sum_with_bounds())
+            self.assertIsNone(empty.mean_with_bounds())
+
+    def test_a_sum_too_large_is_an_error(self):
+        sketch = LadderEulerSketch()
+        sketch.add(1.7976931348623157e308, 3)
+        with self.assertRaisesRegex(OverflowError, "the sum is too large for a double"):
+            sketch.sum()
+        with self.assertRaisesRegex(OverflowError, "the sum is too large for a double"):
+            sketch.sum_with_bounds()
+        self.assertEqual(sketch.mean(), sketch.quantile(0.5))
+        self.assertEqual(sketch.mean_with_bounds().upper, 1.7976931348623157e308)
+
+
+class SubtractingTest(unittest.TestCase):
+    def test_undoes_a_merge(self):
+        a = worked_example()
+        b = LadderEulerSketch()
+        b.add_many([2.0, 3.0, 0.0, -7.0])
+        merged = a.copy()
+        merged.merge(b)
+        self.assertIsNone(merged.subtract(b))
+        self.assertEqual(merged, a)
+        merged.subtract(a)
+        self.assertEqual(merged, LadderEulerSketch())
+        self.assertTrue(merged.is_empty)
+
+    def test_the_coarser_level_wins(self):
+        fine = LadderEulerSketch(accuracy_level=7)
+        fine.add_many([1.0, 2.0])
+        coarse = LadderEulerSketch(accuracy_level=5)
+        coarse.add(2.0)
+        fine.subtract(coarse)
+        self.assertEqual(fine.accuracy_level, 5)
+        self.assertEqual(fine.count, 1)
+        self.assertEqual(coarse.accuracy_level, 5)
+
+    def test_a_failed_subtract_changes_nothing(self):
+        a = worked_example()
+        before = a.to_bytes()
+        too_many = LadderEulerSketch()
+        too_many.add(2.0, 2)
+        with self.assertRaisesRegex(ValueError, "cannot subtract: a count would go below zero"):
+            a.subtract(too_many)
+        with self.assertRaises(TypeError):
+            a.subtract(None)
+        with self.assertRaisesRegex(TypeError, "can only subtract another sketch, not bytes"):
+            a.subtract(before)
+        general = EulerSketch(scaling_factor=16)
+        general.add(1.0)
+        other = EulerSketch(scaling_factor=24)
+        with self.assertRaisesRegex(
+            IncompatibleSketchesError,
+            "cannot subtract scaling factors 16 and 24: neither divides the other",
+        ):
+            general.subtract(other)
+        self.assertEqual(a.to_bytes(), before)
+
+    def test_a_ladder_sketch_stays_on_the_ladder(self):
+        ladder = LadderEulerSketch()
+        ladder.add(1.0)
+        off = EulerSketch(scaling_factor=48)
+        with self.assertRaises(NotOnLadderError):
+            ladder.subtract(off)
+        on = EulerSketch(scaling_factor=4)
+        on.add(1.0)
+        ladder.subtract(on)
+        self.assertEqual(ladder.accuracy_level, 3)
+        self.assertTrue(ladder.is_empty)
+        # A general sketch takes out a ladder sketch.
+        general = EulerSketch(scaling_factor=48)
+        general.add(5.0)
+        part = LadderEulerSketch()
+        part.add(5.0)
+        general.subtract(part)
+        self.assertEqual(general.scaling_factor, 16)
+
+
+class TwoSampleTest(unittest.TestCase):
+    def test_mann_whitney(self):
+        a = LadderEulerSketch()
+        a.add_many([1.0, 2.0, 3.0])
+        b = LadderEulerSketch()
+        b.add_many([4.0, 5.0, 6.0])
+        result = a.mann_whitney(b)
+        self.assertIs(type(result), MannWhitneyResult)
+        self.assertEqual(result[:3], (0.0, 0.0, 0.0))
+        self.assertAlmostEqual(result.p_value, 0.04953461343562674, delta=1e-15)
+        swapped = b.mann_whitney(a)
+        self.assertEqual(swapped.probability, 1.0)
+        self.assertEqual(swapped.p_value, result.p_value)
+        probability, lower, upper, p_value = a.mann_whitney(a)
+        self.assertEqual((probability, p_value), (0.5, 1.0))
+        self.assertLess(lower, probability)
+        self.assertGreater(upper, probability)
+
+    def test_mann_whitney_without_a_p_value(self):
+        a = LadderEulerSketch()
+        a.add(5.0, 2)
+        result = a.mann_whitney(a)
+        self.assertEqual(result, (0.5, 0.0, 1.0, None))
+        self.assertIsNone(a.mann_whitney(LadderEulerSketch()))
+        self.assertIsNone(LadderEulerSketch().mann_whitney(a))
+
+    def test_threshold_test(self):
+        a = LadderEulerSketch()
+        a.add(1.0, 70)
+        a.add(10.0, 30)
+        b = LadderEulerSketch()
+        b.add(1.0, 110)
+        b.add(10.0, 90)
+        result = a.threshold_test(b, 5.0)
+        self.assertIs(type(result), ThresholdTestResult)
+        self.assertEqual((result.share_a, result.share_b), (0.3, 0.45))
+        self.assertAlmostEqual(result.p_value, 0.012419330651552266, delta=1e-16)
+        self.assertEqual(a.threshold_test(b, 5), result)
+        self.assertEqual(a.threshold_test(b, Decimal(5)), result)
+        # Values in the threshold's own bucket are not above it.
+        self.assertEqual(a.threshold_test(b, 10.0), (0.0, 0.0, None))
+        self.assertEqual(a.threshold_test(b, float("-inf")), (1.0, 1.0, None))
+        self.assertIsNone(a.threshold_test(LadderEulerSketch(), 5.0))
+        with self.assertRaisesRegex(ValueError, "threshold must not be NaN"):
+            a.threshold_test(b, float("nan"))
+        with self.assertRaisesRegex(ValueError, "threshold must not be NaN"):
+            a.threshold_test(LadderEulerSketch(), float("nan"))
+        with self.assertRaises(TypeError):
+            a.threshold_test(b, "5")
+
+    def test_any_two_sketches_whose_factors_divide_compare(self):
+        fine = LadderEulerSketch(accuracy_level=9)
+        fine.add_many([1.0, 1.05, 1.1, 1.2, 2.0, 3.0])
+        coarse = EulerSketch(scaling_factor=4)
+        coarse.add_many([1.0, 1.15, 2.5, 2.5])
+        before = fine.to_bytes()
+        folded = EulerSketch(scaling_factor=4)
+        folded.add_many([1.0, 1.05, 1.1, 1.2, 2.0, 3.0])
+        self.assertEqual(fine.mann_whitney(coarse), folded.mann_whitney(coarse))
+        self.assertEqual(fine.threshold_test(coarse, 1.1), folded.threshold_test(coarse, 1.1))
+        self.assertEqual(fine.to_bytes(), before)
+        other = EulerSketch(scaling_factor=24)
+        for call in (lambda: fine.mann_whitney(other), lambda: fine.threshold_test(other, 1.0)):
+            with self.assertRaisesRegex(
+                IncompatibleSketchesError,
+                "cannot compare scaling factors 256 and 24: neither divides the other",
+            ):
+                call()
+        with self.assertRaisesRegex(TypeError, "can only compare with another sketch, not int"):
+            fine.mann_whitney(5)
+        with self.assertRaisesRegex(TypeError, "can only compare with another sketch, not int"):
+            fine.threshold_test(5, 1.0)
+        # The factors are checked before the threshold.
+        with self.assertRaises(IncompatibleSketchesError):
+            fine.threshold_test(other, float("nan"))
+
+
 class BytesAndTextTest(unittest.TestCase):
     def test_round_trip(self):
         sketch = worked_example()
@@ -462,11 +702,17 @@ class PythonBehaviourTest(unittest.TestCase):
         self.assertEqual(
             sorted(eulersketch.__all__),
             [
+                "CountBounds",
                 "EulerSketch",
                 "IncompatibleSketchesError",
                 "LadderEulerSketch",
                 "MalformedSketchError",
+                "MannWhitneyResult",
                 "NotOnLadderError",
+                "QuantileWithBounds",
+                "RankBounds",
+                "ThresholdTestResult",
+                "ValueWithBounds",
             ],
         )
         for name in eulersketch.__all__:

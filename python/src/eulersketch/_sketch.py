@@ -4,10 +4,18 @@
 import math
 import operator
 
-from . import _codec, _text
+from . import _codec, _exact, _text
 from ._convert import integer_to_double, to_double
 from ._errors import IncompatibleSketchesError, NotOnLadderError
-from ._fdlibm import exp, log
+from ._fdlibm import erfc, exp, log
+from ._results import (
+    CountBounds,
+    MannWhitneyResult,
+    QuantileWithBounds,
+    RankBounds,
+    ThresholdTestResult,
+    ValueWithBounds,
+)
 
 _MAX_BUCKET_COUNT = _codec.MAX_BUCKET_COUNT
 _MAX_TOTAL_COUNT = _codec.MAX_TOTAL_COUNT
@@ -81,6 +89,46 @@ def _check_add_all(target: dict, other: dict) -> None:
 def _add_all(target: dict, other: dict) -> None:
     for index, count in other.items():
         target[index] = target.get(index, 0) + count
+
+
+def _difference(a: dict, b: dict) -> dict:
+    """A new store holding a's counts minus b's, without the buckets that reach 0."""
+    for index, count in b.items():
+        if count > a.get(index, 0):
+            raise ValueError("cannot subtract: a count would go below zero")
+    out = {}
+    for index, count in a.items():
+        left = count - b.get(index, 0)
+        if left > 0:
+            out[index] = left
+    return out
+
+
+def _rank_bounds(before: int, at: int, total: int) -> RankBounds:
+    return RankBounds(
+        _exact.ratio(before, total, 0, _exact.DOWN),
+        _exact.ratio(before + at, total, 0, _exact.UP),
+    )
+
+
+def _p_value(numerator: int, denominator: int) -> float:
+    """p = erfc(sqrt(z^2 / 2)), with z^2 the exact ratio rounded once to the nearest double."""
+    z_squared = _exact.ratio(numerator, denominator, 0, _exact.NEAREST)
+    h = z_squared / 2.0
+    x = math.sqrt(h)
+    return erfc(x)
+
+
+#: The margin by which a bucket's computed edges are moved outward: 2^-36.
+_BOUND_MARGIN = 1.0 / (1 << 36)
+
+# Where a value sits on the quantile walk: a pair (part, key) that sorts in the walk's order.
+# The parts are -2 for minus infinity, -1 for the negative store (keyed by the index negated,
+# because the walk runs from the highest index down), 0 for the zero count, 1 for the positive
+# store and 2 for plus infinity.
+_BEFORE_ALL = (-2, 0)
+_ZERO = (0, 0)
+_AFTER_ALL = (2, 0)
 
 
 class EulerSketch:
@@ -390,6 +438,374 @@ class EulerSketch:
         order = self._walk_order()
         return [self._walk(order, q) for q in checked]
 
+    # ------------------------------------------------------------ bounds
+
+    def _position(self, x: float):
+        """The position of a value on the walk. ``x`` must not be NaN."""
+        if x == -_INFINITY:
+            return _BEFORE_ALL
+        if x == _INFINITY:
+            return _AFTER_ALL
+        magnitude = -x if x < 0.0 else x
+        if magnitude <= self._zero_threshold:
+            return _ZERO
+        index = math.floor(log(magnitude) * self._s)
+        return (1, index) if x > 0.0 else (-1, -index)
+
+    def _count_before(self, position) -> int:
+        """B: the total of all counts before a position on the walk."""
+        part, key = position
+        if part == -2:
+            return 0
+        if part == 2:
+            return self._total
+        if part == -1:
+            return sum(count for index, count in self._negative.items() if -index < key)
+        before = sum(self._negative.values())
+        if part == 0:
+            return before
+        before += self._zero_count
+        return before + sum(count for index, count in self._positive.items() if index < key)
+
+    def _count_at(self, position) -> int:
+        """c: the count at a position on the walk."""
+        part, key = position
+        if part == -1:
+            return self._negative.get(-key, 0)
+        if part == 0:
+            return self._zero_count
+        if part == 1:
+            return self._positive.get(key, 0)
+        return 0
+
+    def rank_bounds(self, value: float):
+        """The certain range that holds the rank of ``value``, the fraction of this sketch's
+        values at or below it, as a ``RankBounds(lower, upper)``. ``None`` for a sketch with no
+        values. Minus infinity gives 0 and 0, and plus infinity gives 1 and 1.
+
+        The bounds are certain, but nothing is promised about how far apart they are: the gap
+        is the share of all values that fell in the value's own bucket.
+
+        Raises ``ValueError`` if ``value`` is NaN, even for an empty sketch.
+        """
+        x = _real_number(value, "value")
+        if x != x:
+            raise ValueError("value must not be NaN")
+        if self._total == 0:
+            return None
+        position = self._position(x)
+        return _rank_bounds(self._count_before(position), self._count_at(position), self._total)
+
+    def count_between_bounds(self, low: float, high: float) -> CountBounds:
+        """The certain range that holds the number of values v with ``low < v <= high``, as a
+        ``CountBounds(lower, upper)`` of whole numbers. Minus and plus infinity mean no limit on
+        that side. An empty sketch gives 0 and 0.
+
+        Raises ``ValueError`` if a threshold is NaN or ``low`` is above ``high``.
+        """
+        low = _real_number(low, "low")
+        high = _real_number(high, "high")
+        if low != low or high != high:
+            raise ValueError("low and high must not be NaN")
+        if low > high:
+            raise ValueError(f"low must not be above high, got {low!r} and {high!r}")
+        if low == high:
+            return CountBounds(0, 0)
+        low_position = self._position(low)
+        high_position = self._position(high)
+        at_low = self._count_at(low_position)
+        if low_position == high_position:
+            return CountBounds(0, at_low)
+        between = self._count_before(high_position) - self._count_before(low_position) - at_low
+        return CountBounds(between, between + at_low + self._count_at(high_position))
+
+    def _lower_edge(self, index: int) -> float:
+        """The lower value bound of positive bucket i: exp(i / s) * (1 - 2^-36)."""
+        return exp(float(index) / self._s) * (1.0 - _BOUND_MARGIN)
+
+    def _upper_edge(self, index: int) -> float:
+        """The upper value bound of positive bucket i: exp((i + 1) / s) * (1 + 2^-36), or the
+        largest finite double when that is infinite."""
+        v = exp(float(index + 1) / self._s) * (1.0 + _BOUND_MARGIN)
+        return _MAX_DOUBLE if v == _INFINITY else v
+
+    def quantile_with_bounds(self, q: float):
+        """The value at quantile q with the bounds on that value and on its rank, as a
+        ``QuantileWithBounds(value, value_lower, value_upper, rank_lower, rank_upper)``, or
+        ``None`` for a sketch with no values. The value is exactly what ``quantile`` returns.
+
+        Raises ``ValueError`` if q is NaN or outside 0 to 1, even for an empty sketch.
+        """
+        q = self._checked_quantile(q)
+        if self._total == 0:
+            return None
+        rank = q * _count_as_double(self._total - 1)
+        running = 0
+        for sign, index, count in self._walk_order():
+            before = running
+            running += count
+            if _count_as_double(running) > rank:
+                break
+        # If no running total exceeded the rank, the loop ends on the last bucket of the walk.
+        if sign > 0:
+            value = self._value(index)
+            value_lower = self._lower_edge(index)
+            value_upper = self._upper_edge(index)
+        elif sign < 0:
+            value = -self._value(index)
+            value_lower = -self._upper_edge(index)
+            value_upper = -self._lower_edge(index)
+        else:
+            value = 0.0
+            value_lower = -self._zero_threshold
+            value_upper = self._zero_threshold
+        ranks = _rank_bounds(before, count, self._total)
+        return QuantileWithBounds(value, value_lower, value_upper, ranks.lower, ranks.upper)
+
+    # ------------------------------------------------------------ sum and mean
+
+    def _exact_sum(self, part: int) -> int:
+        """The exact sum of count * value over every bucket, as a whole number of units of
+        2^-1074. ``part`` is 0 for the reported values, -1 for the lower value bounds and 1 for
+        the upper value bounds; the zero count adds nothing to the estimate, and -t or t per
+        value to the bounds."""
+        scaled = _exact.scaled
+        total = 0
+        for index, count in self._positive.items():
+            if part == 0:
+                v = self._value(index)
+            else:
+                v = self._lower_edge(index) if part < 0 else self._upper_edge(index)
+            total += scaled(v) * count
+        for index, count in self._negative.items():
+            if part == 0:
+                v = self._value(index)
+            else:
+                v = self._upper_edge(index) if part < 0 else self._lower_edge(index)
+            total -= scaled(v) * count
+        if part != 0:
+            total += part * scaled(self._zero_threshold) * self._zero_count
+        return total
+
+    def sum(self):
+        """The estimated sum of the values, or ``None`` for a sketch with no values: the exact
+        sum of every bucket's count times the value reported for that bucket, rounded once to
+        the nearest double. It is an estimate within the sketch's relative accuracy for values
+        of one sign, not an exact total.
+
+        Raises ``OverflowError`` if the sum is too large for a double.
+        """
+        if self._total == 0:
+            return None
+        result = _exact.ratio(self._exact_sum(0), 1, _exact.DOUBLE_SCALE, _exact.NEAREST)
+        if result == _INFINITY or result == -_INFINITY:
+            raise OverflowError("the sum is too large for a double")
+        return result
+
+    def mean(self):
+        """The estimated mean of the values, or ``None`` for a sketch with no values: the exact
+        sum of ``sum`` divided by the count, rounded once to the nearest double. It never
+        overflows."""
+        if self._total == 0:
+            return None
+        return _exact.ratio(self._exact_sum(0), self._total, _exact.DOUBLE_SCALE, _exact.NEAREST)
+
+    def _value_with_bounds(self, divisor: int) -> ValueWithBounds:
+        scale = _exact.DOUBLE_SCALE
+        return ValueWithBounds(
+            _exact.ratio(self._exact_sum(0), divisor, scale, _exact.NEAREST),
+            _exact.ratio(self._exact_sum(-1), divisor, scale, _exact.DOWN),
+            _exact.ratio(self._exact_sum(1), divisor, scale, _exact.UP),
+        )
+
+    def sum_with_bounds(self):
+        """The estimated sum with a lower and an upper bound that always contain the true sum,
+        as a ``ValueWithBounds(value, lower, upper)``, or ``None`` for a sketch with no values.
+
+        Raises ``OverflowError`` if the sum or a bound is too large for a double.
+        """
+        if self._total == 0:
+            return None
+        result = self._value_with_bounds(1)
+        if any(v == _INFINITY or v == -_INFINITY for v in result):
+            raise OverflowError("the sum is too large for a double")
+        return result
+
+    def mean_with_bounds(self):
+        """The estimated mean with a lower and an upper bound that always contain the true
+        mean, as a ``ValueWithBounds(value, lower, upper)``, or ``None`` for a sketch with no
+        values."""
+        if self._total == 0:
+            return None
+        return self._value_with_bounds(self._total)
+
+    # ------------------------------------------------------------ subtracting
+
+    def subtract(self, other: "EulerSketch") -> None:
+        """Removes ``other``'s counts from this sketch, in place: the inverse of ``merge``.
+        ``other`` is not changed.
+
+        One scaling factor must be a whole multiple of the other. The result keeps the coarser
+        (smaller) factor, so this sketch's factor drops when ``other`` is coarser.
+
+        The sketch holds counts, not values, so this cannot tell whether ``other`` was ever
+        merged in: it succeeds whenever every count is large enough.
+
+        Raises ``IncompatibleSketchesError`` if neither factor divides the other, and
+        ``ValueError`` if a count would go below zero. On any error this sketch is left
+        unchanged.
+        """
+        if not isinstance(other, EulerSketch):
+            raise TypeError(f"can only subtract another sketch, not {type(other).__name__}")
+        if self._m % other._m != 0 and other._m % self._m != 0:
+            raise IncompatibleSketchesError(
+                f"cannot subtract scaling factors {self._m} and {other._m}: "
+                "neither divides the other"
+            )
+        target = min(self._m, other._m)
+        if other._zero_count > self._zero_count:
+            raise ValueError("cannot subtract: a count would go below zero")
+        positive, negative = self._positive, self._negative
+        if self._m > target:
+            k = self._m // target
+            positive = _folded(positive, k)
+            negative = _folded(negative, k)
+        other_positive, other_negative = other._positive, other._negative
+        if other._m > target:
+            k = other._m // target
+            other_positive = _folded(other_positive, k)
+            other_negative = _folded(other_negative, k)
+        positive = _difference(positive, other_positive)
+        negative = _difference(negative, other_negative)
+        zero_count = self._zero_count - other._zero_count
+        total = self._total - other._total
+        self._positive = positive
+        self._negative = negative
+        self._zero_count = zero_count
+        self._total = total
+        if self._m > target:
+            self._set_scaling_factor(target)
+
+    # ------------------------------------------------------------ two-sample tests
+
+    def _for_comparison(self, other):
+        """Both sketches at the coarser of their two factors, folded copies where needed."""
+        if not isinstance(other, EulerSketch):
+            raise TypeError(f"can only compare with another sketch, not {type(other).__name__}")
+        if self._m % other._m != 0 and other._m % self._m != 0:
+            raise IncompatibleSketchesError(
+                f"cannot compare scaling factors {self._m} and {other._m}: "
+                "neither divides the other"
+            )
+        target = min(self._m, other._m)
+        return self._folded_to(target), other._folded_to(target)
+
+    def _folded_to(self, target: int) -> "EulerSketch":
+        """This sketch folded to a coarser factor that divides its own, or itself."""
+        if self._m == target:
+            return self
+        out = EulerSketch(scaling_factor=target)
+        k = self._m // target
+        out._positive = _folded(self._positive, k)
+        out._negative = _folded(self._negative, k)
+        out._zero_count = self._zero_count
+        out._total = self._total
+        return out
+
+    def _walk_counts(self) -> list:
+        """The counts in the quantile walk's order, each with its position."""
+        return [
+            ((sign, -index if sign < 0 else index), count)
+            for sign, index, count in self._walk_order()
+        ]
+
+    def mann_whitney(self, other: "EulerSketch"):
+        """The Mann-Whitney test of this sketch, A, against ``other``, B: whether A's values
+        tend to be larger. Returns a ``MannWhitneyResult(probability, probability_lower,
+        probability_upper, p_value)``, or ``None`` if either sketch has no values.
+
+        ``probability`` is the share of pairs, one value from each sketch, in which A's value
+        is the larger, with a tie counted as half. A pair of values in one bucket counts as a
+        tie, and the two bounds are what the share would be if every tie went one way.
+        ``p_value`` is two-sided, and ``None`` when every value of both sketches is in one
+        bucket. The finer sketch is folded to the coarser factor first; neither is changed.
+
+        Raises ``IncompatibleSketchesError`` if neither scaling factor divides the other.
+        """
+        a, b = self._for_comparison(other)
+        if a._total == 0 or b._total == 0:
+            return None
+        walk_a = a._walk_counts()
+        walk_b = b._walk_counts()
+        u_low = 0  # sum of a * cumB
+        ties = 0  # T = sum of a * b
+        e = 0  # E = sum of (a + b)^3 - (a + b)
+        cum_b = 0
+        i = j = 0
+        while i < len(walk_a) or j < len(walk_b):
+            if j >= len(walk_b) or (i < len(walk_a) and walk_a[i][0] <= walk_b[j][0]):
+                position = walk_a[i][0]
+            else:
+                position = walk_b[j][0]
+            count_a = count_b = 0
+            if i < len(walk_a) and walk_a[i][0] == position:
+                count_a = walk_a[i][1]
+                i += 1
+            if j < len(walk_b) and walk_b[j][0] == position:
+                count_b = walk_b[j][1]
+                j += 1
+            u_low += count_a * cum_b
+            ties += count_a * count_b
+            both = count_a + count_b
+            e += both**3 - both
+            cum_b += count_b
+
+        n_a, n_b = a._total, b._total
+        n = n_a + n_b
+        pairs = n_a * n_b
+        twice = 2 * u_low + ties
+        probability = _exact.ratio(twice, 2 * pairs, 0, _exact.NEAREST)
+        lower = _exact.ratio(u_low, pairs, 0, _exact.DOWN)
+        upper = _exact.ratio(u_low + ties, pairs, 0, _exact.UP)
+        spread = n**3 - n - e
+        p_value = None
+        if spread != 0:
+            p_value = _p_value(3 * (twice - pairs) ** 2 * n * (n - 1), pairs * spread)
+        return MannWhitneyResult(probability, lower, upper, p_value)
+
+    def threshold_test(self, other: "EulerSketch", threshold: float):
+        """The threshold test of this sketch, A, against ``other``, B: whether the share of
+        values above ``threshold`` differs. Returns a ``ThresholdTestResult(share_a, share_b,
+        p_value)``, or ``None`` if either sketch has no values.
+
+        The split is at the top of the threshold's bucket, so values in the threshold's own
+        bucket count as not above. ``p_value`` is two-sided, and ``None`` when every value of
+        both sketches is on one side of the split. The finer sketch is folded to the coarser
+        factor first; neither is changed.
+
+        Raises ``IncompatibleSketchesError`` if neither scaling factor divides the other, and
+        ``ValueError`` if ``threshold`` is NaN.
+        """
+        a, b = self._for_comparison(other)
+        x = _real_number(threshold, "threshold")
+        if x != x:
+            raise ValueError("threshold must not be NaN")
+        if a._total == 0 or b._total == 0:
+            return None
+        position = a._position(x)
+        n_a, n_b = a._total, b._total
+        k_a = n_a - a._count_before(position) - a._count_at(position)
+        k_b = n_b - b._count_before(position) - b._count_at(position)
+        n = n_a + n_b
+        k = k_a + k_b
+        share_a = _exact.ratio(k_a, n_a, 0, _exact.NEAREST)
+        share_b = _exact.ratio(k_b, n_b, 0, _exact.NEAREST)
+        p_value = None
+        if k != 0 and k != n:
+            cross = k_a * n_b - k_b * n_a
+            p_value = _p_value(n * cross * cross, n_a * n_b * k * (n - k))
+        return ThresholdTestResult(share_a, share_b, p_value)
+
     # ------------------------------------------------------------ bytes and text
 
     def to_bytes(self) -> bytes:
@@ -571,6 +987,21 @@ class LadderEulerSketch(EulerSketch):
                 f"two, got {other.scaling_factor}"
             )
         super().merge(other)
+
+    def subtract(self, other: EulerSketch) -> None:
+        """Removes ``other``'s counts from this sketch, in place: the inverse of ``merge``. The
+        result takes the coarser (lower) accuracy level. ``other`` is not changed.
+
+        ``other`` may be any sketch whose scaling factor is on the ladder. Raises
+        ``NotOnLadderError`` for one that is not, so a ladder sketch never leaves the ladder,
+        and ``ValueError`` if a count would go below zero.
+        """
+        if isinstance(other, EulerSketch) and other.accuracy_level is None:
+            raise NotOnLadderError(
+                "a ladder sketch subtracts only sketches whose scaling factor is a power of "
+                f"two, got {other.scaling_factor}"
+            )
+        super().subtract(other)
 
     def __repr__(self) -> str:
         return f"{type(self).__name__}(accuracy_level={self.accuracy_level}, count={self.count})"

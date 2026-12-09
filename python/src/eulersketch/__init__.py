@@ -21,6 +21,14 @@ import os as _os
 import warnings as _warnings
 
 from ._errors import IncompatibleSketchesError, MalformedSketchError, NotOnLadderError
+from ._results import (
+    CountBounds,
+    MannWhitneyResult,
+    QuantileWithBounds,
+    RankBounds,
+    ThresholdTestResult,
+    ValueWithBounds,
+)
 from ._sketch import EulerSketch, LadderEulerSketch
 
 __version__ = "0.1.0.dev0"
@@ -57,9 +65,15 @@ if _os.environ.get("EULERSKETCH_PURE_PYTHON", "0") in ("", "0"):
 del _os, _warnings
 
 __all__ = [
+    "CountBounds",
     "EulerSketch",
     "IncompatibleSketchesError",
     "LadderEulerSketch",
     "MalformedSketchError",
+    "MannWhitneyResult",
     "NotOnLadderError",
+    "QuantileWithBounds",
+    "RankBounds",
+    "ThresholdTestResult",
+    "ValueWithBounds",
 ]
