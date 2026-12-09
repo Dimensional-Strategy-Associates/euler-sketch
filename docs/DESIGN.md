@@ -78,7 +78,7 @@ Each entry has the same shape: the decision, the problem, the evidence, the alte
 
 - **Decision:** counts are unsigned whole numbers, bit-packed in blocks of 16 with one width byte per block.
 - **Problem:** DDSketch's encodings store counts as doubles or varints, which dominates the size of a small sketch.
-- **Evidence:** benchmark: at level 5 and 10 million values over five smooth distributions, a sketch averaged 691 bytes, against 5,159 for DDSketch's protobuf encoding and 1,334 for its compact encoding ([size results](../benchmarks/RESULTS.md#size)). Design benchmark: plain varints took 1,050 bytes on the same data, and blocks of 8, 32, 64, 128 and 256 were all larger than blocks of 16.
+- **Evidence:** benchmark: at level 5 and 10 million values over five smooth distributions, a sketch averaged 691 bytes, against 5,159 for DDSketch's protobuf encoding and 1,334 for its compact encoding ([size results](../benchmarks/RESULTS.md#size)). Design benchmark: plain varints took 1,050 bytes where bit-packing took 704, and blocks of 8, 32, 64, 128 and 256 were all larger than blocks of 16.
 - **Alternatives:** doubles (8 bytes per bucket), varints, other block sizes.
 - **Status:** decided.
 

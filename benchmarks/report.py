@@ -456,7 +456,7 @@ def results_page(out):
             fh.write(plots.scatter("Rank-bound width at p50 by log-scale spread, level 5", "Scatter of each dataset's rank-bound width at the median (log scale) against the standard deviation of ln|x| (log scale). Width falls as log-scale spread grows; datasets with heavy ties sit above the trend.", points, "standard deviation of ln|x| (log scale)", "rank-bound width at p50 (log scale)", log_x=True, log_y=True))
         md.append("![Scatter of rank-bound width at the median against the standard deviation of ln|x|, both on log scales, one point per dataset at level 5. Width falls as the spread grows; the table above holds every number.](figures/rank_width_by_spread.svg)\n")
     md.append("### Four reference distributions at level 5 and 1M values\n")
-    md.append("These replace the preliminary table that the specification carried before this benchmark existed.\n")
+    md.append("The specification quotes this table under [Bounds, sums and subtraction](../docs/SPEC.md#bounds-sums-and-subtraction).\n")
     rows = []
     for d, label in (("lognormal_0_1", "Lognormal (σ = 1)"), ("exponential_100", "Exponential"), ("pareto_15", "Pareto (shape 1.5)"), ("integers_1_1000", "Whole numbers 1 to 1,000, uniform")):
         if d in quant:

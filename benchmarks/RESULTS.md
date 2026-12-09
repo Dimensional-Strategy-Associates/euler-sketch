@@ -278,7 +278,7 @@ What these datasets show:
 
 ### Four reference distributions at level 5 and 1M values
 
-These replace the preliminary table that the specification carried before this benchmark existed.
+The specification quotes this table under [Bounds, sums and subtraction](../docs/SPEC.md#bounds-sums-and-subtraction).
 
 | Distribution | p50 | p90 | p99 | p99.9 |
 | --- | --- | --- | --- | --- |

@@ -34,7 +34,7 @@ The normative definition of EulerSketch: the byte format, the math, the rules of
 
 ## Overview
 
-EulerSketch v1 stores a relative-error quantile sketch as integer bucket counts, bit-packed in blocks of 16, with each store laid out densely or sparsely, whichever is smaller. At 1% accuracy and 10M values a sketch averages about 704 bytes across five smooth distributions, 6.8× smaller than DDSketch's protobuf encoding (4,779 bytes).
+EulerSketch v1 stores a relative-error quantile sketch as integer bucket counts, bit-packed in blocks of 16, with each store laid out densely or sparsely, whichever is smaller. At 1% accuracy and 10M values a sketch averages about 691 bytes across five smooth distributions, 7.5× smaller than DDSketch's protobuf encoding (5,159 bytes) and 1.9× smaller than its compact encoding (1,334 bytes), as measured by the [public benchmark](../benchmarks/RESULTS.md#size).
 
 The sketch answers quantile queries such as the median with a guaranteed relative error on the returned value: at 1% accuracy, a reported median of 50 means the true median lies between about 49.5 and 50.5. It uses the same logarithmic bucket mapping as DDSketch, so its accuracy guarantee and exact mergeability carry over.
 
@@ -76,22 +76,22 @@ A quantile query walks the counts in index order until the running total reaches
 - **Merges are exact.** Sketches with the same m share bucket boundaries, so merging adds counts bucket by bucket and matches a sketch built from all the values at once. Because the result does not depend on the order in which values arrive or how the data is split, a large dataset can be sketched in parallel across a cluster and the partial sketches merged at the end.
 - **Signs and zero are handled separately.** Negative values go in a mirror store keyed on |v|, and zero gets its own count.
 
-EulerSketch keeps this mapping unchanged (see [Index mapping](#index-mapping)). What it changes serves two aims. First, several small storage savings add up: integer counts instead of doubles, bit-packing in blocks of 16, a dense or sparse layout per store and a header of only 3 bytes at common accuracies together make a sketch about 6.8× smaller than DDSketch's protobuf encoding. Second, the design favors general-purpose use and interoperability: a whole-number m, whose powers of two form a ladder of 16 accuracy levels (level 5, m = 16, is 1%), lets any two sketches on the ladder merge, and one byte format with one portable logarithm lets Spark, Trino and other big data engines read, write and merge each other's sketches identically.
+EulerSketch keeps this mapping unchanged (see [Index mapping](#index-mapping)). What it changes serves two aims. First, several small storage savings add up: integer counts instead of doubles, bit-packing in blocks of 16, a dense or sparse layout per store and a header of only 3 bytes at common accuracies together make a sketch about 7.5× smaller than DDSketch's protobuf encoding ([size results](../benchmarks/RESULTS.md#size)). Second, the design favors general-purpose use and interoperability: a whole-number m, whose powers of two form a ladder of 16 accuracy levels (level 5, m = 16, is 1%), lets any two sketches on the ladder merge, and one byte format with one portable logarithm lets Spark, Trino and other big data engines read, write and merge each other's sketches identically.
 
 ## Design decisions
 
-The measured choices below were tested in the [format benchmark](https://claude.ai/artifact/DwNDvRmbZbCe3m2i9tUw1D) against DDSketch's own encodings, using Datadog's sketches-go library, 9 distributions and sketches of 1K to 100M values. Throughout, EulerSketch sets reasonable constraints so it can optimize for real-world use. Several limits below, such as the cap on m and the 56-bit count limit, are practical choices, not mathematical ones.
+The sizes of the finished format, against DDSketch's own encodings, come from this repository's [public benchmark](../benchmarks/README.md), which anyone can rerun; its results are in [`benchmarks/RESULTS.md`](../benchmarks/RESULTS.md). The comparisons between encodings that were not adopted (varints, other block sizes, PFOR, a sparse-only or dense-only layout) and the timings come from the design benchmark run in November 2026 while the format was being chosen, using Datadog's sketches-go library, 9 distributions and sketches of 1K to 100M values. The public benchmark does not repeat those, and the table marks them "design benchmark". Throughout, EulerSketch sets reasonable constraints so it can optimize for real-world use. Several limits below, such as the cap on m and the 56-bit count limit, are practical choices, not mathematical ones.
 
 | Decision | v1 choice | Evidence |
 | --- | --- | --- |
 | Count type | Unsigned integers | Real Spark and Trino workloads almost always add values with weight 1. Doubles cost 8 bytes per bucket. |
-| Count encoding | Bit-packed in blocks of 16, one width byte per block | Smaller than varints and DDSketch's encodings at 1% accuracy for every size from 1K to 100M: 704 B at 10M values, against 1,050 B for varints and 1,286 B for DDSketch compact. |
-| Block size | 16 | Blocks of 8, 32, 64, 128 and 256 were all larger at 1%; 128 adds about 15%. |
-| Bucket layout | Dense or sparse per store, flagged in the header | Columns of small integers stay sparse at any size: sparse takes 39% of dense at 1% accuracy and 15% at 0.1%. Long-tailed integer data (Zipf) saves 12–19% at 1%; smooth distributions stay dense. The flag costs no extra bytes. |
-| Mapping parameter | A whole-number scaling factor m, stored as a varint (1 byte up to m = 127); buckets use s = 3.125 m | Whole-number factors let a sketch merge with any sketch whose factor divides its own, at the coarser accuracy. Storing the factor keeps Spark and Trino on identical bucket boundaries; computing it would cost only about 9 ns per load. The constant 3.125 is exact in binary and puts the 1% level at m = 16, so every power of two from 1 (about 16%) to 32,768 (0.0005%) is a useful level. As a varint, m takes 1 byte at every level from 16% to 0.25%, so the header is 3 bytes instead of 6: 9–13% smaller for sketches of 1 to 100 values, though zstd in Parquet already compresses the repeated header bytes away. |
+| Count encoding | Bit-packed in blocks of 16, one width byte per block | Smaller than DDSketch's encodings at 1% accuracy at every size from 10 to 100M values: 691 B at 10M values, against 1,334 B for DDSketch compact and 5,159 B for protobuf ([size results](../benchmarks/RESULTS.md#size)). Design benchmark: smaller than varints at every size from 1K to 100M, 704 B against 1,050 B at 10M values. |
+| Block size | 16 | Design benchmark: blocks of 8, 32, 64, 128 and 256 were all larger at 1%; 128 adds about 15%. |
+| Bucket layout | Dense or sparse per store, flagged in the header | Design benchmark: columns of small integers stay sparse at any size: sparse takes 39% of dense at 1% accuracy and 15% at 0.1%. Long-tailed integer data (Zipf) saves 12–19% at 1%; smooth distributions stay dense. The flag costs no extra bytes. |
+| Mapping parameter | A whole-number scaling factor m, stored as a varint (1 byte up to m = 127); buckets use s = 3.125 m | Whole-number factors let a sketch merge with any sketch whose factor divides its own, at the coarser accuracy. Storing the factor keeps Spark and Trino on identical bucket boundaries; computing it would cost only about 9 ns per load (design benchmark). The constant 3.125 is exact in binary and puts the 1% level at m = 16, so every power of two from 1 (about 16%) to 32,768 (0.0005%) is a useful level. As a varint, m takes 1 byte at every level from 16% to 0.25%, so the header is 3 bytes instead of 6: 9–13% smaller for sketches of 1 to 100 values, though zstd in Parquet already compresses the repeated header bytes away. |
 | Scaling factor cap | m from 1 to 32,768 (s up to 102,400, about 0.0005%) | A practical limit, not a mathematical one: the mapping works up to about m = 920,000 before indexes overflow 32 bits. Each level past the cap would need about half a million to a million buckets per decade of values, more than exact methods cost, and few measurements carry six significant digits. Raising the cap later would make v1 readers reject the new sketches, so it is set once, here. |
 | Count limit | 2⁵⁶ − 1 per bucket, no escape | That is about 72 quadrillion values in one bucket. |
-| Outliers (PFOR) | Not in v1 | On average 0–6% smaller at 1% accuracy (most at small sizes) and about 3% at 0.1%; by distribution it ranged from 24% smaller (price points) to 14% larger (small integers), for a much larger spec. |
+| Outliers (PFOR) | Not in v1 | Design benchmark: on average 0–6% smaller at 1% accuracy (most at small sizes) and about 3% at 0.1%; by distribution it ranged from 24% smaller (price points) to 14% larger (small integers), for a much larger spec. |
 | Accuracy levels | Any whole m in the format; a general library class that takes m, plus a ladder class that takes an accuracy level L from 1 to 16, meaning m = 2^(L − 1) | The ladder guarantees that any two sketches merge, and a level from 1 to 16 is easier to choose and harder to get wrong than a power of two. The general class keeps other factors possible. See [Accuracy vocabulary](#accuracy-vocabulary). |
 | Numeric inputs | The library converts whole numbers and decimals to doubles itself: the exact value, rounded once to the nearest double, ties to even | Engines round large integers and decimals differently in their own casts, and a one-bit difference can move a value to the next bucket. One conversion, in the library, keeps every engine on the same bytes. |
 | Text form | Standard Base64 with padding, on one line | One form to copy a sketch between engines, languages and tickets. Every platform has Base64 built in, and it is a third shorter than hex. |
@@ -243,7 +243,7 @@ An encoder sizes both layouts of each store in one pass, writes the smaller one,
 6. Write the version byte, the flags, the scaling factor as a varint, then the zero count, the positive store and the negative store, as each is present.
 7. Fail with an error if any count, including the zero count, reaches 2⁵⁶.
 
-Sizing both layouts in one pass and writing only the smaller takes about 2.1 µs per sketch at 1% accuracy, against 5.7 µs for writing both and 0.8 µs for dense alone, and the bytes are identical. At 0.1% accuracy the figures are 21, 39 and 6.3 µs.
+In the design benchmark, sizing both layouts in one pass and writing only the smaller took about 2.1 µs per sketch at 1% accuracy, against 5.7 µs for writing both and 0.8 µs for dense alone, and the bytes are identical. At 0.1% accuracy the figures were 21, 39 and 6.3 µs. Timings of the released Rust port are in the [speed results](../benchmarks/RESULTS.md#speed).
 
 ## Decoding, merging and queries
 
@@ -399,14 +399,14 @@ Every library gains eight methods on its sketch class, with the same rules: rank
 
 **How wide the rank bounds are**
 
-The gap between the two rank bounds is the share of all values in one bucket. The figures below are preliminary, from a single simulation of 1,000,000 values at level 5 on 2026-12-08, and stand in for a proper benchmark that will replace them.
+The gap between the two rank bounds is the share of all values in one bucket. The figures below are from the public benchmark, at level 5 and 1,000,000 values ([rank results](../benchmarks/RESULTS.md#rank-error-and-rank-bound-width), which cover every dataset and level).
 
 | Distribution | p50 | p90 | p99 | p99.9 |
 | --- | --- | --- | --- | --- |
-| Lognormal (σ = 1) | 0.79% | 0.35% | 0.05% | 0.01% |
-| Exponential | 0.68% | 0.47% | 0.09% | 0.02% |
-| Pareto (shape 1.5) | 1.46% | 0.31% | 0.03% | 0.004% |
-| Whole numbers 1 to 1,000, uniform | 1.00% | 1.81% | 2.00% | 0.81% |
+| Lognormal (σ = 1) | 0.81% | 0.35% | 0.051% | 0.0081% |
+| Exponential | 0.69% | 0.46% | 0.0883% | 0.016% |
+| Pareto (shape 1.5) | 1.48% | 0.31% | 0.0289% | 0.0027% |
+| Whole numbers 1 to 1,000, uniform | 1.01% | 1.79% | 2.01% | 0.79% |
 
 Long-tailed data gets its tightest bounds at high quantiles. Data with no tail gets a gap near 2α at the top, where the buckets are widest. Each accuracy level up halves the gap, and a value repeated many times widens it, since the rank of a tied value is uncertain in the data itself.
 
@@ -550,7 +550,7 @@ These ten functions, and the twelve under [Bounds, percentiles and tests in SQL]
 - **PostgreSQL:** an extension built on the Rust core with pgrx, adding an `eulersketch` column type and the same twenty-two functions, for PostgreSQL 15 to 19. It is described in [`postgres/README.md`](../postgres/README.md), and three things follow from PostgreSQL itself. The type checks a sketch's bytes when text is read or a `bytea` is cast, and stores them in canonical form, so a malformed sketch fails there, before any function sees it, whatever the function's other arguments are; that is the one place where a NULL argument does not give NULL first. PostgreSQL can tell a constant level from a column, and rejects any level that is not a constant, but it looks when the first row of a group arrives, so a query over no rows is not an error; called as a window function it cannot tell, and checks the level row by row as Trino does. There is one `euler_sketch_agg` for each numeric type, and a `numeric` of any length goes to the Rust core as its digits. The aggregates have combine, serialize and deserialize functions, so parallel queries and partitioned tables merge partial sketches. Self-hosted Postgres can install it; managed services such as RDS and Cloud SQL allow only extensions on their approved lists.
 - **BigQuery (planned):** BigQuery runs no native code, but its JavaScript aggregate functions (initialState, aggregate, merge, finalize) can call WebAssembly. The Rust core compiles to WebAssembly and a JavaScript aggregate wraps it, over BYTES columns. WebAssembly's floating-point maths is exact IEEE 754, so it lands values in the same buckets as the JVM.
 - **Declared accuracy:** neither Spark nor Trino has a parameterized type for this, so the accuracy level is an argument when building and lives in each sketch's header as m. A table property or column comment can record the intended level. Every level's factor divides the next one's, so sketches built at any two levels merge, at the coarser level.
-- **Parquet and Iceberg:** the sketches go in an ordinary binary column. On a test table of 20,000 sketches averaging 199 bytes, page-level zstd shrank the sketch column by 12% at zstd compression levels 1 to 9, against 5% for Snappy and 6% for LZ4, and reads stayed fast with every codec. zstd at its default level is the recommended codec. Iceberg's Puffin statistics files could later carry this format as a registered blob type.
+- **Parquet and Iceberg:** the sketches go in an ordinary binary column. In the design benchmark, on a test table of 20,000 sketches averaging 199 bytes, page-level zstd shrank the sketch column by 12% at zstd compression levels 1 to 9, against 5% for Snappy and 6% for LZ4, and reads stayed fast with every codec. zstd at its default level is the recommended codec. Iceberg's Puffin statistics files could later carry this format as a registered blob type.
 
 ### Bounds, percentiles and tests in SQL
 
