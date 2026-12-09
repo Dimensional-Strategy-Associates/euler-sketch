@@ -39,6 +39,8 @@ import java.math.BigInteger;
 @AggregationFunction("euler_sketch_agg")
 @Description("Builds an EulerSketch quantile sketch from a numeric column at an accuracy level from 1 (about 16%) to 16 (about 0.0005%); the level is not the scaling factor m")
 public final class EulerSketchAggWithLevelFunction {
+  private static final String NAME = EulerSketchAggFunction.NAME;
+
   private EulerSketchAggWithLevelFunction() {}
 
   @InputFunction
@@ -47,7 +49,7 @@ public final class EulerSketchAggWithLevelFunction {
       @SqlType(StandardTypes.TINYINT) long value,
       @SqlNullable @BlockPosition @SqlType(StandardTypes.INTEGER) ValueBlock level,
       @BlockIndex int position) {
-    EulerSketchAggFunction.addLong(state, EulerSketchAggFunction.levelAt(level, position), value);
+    EulerSketchAggFunction.addLong(NAME, state, EulerSketchAggFunction.levelAt(NAME, level, position), value);
   }
 
   @InputFunction
@@ -56,7 +58,7 @@ public final class EulerSketchAggWithLevelFunction {
       @SqlType(StandardTypes.SMALLINT) long value,
       @SqlNullable @BlockPosition @SqlType(StandardTypes.INTEGER) ValueBlock level,
       @BlockIndex int position) {
-    EulerSketchAggFunction.addLong(state, EulerSketchAggFunction.levelAt(level, position), value);
+    EulerSketchAggFunction.addLong(NAME, state, EulerSketchAggFunction.levelAt(NAME, level, position), value);
   }
 
   @InputFunction
@@ -65,7 +67,7 @@ public final class EulerSketchAggWithLevelFunction {
       @SqlType(StandardTypes.INTEGER) long value,
       @SqlNullable @BlockPosition @SqlType(StandardTypes.INTEGER) ValueBlock level,
       @BlockIndex int position) {
-    EulerSketchAggFunction.addLong(state, EulerSketchAggFunction.levelAt(level, position), value);
+    EulerSketchAggFunction.addLong(NAME, state, EulerSketchAggFunction.levelAt(NAME, level, position), value);
   }
 
   @InputFunction
@@ -74,7 +76,7 @@ public final class EulerSketchAggWithLevelFunction {
       @SqlType(StandardTypes.BIGINT) long value,
       @SqlNullable @BlockPosition @SqlType(StandardTypes.INTEGER) ValueBlock level,
       @BlockIndex int position) {
-    EulerSketchAggFunction.addLong(state, EulerSketchAggFunction.levelAt(level, position), value);
+    EulerSketchAggFunction.addLong(NAME, state, EulerSketchAggFunction.levelAt(NAME, level, position), value);
   }
 
   @InputFunction
@@ -83,7 +85,7 @@ public final class EulerSketchAggWithLevelFunction {
       @SqlType(StandardTypes.REAL) long value,
       @SqlNullable @BlockPosition @SqlType(StandardTypes.INTEGER) ValueBlock level,
       @BlockIndex int position) {
-    EulerSketchAggFunction.addDouble(state, EulerSketchAggFunction.levelAt(level, position), EulerSketchAggFunction.realOf(value));
+    EulerSketchAggFunction.addDouble(NAME, state, EulerSketchAggFunction.levelAt(NAME, level, position), EulerSketchAggFunction.realOf(value));
   }
 
   @InputFunction
@@ -92,7 +94,7 @@ public final class EulerSketchAggWithLevelFunction {
       @SqlType(StandardTypes.DOUBLE) double value,
       @SqlNullable @BlockPosition @SqlType(StandardTypes.INTEGER) ValueBlock level,
       @BlockIndex int position) {
-    EulerSketchAggFunction.addDouble(state, EulerSketchAggFunction.levelAt(level, position), value);
+    EulerSketchAggFunction.addDouble(NAME, state, EulerSketchAggFunction.levelAt(NAME, level, position), value);
   }
 
   @InputFunction
@@ -103,7 +105,7 @@ public final class EulerSketchAggWithLevelFunction {
       @SqlType("decimal(p,s)") long value,
       @SqlNullable @BlockPosition @SqlType(StandardTypes.INTEGER) ValueBlock level,
       @BlockIndex int position) {
-    EulerSketchAggFunction.addDecimal(state, EulerSketchAggFunction.levelAt(level, position), BigInteger.valueOf(value), type);
+    EulerSketchAggFunction.addDecimal(NAME, state, EulerSketchAggFunction.levelAt(NAME, level, position), BigInteger.valueOf(value), type);
   }
 
   @InputFunction
@@ -114,7 +116,7 @@ public final class EulerSketchAggWithLevelFunction {
       @SqlType("decimal(p,s)") Int128 value,
       @SqlNullable @BlockPosition @SqlType(StandardTypes.INTEGER) ValueBlock level,
       @BlockIndex int position) {
-    EulerSketchAggFunction.addDecimal(state, EulerSketchAggFunction.levelAt(level, position), value.toBigInteger(), type);
+    EulerSketchAggFunction.addDecimal(NAME, state, EulerSketchAggFunction.levelAt(NAME, level, position), value.toBigInteger(), type);
   }
 
   @CombineFunction

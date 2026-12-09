@@ -4,7 +4,7 @@
 //! drift apart.
 
 use super::{format_bytes, format_double, is_canonical_integer, parse_bytes, parse_double, Json};
-use eulersketch::{convert, fdlibm, Error, EulerSketch, LadderEulerSketch};
+use eulersketch::{convert, fdlibm, Error, EulerSketch, LadderEulerSketch, ValueWithBounds};
 
 pub fn same_keys(actual: &[&str], expected: &[&str]) -> bool {
     actual.len() == expected.len() && expected.iter().all(|key| actual.contains(key))
@@ -83,6 +83,20 @@ pub fn finite(d: f64) -> Result<f64, String> {
     } else {
         Err("math vectors must be finite".into())
     }
+}
+
+fn double(d: f64) -> Json {
+    text(format_double(d))
+}
+
+fn with_bounds(result: Option<ValueWithBounds>) -> Json {
+    result.map_or(Json::Null, |r| {
+        object(&[
+            ("value", double(r.value)),
+            ("lower", double(r.lower)),
+            ("upper", double(r.upper)),
+        ])
+    })
 }
 
 pub fn merge(into: &EulerSketch, other: &EulerSketch) -> Result<Json, String> {
@@ -282,6 +296,153 @@ pub fn evaluate(case: &Json) -> Result<Json, String> {
         "exp" => {
             let y = fdlibm::exp(finite(parse_double(string(case, "x")?)?)?);
             Ok(object(&[("y", text(format_double(finite(y)?)))]))
+        }
+        "erfc" => {
+            let x = finite(parse_double(string(case, "x")?)?)?;
+            if x < 0.0 {
+                return Err("erfc vectors must not be negative".into());
+            }
+            Ok(object(&[(
+                "y",
+                text(format_double(finite(fdlibm::erfc(x))?)),
+            )]))
+        }
+        "rank_bounds" => {
+            let sketch = decode(string(case, "sketch")?)?;
+            let mut bounds = Vec::new();
+            for value in array(case, "values")? {
+                let x = parse_double(value.as_str().ok_or("a value must be a string")?)?;
+                match sketch.rank_bounds(x) {
+                    Ok(Some(r)) => bounds.push(object(&[
+                        ("lower", double(r.lower)),
+                        ("upper", double(r.upper)),
+                    ])),
+                    Ok(None) => bounds.push(Json::Null),
+                    Err(Error::InvalidValue) => return Ok(error("invalid_value")),
+                    Err(other) => return Err(format!("unexpected error: {other}")),
+                }
+            }
+            Ok(object(&[("bounds", Json::Array(bounds))]))
+        }
+        "count_between_bounds" => {
+            let sketch = decode(string(case, "sketch")?)?;
+            let mut counts = Vec::new();
+            for range in array(case, "ranges")? {
+                if !same_keys(&range.keys(), &["low", "high"]) {
+                    return Err("bad range object".into());
+                }
+                let low = parse_double(string(range, "low")?)?;
+                let high = parse_double(string(range, "high")?)?;
+                match sketch.count_between_bounds(low, high) {
+                    Ok(r) => counts.push(object(&[
+                        ("lower", text(r.lower.to_string())),
+                        ("upper", text(r.upper.to_string())),
+                    ])),
+                    Err(Error::InvalidValue) => return Ok(error("invalid_value")),
+                    Err(Error::InvalidRange(..)) => return Ok(error("invalid_range")),
+                    Err(other) => return Err(format!("unexpected error: {other}")),
+                }
+            }
+            Ok(object(&[("counts", Json::Array(counts))]))
+        }
+        "quantile_with_bounds" => {
+            let sketch = decode(string(case, "sketch")?)?;
+            let mut results = Vec::new();
+            for q in array(case, "quantiles")? {
+                let q = parse_double(q.as_str().ok_or("a quantile must be a string")?)?;
+                match sketch.quantile_with_bounds(q) {
+                    Ok(Some(r)) => {
+                        // The value must be the plain quantile, bit for bit.
+                        let plain = sketch.quantile(q).map_err(|e| e.to_string())?;
+                        if plain.map(f64::to_bits) != Some(r.value.to_bits()) {
+                            return Err("quantile_with_bounds disagrees with quantile".into());
+                        }
+                        results.push(object(&[
+                            ("value", double(r.value)),
+                            ("value_lower", double(r.value_lower)),
+                            ("value_upper", double(r.value_upper)),
+                            ("rank_lower", double(r.rank_lower)),
+                            ("rank_upper", double(r.rank_upper)),
+                        ]));
+                    }
+                    Ok(None) => results.push(Json::Null),
+                    Err(Error::InvalidQuantile(_)) => return Ok(error("invalid_quantile")),
+                    Err(other) => return Err(format!("unexpected error: {other}")),
+                }
+            }
+            Ok(object(&[("results", Json::Array(results))]))
+        }
+        "sum" => match decode(string(case, "sketch")?)?.sum() {
+            Ok(v) => Ok(object(&[("sum", v.map_or(Json::Null, double))])),
+            Err(Error::SumTooLarge) => Ok(error("sum_too_large")),
+            Err(other) => Err(format!("unexpected error: {other}")),
+        },
+        "mean" => Ok(object(&[(
+            "mean",
+            decode(string(case, "sketch")?)?
+                .mean()
+                .map_or(Json::Null, double),
+        )])),
+        "sum_with_bounds" => match decode(string(case, "sketch")?)?.sum_with_bounds() {
+            Ok(v) => Ok(object(&[("result", with_bounds(v))])),
+            Err(Error::SumTooLarge) => Ok(error("sum_too_large")),
+            Err(other) => Err(format!("unexpected error: {other}")),
+        },
+        "mean_with_bounds" => Ok(object(&[(
+            "result",
+            with_bounds(decode(string(case, "sketch")?)?.mean_with_bounds()),
+        )])),
+        "subtract" => {
+            let mut a = decode(string(case, "a")?)?;
+            let b = decode(string(case, "b")?)?;
+            let before = a.clone();
+            match a.subtract(&b) {
+                Ok(()) => Ok(object(&[("sketch", text(format_bytes(&a.encode())))])),
+                Err(e) if a != before => Err(format!("a failed subtract changed the sketch: {e}")),
+                Err(Error::IncompatibleFactors(..)) => Ok(error("incompatible_factors")),
+                Err(Error::NegativeCount) => Ok(error("negative_count")),
+                Err(Error::CountLimit) => Ok(error("count_limit")),
+                Err(other) => Err(format!("unexpected subtract error: {other}")),
+            }
+        }
+        "mann_whitney" => {
+            let a = decode(string(case, "a")?)?;
+            let b = decode(string(case, "b")?)?;
+            match a.mann_whitney(&b) {
+                Ok(Some(r)) => Ok(object(&[(
+                    "result",
+                    object(&[
+                        ("probability", double(r.probability)),
+                        ("probability_lower", double(r.probability_lower)),
+                        ("probability_upper", double(r.probability_upper)),
+                        ("p_value", r.p_value.map_or(Json::Null, double)),
+                    ]),
+                )])),
+                Ok(None) => Ok(object(&[("result", Json::Null)])),
+                Err(Error::IncompatibleFactors(..)) => Ok(error("incompatible_factors")),
+                Err(Error::CountLimit) => Ok(error("count_limit")),
+                Err(other) => Err(format!("unexpected error: {other}")),
+            }
+        }
+        "threshold_test" => {
+            let a = decode(string(case, "a")?)?;
+            let b = decode(string(case, "b")?)?;
+            let threshold = parse_double(string(case, "threshold")?)?;
+            match a.threshold_test(&b, threshold) {
+                Ok(Some(r)) => Ok(object(&[(
+                    "result",
+                    object(&[
+                        ("share_a", double(r.share_a)),
+                        ("share_b", double(r.share_b)),
+                        ("p_value", r.p_value.map_or(Json::Null, double)),
+                    ]),
+                )])),
+                Ok(None) => Ok(object(&[("result", Json::Null)])),
+                Err(Error::IncompatibleFactors(..)) => Ok(error("incompatible_factors")),
+                Err(Error::InvalidValue) => Ok(error("invalid_value")),
+                Err(Error::CountLimit) => Ok(error("count_limit")),
+                Err(other) => Err(format!("unexpected error: {other}")),
+            }
         }
         other => Err(format!("unknown op \"{other}\"")),
     }

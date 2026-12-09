@@ -35,7 +35,7 @@ final class SparkTestSession {
     for (Throwable t = failure; t != null; t = t.getCause()) {
       String message = String.valueOf(t.getMessage());
       java.util.regex.Matcher m =
-          java.util.regex.Pattern.compile("euler_sketch_\\w+[^\\n]*\\(([a-z_]+)\\)").matcher(message);
+          java.util.regex.Pattern.compile("euler_(?:sketch|approx)_\\w+[^\\n]*\\(([a-z_]+)\\)").matcher(message);
       if (m.find()) {
         return m.group(1);
       }

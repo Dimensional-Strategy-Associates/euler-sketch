@@ -47,6 +47,7 @@
 mod codec;
 pub mod convert;
 mod error;
+mod exact;
 pub mod fdlibm;
 mod ladder;
 mod sketch;
@@ -55,4 +56,7 @@ mod text;
 
 pub use error::{Error, MalformedReason};
 pub use ladder::LadderEulerSketch;
-pub use sketch::EulerSketch;
+pub use sketch::{
+    CountBounds, EulerSketch, MannWhitney, QuantileWithBounds, RankBounds, ThresholdTest,
+    ValueWithBounds,
+};

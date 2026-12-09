@@ -15,7 +15,9 @@
 //! sketch freely.
 
 use eulersketch::convert::{decimal_str_to_f64, i64_to_f64};
-use eulersketch::{fdlibm, Error, EulerSketch as Core, LadderEulerSketch as CoreLadder};
+use eulersketch::{
+    fdlibm, Error, EulerSketch as Core, LadderEulerSketch as CoreLadder, ValueWithBounds,
+};
 use pyo3::exceptions::{PyOverflowError, PyTypeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::sync::PyOnceLock;
@@ -65,11 +67,24 @@ fn raised(class: PyResult<&Bound<'_, PyType>>, argument: &str) -> PyErr {
 
 /// The Python error for a failure of the Rust port. The messages are the pure package's.
 fn port_error(py: Python<'_>, error: Error) -> PyErr {
+    port_error_while(py, error, "merge")
+}
+
+/// The Python error for a failure of the Rust port in an operation on two sketches, named by
+/// `verb` as the pure package's message names it: "merge", "subtract" or "compare".
+fn port_error_while(py: Python<'_>, error: Error, verb: &str) -> PyErr {
     match error {
         Error::CountLimit => PyOverflowError::new_err("a bucket count would reach 2^56"),
         Error::TotalOverflow => PyOverflowError::new_err("the total count would exceed 2^63 - 1"),
         Error::Malformed(reason) => malformed(py, reason.code()),
-        Error::IncompatibleFactors(..) => incompatible(py, &error.to_string()),
+        Error::IncompatibleFactors(a, b) => incompatible(
+            py,
+            &format!("cannot {verb} scaling factors {a} and {b}: neither divides the other"),
+        ),
+        Error::SumTooLarge => PyOverflowError::new_err("the sum is too large for a double"),
+        Error::NegativeCount => {
+            PyValueError::new_err("cannot subtract: a count would go below zero")
+        }
         Error::NotOnLadder(_) => not_on_ladder(py, &error.to_string()),
         other => PyValueError::new_err(other.to_string()),
     }
@@ -324,6 +339,42 @@ fn bytes_of(data: &Bound<'_, PyAny>) -> PyResult<Vec<u8>> {
     Ok(copied.as_bytes().to_vec())
 }
 
+// ------------------------------------------------------------------ results
+
+/// One of the pure package's result classes, called with its fields in order. Both
+/// implementations return the same named tuples.
+fn result_of<'py, A>(
+    py: Python<'py>,
+    cell: &'static PyOnceLock<Py<PyAny>>,
+    name: &str,
+    fields: A,
+) -> PyResult<Bound<'py, PyAny>>
+where
+    A: pyo3::call::PyCallArgs<'py>,
+{
+    standard(py, cell, "eulersketch._results", name)?.call1(fields)
+}
+
+fn value_with_bounds<'py>(
+    py: Python<'py>,
+    result: Option<ValueWithBounds>,
+) -> PyResult<Option<Bound<'py, PyAny>>> {
+    static CLASS: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
+    result
+        .map(|r| result_of(py, &CLASS, "ValueWithBounds", (r.value, r.lower, r.upper)))
+        .transpose()
+}
+
+/// The other sketch of a subtraction or a test, or the pure package's `TypeError`.
+fn other_sketch<'a, 'py>(
+    other: &'a Bound<'py, PyAny>,
+    refusal: &str,
+) -> PyResult<&'a Bound<'py, PyEulerSketch>> {
+    other
+        .cast::<PyEulerSketch>()
+        .map_err(|_| PyTypeError::new_err(format!("{refusal}, not {}", type_name(other))))
+}
+
 // ------------------------------------------------------------------ the two classes
 
 /// EulerSketch v1: a relative-error quantile sketch with exact merges and one canonical
@@ -576,6 +627,265 @@ impl PyEulerSketch {
             .map_err(|error| port_error(slf.py(), error))
     }
 
+    // -------------------------------------------------------------- bounds
+
+    /// The certain range that holds the rank of ``value``, the fraction of this sketch's
+    /// values at or below it, as a ``RankBounds(lower, upper)``. ``None`` for a sketch with no
+    /// values. Minus infinity gives 0 and 0, and plus infinity gives 1 and 1.
+    ///
+    /// The bounds are certain, but nothing is promised about how far apart they are: the gap
+    /// is the share of all values that fell in the value's own bucket.
+    ///
+    /// Raises ``ValueError`` if ``value`` is NaN, even for an empty sketch.
+    fn rank_bounds<'py>(
+        slf: &Bound<'py, Self>,
+        value: &Bound<'py, PyAny>,
+    ) -> PyResult<Option<Bound<'py, PyAny>>> {
+        static CLASS: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
+        let py = slf.py();
+        let x = real_number(value, "value")?;
+        if x.is_nan() {
+            return Err(PyValueError::new_err("value must not be NaN"));
+        }
+        let bounds = slf
+            .try_borrow()?
+            .inner
+            .rank_bounds(x)
+            .map_err(|error| port_error(py, error))?;
+        bounds
+            .map(|b| result_of(py, &CLASS, "RankBounds", (b.lower, b.upper)))
+            .transpose()
+    }
+
+    /// The certain range that holds the number of values v with ``low < v <= high``, as a
+    /// ``CountBounds(lower, upper)`` of whole numbers. Minus and plus infinity mean no limit on
+    /// that side. An empty sketch gives 0 and 0.
+    ///
+    /// Raises ``ValueError`` if a threshold is NaN or ``low`` is above ``high``.
+    fn count_between_bounds<'py>(
+        slf: &Bound<'py, Self>,
+        low: &Bound<'py, PyAny>,
+        high: &Bound<'py, PyAny>,
+    ) -> PyResult<Bound<'py, PyAny>> {
+        static CLASS: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
+        let py = slf.py();
+        let low = real_number(low, "low")?;
+        let high = real_number(high, "high")?;
+        if low.is_nan() || high.is_nan() {
+            return Err(PyValueError::new_err("low and high must not be NaN"));
+        }
+        if low > high {
+            return Err(PyValueError::new_err(format!(
+                "low must not be above high, got {} and {}",
+                repr_of(py, low),
+                repr_of(py, high)
+            )));
+        }
+        let bounds = slf
+            .try_borrow()?
+            .inner
+            .count_between_bounds(low, high)
+            .map_err(|error| port_error(py, error))?;
+        result_of(py, &CLASS, "CountBounds", (bounds.lower, bounds.upper))
+    }
+
+    /// The value at quantile q with the bounds on that value and on its rank, as a
+    /// ``QuantileWithBounds(value, value_lower, value_upper, rank_lower, rank_upper)``, or
+    /// ``None`` for a sketch with no values. The value is exactly what ``quantile`` returns.
+    ///
+    /// Raises ``ValueError`` if q is NaN or outside 0 to 1, even for an empty sketch.
+    fn quantile_with_bounds<'py>(
+        slf: &Bound<'py, Self>,
+        q: &Bound<'py, PyAny>,
+    ) -> PyResult<Option<Bound<'py, PyAny>>> {
+        static CLASS: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
+        let py = slf.py();
+        let q = checked_quantile(q)?;
+        let result = slf
+            .try_borrow()?
+            .inner
+            .quantile_with_bounds(q)
+            .map_err(|error| port_error(py, error))?;
+        result
+            .map(|r| {
+                let fields = (
+                    r.value,
+                    r.value_lower,
+                    r.value_upper,
+                    r.rank_lower,
+                    r.rank_upper,
+                );
+                result_of(py, &CLASS, "QuantileWithBounds", fields)
+            })
+            .transpose()
+    }
+
+    // -------------------------------------------------------------- sum and mean
+
+    /// The estimated sum of the values, or ``None`` for a sketch with no values: the exact
+    /// sum of every bucket's count times the value reported for that bucket, rounded once to
+    /// the nearest double. It is an estimate within the sketch's relative accuracy for values
+    /// of one sign, not an exact total.
+    ///
+    /// Raises ``OverflowError`` if the sum is too large for a double.
+    fn sum(slf: &Bound<'_, Self>) -> PyResult<Option<f64>> {
+        slf.try_borrow()?
+            .inner
+            .sum()
+            .map_err(|error| port_error(slf.py(), error))
+    }
+
+    /// The estimated mean of the values, or ``None`` for a sketch with no values: the exact
+    /// sum of ``sum`` divided by the count, rounded once to the nearest double. It never
+    /// overflows.
+    fn mean(slf: &Bound<'_, Self>) -> PyResult<Option<f64>> {
+        Ok(slf.try_borrow()?.inner.mean())
+    }
+
+    /// The estimated sum with a lower and an upper bound that always contain the true sum,
+    /// as a ``ValueWithBounds(value, lower, upper)``, or ``None`` for a sketch with no values.
+    ///
+    /// Raises ``OverflowError`` if the sum or a bound is too large for a double.
+    fn sum_with_bounds<'py>(slf: &Bound<'py, Self>) -> PyResult<Option<Bound<'py, PyAny>>> {
+        let py = slf.py();
+        let result = slf
+            .try_borrow()?
+            .inner
+            .sum_with_bounds()
+            .map_err(|error| port_error(py, error))?;
+        value_with_bounds(py, result)
+    }
+
+    /// The estimated mean with a lower and an upper bound that always contain the true
+    /// mean, as a ``ValueWithBounds(value, lower, upper)``, or ``None`` for a sketch with no
+    /// values.
+    fn mean_with_bounds<'py>(slf: &Bound<'py, Self>) -> PyResult<Option<Bound<'py, PyAny>>> {
+        let result = slf.try_borrow()?.inner.mean_with_bounds();
+        value_with_bounds(slf.py(), result)
+    }
+
+    // -------------------------------------------------------------- subtracting
+
+    /// Removes ``other``'s counts from this sketch, in place: the inverse of ``merge``.
+    /// ``other`` is not changed.
+    ///
+    /// One scaling factor must be a whole multiple of the other. The result keeps the coarser
+    /// (smaller) factor, so this sketch's factor drops when ``other`` is coarser.
+    ///
+    /// The sketch holds counts, not values, so this cannot tell whether ``other`` was ever
+    /// merged in: it succeeds whenever every count is large enough.
+    ///
+    /// Raises ``IncompatibleSketchesError`` if neither factor divides the other,
+    /// ``OverflowError`` if folding the finer sketch would take a count to 2^56, and
+    /// ``ValueError`` if a count would go below zero. On any error this sketch is left
+    /// unchanged.
+    fn subtract(slf: &Bound<'_, Self>, other: &Bound<'_, PyAny>) -> PyResult<()> {
+        let py = slf.py();
+        let other = other_sketch(other, "can only subtract another sketch")?;
+        let subtracted = if slf.is(other) {
+            // A sketch taken out of itself: nothing is left.
+            let same = slf.try_borrow()?.inner.clone();
+            slf.try_borrow_mut()?.inner.subtract(&same)
+        } else {
+            let other = other.try_borrow()?;
+            slf.try_borrow_mut()?.inner.subtract(&other.inner)
+        };
+        subtracted.map_err(|error| port_error_while(py, error, "subtract"))
+    }
+
+    // -------------------------------------------------------------- two-sample tests
+
+    /// The Mann-Whitney test of this sketch, A, against ``other``, B: whether A's values
+    /// tend to be larger. Returns a ``MannWhitneyResult(probability, probability_lower,
+    /// probability_upper, p_value)``, or ``None`` if either sketch has no values.
+    ///
+    /// ``probability`` is the share of pairs, one value from each sketch, in which A's value
+    /// is the larger, with a tie counted as half. A pair of values in one bucket counts as a
+    /// tie, and the two bounds are what the share would be if every tie went one way.
+    /// ``p_value`` is two-sided, and ``None`` when every value of both sketches is in one
+    /// bucket. The finer sketch is folded to the coarser factor first; neither is changed.
+    ///
+    /// Raises ``IncompatibleSketchesError`` if neither scaling factor divides the other, and
+    /// ``OverflowError`` if folding the finer sketch would take a count to 2^56.
+    fn mann_whitney<'py>(
+        slf: &Bound<'py, Self>,
+        other: &Bound<'py, PyAny>,
+    ) -> PyResult<Option<Bound<'py, PyAny>>> {
+        static CLASS: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
+        let py = slf.py();
+        let other = other_sketch(other, "can only compare with another sketch")?;
+        let result = slf
+            .try_borrow()?
+            .inner
+            .mann_whitney(&other.try_borrow()?.inner)
+            .map_err(|error| port_error_while(py, error, "compare"))?;
+        result
+            .map(|r| {
+                let fields = (
+                    r.probability,
+                    r.probability_lower,
+                    r.probability_upper,
+                    r.p_value,
+                );
+                result_of(py, &CLASS, "MannWhitneyResult", fields)
+            })
+            .transpose()
+    }
+
+    /// The threshold test of this sketch, A, against ``other``, B: whether the share of
+    /// values above ``threshold`` differs. Returns a ``ThresholdTestResult(share_a, share_b,
+    /// p_value)``, or ``None`` if either sketch has no values.
+    ///
+    /// The split is at the top of the threshold's bucket, so values in the threshold's own
+    /// bucket count as not above. ``p_value`` is two-sided, and ``None`` when every value of
+    /// both sketches is on one side of the split. The finer sketch is folded to the coarser
+    /// factor first; neither is changed.
+    ///
+    /// Raises ``IncompatibleSketchesError`` if neither scaling factor divides the other,
+    /// ``ValueError`` if ``threshold`` is NaN, and ``OverflowError`` if folding the finer
+    /// sketch would take a count to 2^56.
+    fn threshold_test<'py>(
+        slf: &Bound<'py, Self>,
+        other: &Bound<'py, PyAny>,
+        threshold: &Bound<'py, PyAny>,
+    ) -> PyResult<Option<Bound<'py, PyAny>>> {
+        static CLASS: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
+        let py = slf.py();
+        let other = other_sketch(other, "can only compare with another sketch")?;
+        // The factors are checked before the threshold is read, as the pure package does, and
+        // reading the threshold may run Python code, so no sketch is borrowed meanwhile.
+        let (a, b) = (
+            slf.try_borrow()?.inner.scaling_factor(),
+            other.try_borrow()?.inner.scaling_factor(),
+        );
+        if a % b != 0 && b % a != 0 {
+            return Err(port_error_while(
+                py,
+                Error::IncompatibleFactors(a, b),
+                "compare",
+            ));
+        }
+        let x = real_number(threshold, "threshold")?;
+        if x.is_nan() {
+            return Err(PyValueError::new_err("threshold must not be NaN"));
+        }
+        let result = slf
+            .try_borrow()?
+            .inner
+            .threshold_test(&other.try_borrow()?.inner, x)
+            .map_err(|error| port_error_while(py, error, "compare"))?;
+        result
+            .map(|r| {
+                result_of(
+                    py,
+                    &CLASS,
+                    "ThresholdTestResult",
+                    (r.share_a, r.share_b, r.p_value),
+                )
+            })
+            .transpose()
+    }
+
     // -------------------------------------------------------------- bytes and text
 
     /// This sketch in its canonical byte form: the same sketch always gives the same
@@ -799,6 +1109,29 @@ impl PyLadderEulerSketch {
         PyEulerSketch::merge(slf.as_super(), other)
     }
 
+    /// Removes ``other``'s counts from this sketch, in place: the inverse of ``merge``. The
+    /// result takes the coarser (lower) accuracy level. ``other`` is not changed.
+    ///
+    /// ``other`` may be any sketch whose scaling factor is on the ladder. Raises
+    /// ``NotOnLadderError`` for one that is not, so a ladder sketch never leaves the ladder,
+    /// ``OverflowError`` if folding the finer sketch would take a count to 2^56, and
+    /// ``ValueError`` if a count would go below zero.
+    fn subtract(slf: &Bound<'_, Self>, other: &Bound<'_, PyAny>) -> PyResult<()> {
+        if let Ok(sketch) = other.cast::<PyEulerSketch>() {
+            let m = sketch.try_borrow()?.inner.scaling_factor();
+            if !m.is_power_of_two() {
+                return Err(not_on_ladder(
+                    slf.py(),
+                    &format!(
+                        "a ladder sketch subtracts only sketches whose scaling factor is a \
+                         power of two, got {m}"
+                    ),
+                ));
+            }
+        }
+        PyEulerSketch::subtract(slf.as_super(), other)
+    }
+
     fn __repr__(slf: &Bound<'_, Self>) -> PyResult<String> {
         let sketch = slf.as_super().try_borrow()?;
         let level = match sketch.inner.accuracy_level() {
@@ -835,6 +1168,12 @@ fn _exp(x: f64) -> f64 {
     fdlibm::exp(x)
 }
 
+/// The Rust port's fdlibm ``erfc``, for the conformance suite's math vectors.
+#[pyfunction]
+fn _erfc(x: f64) -> f64 {
+    fdlibm::erfc(x)
+}
+
 /// The compiled implementation of the ``eulersketch`` package. Import ``eulersketch``, not
 /// this module: it uses these classes when this module is installed.
 #[pymodule]
@@ -845,5 +1184,6 @@ fn _eulersketch_native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(_to_double, module)?)?;
     module.add_function(wrap_pyfunction!(_log, module)?)?;
     module.add_function(wrap_pyfunction!(_exp, module)?)?;
+    module.add_function(wrap_pyfunction!(_erfc, module)?)?;
     Ok(())
 }

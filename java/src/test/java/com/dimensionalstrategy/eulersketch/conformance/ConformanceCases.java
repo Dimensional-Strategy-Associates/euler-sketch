@@ -40,6 +40,10 @@ final class ConformanceCases {
     c.convertCases();
     c.textCases();
     c.mathCases();
+    c.boundsCases();
+    c.sumCases();
+    c.subtractCases();
+    c.testCases();
     Map<String, String> out = new LinkedHashMap<>();
     for (Map.Entry<String, List<Map<String, Object>>> e : c.files.entrySet()) {
       Map<String, Object> envelope = new LinkedHashMap<>();
@@ -1046,5 +1050,534 @@ final class ConformanceCases {
       long k = lo + (long) (random.nextDouble() * (hi - lo));
       exp("spread-" + i, "i / s for bucket " + k + " at m = " + m, k / scale(m));
     }
+    erfcCases(random);
+  }
+
+  // ------------------------------------------------------------------ erfc in math.json
+
+  private void erfc(String name, String note, double x) {
+    add("math", "erfc-" + name, "erfc", note, null, "x", d(x));
+  }
+
+  private void erfcCases(Random random) {
+    erfc("zero", "erfc(0) is exactly 1", 0.0);
+    erfc("smallest-subnormal", "below 2^-56 the result is 1 - x", Double.MIN_VALUE);
+    erfc("2-pow-minus-57", "2^-57: still 1 - x", 0x1.0p-57);
+    erfc("2-pow-minus-56", "2^-56: the first argument past that branch", 0x1.0p-56);
+    erfc("quarter-next-down", "one ulp below 1/4, where the small-argument form changes",
+        Math.nextDown(0.25));
+    erfc("quarter", "1/4", 0.25);
+    erfc("0.84375-next-down", "one ulp below 0.84375, the end of the first interval",
+        Math.nextDown(0.84375));
+    erfc("0.84375", "0.84375", 0.84375);
+    erfc("one", "erfc(1)", 1.0);
+    erfc("1.25-next-down", "one ulp below 1.25, the end of the second interval", Math.nextDown(1.25));
+    erfc("1.25", "1.25", 1.25);
+    double third = Double.longBitsToDouble(0x4006DB6D00000000L);
+    erfc("1-over-0.35-next-down", "one ulp below the high-word boundary near 1/0.35",
+        Math.nextDown(third));
+    erfc("1-over-0.35", "the high-word boundary 0x4006DB6D near 1/0.35, about 2.857", third);
+    erfc("six", "6", 6.0);
+    erfc("27", "27: the result is subnormal", 27.0);
+    erfc("28-next-down", "one ulp below 28: the last argument with a result above 0",
+        Math.nextDown(28.0));
+    erfc("28", "28 and above give exactly 0", 28.0);
+    erfc("1e300", "a huge argument gives 0", 1e300);
+    erfc("largest", "the largest finite double gives 0", Double.MAX_VALUE);
+    erfc("z-1.96", "sqrt(1.96^2 / 2): a p-value of about 0.05", Math.sqrt(1.96 * 1.96 / 2.0));
+    erfc("low-word-all-ones", "an argument whose low word is all ones, which the method clears",
+        Double.longBitsToDouble(0x40100000FFFFFFFFL));
+    for (int i = 0; i < 60; i++) {
+      erfc("first-" + i, "below 0.84375", random.nextDouble() * 0.84375);
+    }
+    for (int i = 0; i < 40; i++) {
+      erfc("second-" + i, "from 0.84375 to 1.25", 0.84375 + random.nextDouble() * (1.25 - 0.84375));
+    }
+    for (int i = 0; i < 60; i++) {
+      erfc("third-" + i, "from 1.25 to 1/0.35", 1.25 + random.nextDouble() * (1 / 0.35 - 1.25));
+    }
+    for (int i = 0; i < 80; i++) {
+      erfc("fourth-" + i, "from 1/0.35 to 28", 1 / 0.35 + random.nextDouble() * (28 - 1 / 0.35));
+    }
+    for (int i = 0; i < 40; i++) {
+      erfc("tiny-" + i, "a small argument, 2^-70 to 2^-2",
+          Math.scalb(1.0 + random.nextDouble(), -70 + random.nextInt(68)));
+    }
+  }
+
+  // ------------------------------------------------------------------ random sketches
+
+  /** A sketch of random values of both signs, with zeros, repeats and large counts. */
+  private static String randomSketch(Random random, int m, int buckets, boolean oneSign) {
+    List<Object> vs = new ArrayList<>();
+    for (int i = 0; i < buckets; i++) {
+      int kind = random.nextInt(12);
+      double v;
+      if (kind == 0 && !oneSign) {
+        v = 0.0;
+      } else {
+        v = Math.exp(random.nextGaussian() * (kind < 3 ? 40.0 : 2.0));
+        if (!oneSign && kind % 3 == 1) {
+          v = -v;
+        }
+      }
+      long times = kind < 2 ? 1 + (random.nextLong() >>> (12 + random.nextInt(46))) : 1 + random.nextInt(9);
+      vs.add(rep(v, times));
+    }
+    return sk(m, vs.toArray());
+  }
+
+  // ------------------------------------------------------------------ bounds.json
+
+  private void rankBounds(String name, String note, String error, String sketch, double... xs) {
+    List<Object> values = new ArrayList<>();
+    for (double x : xs) {
+      values.add(d(x));
+    }
+    add("bounds", "rank-" + name, "rank_bounds", note, error, "sketch", sketch, "values", values);
+  }
+
+  private void countBetween(String name, String note, String error, String sketch, double... lowHigh) {
+    List<Object> ranges = new ArrayList<>();
+    for (int i = 0; i < lowHigh.length; i += 2) {
+      Map<String, Object> range = new LinkedHashMap<>();
+      range.put("low", d(lowHigh[i]));
+      range.put("high", d(lowHigh[i + 1]));
+      ranges.add(range);
+    }
+    add("bounds", "count-" + name, "count_between_bounds", note, error, "sketch", sketch, "ranges", ranges);
+  }
+
+  private void quantileBounds(String name, String note, String error, String sketch, double... qs) {
+    List<Object> quantiles = new ArrayList<>();
+    for (double q : qs) {
+      quantiles.add(d(q));
+    }
+    add("bounds", "quantile-" + name, "quantile_with_bounds", note, error,
+        "sketch", sketch, "quantiles", quantiles);
+  }
+
+  private void boundsCases() {
+    final double inf = Double.POSITIVE_INFINITY;
+    final double[] usual = {0.0, 0.1, 0.25, 0.5, 0.75, 0.9, 1.0};
+    String worked = sk(16, boxed(WORKED));
+    String thirds = sk(16, -5.0, 0.0, 7.0);
+    String small = sk(16, -3.0, -3.0, 0.0, 1.0, 2.0, 2.0, 3.0);
+    double t = zeroThreshold(16);
+
+    rankBounds("spec-worked-example",
+        "the worked example: -1.5, 0, 1.0 x3, 1.01, 1.03 x2, 1.05, 2.0. The rank of 1.0 is from 2/10 to 6/10, "
+            + "because 1.0 and 1.01 share bucket 0",
+        null, worked, -inf, -2.0, -1.5, -1.0, 0.0, 0.5, 1.0, 1.01, 1.02, 1.03, 1.05, 1.5, 2.0, 100.0, inf);
+    rankBounds("empty", "an empty sketch has no rank: NULL for every value, the infinities included",
+        null, sk(16), 1.0, 0.0, -inf, inf);
+    rankBounds("nan", "a NaN value is an error", "invalid_value", sk(16, 1.0), Double.NaN);
+    rankBounds("empty-nan", "a NaN value is an error even on an empty sketch", "invalid_value",
+        sk(16), Double.NaN);
+    rankBounds("rounds-outward",
+        "three values: 1/3 rounds down as a lower bound and up as an upper bound, and so does 2/3",
+        null, thirds, -5.0, 0.0, 7.0, -6.0, 1.0);
+    rankBounds("no-bucket-at-value", "a value whose bucket is empty has equal bounds", null,
+        small, -10.0, -2.0, 0.5, 1.5, 2.5, 10.0);
+    rankBounds("zero-threshold",
+        "at m=16 the zero count takes |x| up to t; one ulp further is the lowest bucket, which is empty here",
+        null, small, t, Math.nextUp(t), -t, -Math.nextUp(t), Double.MIN_VALUE, -Double.MIN_VALUE, -0.0);
+    rankBounds("bucket-edges", "the first double of buckets 1 and 2 at m=16, and the double below each",
+        null, sk(16, 1.0, flip(16, 1), flip(16, 2)),
+        Math.nextDown(flip(16, 1)), flip(16, 1), Math.nextDown(flip(16, 2)), flip(16, 2));
+    rankBounds("largest-doubles", "the largest finite doubles of both signs sit in the outermost buckets",
+        null, sk(16, spread()), Double.MAX_VALUE, -Double.MAX_VALUE, 1e308, -1e308, Double.MIN_NORMAL);
+    rankBounds("total-2-pow-63-minus-1", "the largest total: the quotients need more than 64 bits to round",
+        null, largestTotal(127), -1.0, 0.0, 1.0, 2.0, 0x1.0p63, 0x1.0p126, 0x1.0p127, inf);
+    rankBounds("large-counts", "counts of 2^40 and 3 x 2^40", null,
+        sk(16, rep(1.0, 1L << 40), rep(2.0, 3L << 40)), 0.5, 1.0, 1.5, 2.0, 3.0);
+    for (int m : LADDER) {
+      rankBounds("spread-m" + m, "the fixed spread at m = " + m, null, sk(m, spread()),
+          -1e300, -3.5, -0.5, 0.0, 1e-300, 0.001, 1.0, 2.0, 10.0, 123456.789, 1e300);
+    }
+    rankBounds("off-ladder-m21", "the fixed spread at m = 21", null, sk(21, spread()), -3.5, 0.0, 1.0, 10.0);
+
+    countBetween("small", "-3 x2, 0, 1, 2 x2, 3: counts of low < v <= high as certain ranges", null, small,
+        1.0, 3.0, 1.5, 2.5, -3.0, 0.5, 0.0, inf, -inf, 0.0, -inf, -3.0, -inf, inf, 10.0, 20.0, -10.0, -5.0);
+    countBetween("low-equals-high", "equal thresholds give 0 and 0, also for -0 and 0 and for an infinity",
+        null, small, 2.0, 2.0, -0.0, 0.0, 0.0, -0.0, inf, inf, -inf, -inf);
+    countBetween("same-bucket", "different thresholds in one bucket give 0 and that bucket's count", null,
+        small, 2.0, Math.nextUp(2.0), -0.0, Double.MIN_VALUE, -Double.MIN_VALUE, Double.MIN_VALUE,
+        Math.nextDown(-3.0), -3.0, 5.0, Math.nextUp(5.0));
+    countBetween("adjacent-buckets", "thresholds in neighbouring buckets: nothing is certain between them",
+        null, sk(16, 1.0, flip(16, 1), flip(16, 1), flip(16, 2)), 1.0, flip(16, 1), flip(16, 1), flip(16, 2));
+    countBetween("negative-to-positive", "a range across the zero count", null, worked,
+        -1.5, 1.0, -2.0, 2.0, -1.0, 1.04, -1.5, 0.0, 0.0, 2.0);
+    countBetween("empty", "an empty sketch gives 0 and 0", null, sk(16), 1.0, 2.0, -inf, inf, 3.0, 3.0);
+    countBetween("nan-low", "a NaN threshold is an error", "invalid_value", small, Double.NaN, 1.0);
+    countBetween("nan-high", "a NaN threshold is an error", "invalid_value", small, 1.0, Double.NaN);
+    countBetween("empty-nan", "a NaN threshold is an error even on an empty sketch", "invalid_value",
+        sk(16), Double.NaN, Double.NaN);
+    countBetween("low-above-high", "low above high is an error", "invalid_range", small, 2.0, 1.0);
+    countBetween("low-above-high-infinite", "+Infinity above -Infinity is an error", "invalid_range",
+        small, inf, -inf);
+    countBetween("empty-low-above-high", "low above high is an error even on an empty sketch",
+        "invalid_range", sk(16), 1.0, 0.0);
+    countBetween("total-2-pow-63-minus-1", "the largest total: the counts are exact 64-bit whole numbers",
+        null, largestTotal(127), -inf, inf, 0.0, inf, 1.0, 0x1.0p126, -1.0, 1.0, 0x1.0p63, inf);
+    for (int m : new int[] {1, 16, 21, 32768}) {
+      countBetween("spread-m" + m, "the fixed spread at m = " + m, null, sk(m, spread()),
+          -inf, 0.0, -3.5, 1.0, 0.0, 1.0, 1.0, 2.0, 0.001, 123456.789, 1e-300, 1e300, -1e308, 1e308);
+    }
+
+    quantileBounds("spec-worked-example",
+        "the worked example: each quantile with its bucket's value bounds and rank bounds", null,
+        worked, 0.0, 0.25, 0.5, 0.9, 1.0);
+    quantileBounds("empty", "no values: NULL for every quantile", null, sk(16), 0.0, 0.5, 1.0);
+    quantileBounds("q-nan", "q = NaN", "invalid_quantile", sk(16, 1.0), Double.NaN);
+    quantileBounds("q-above-1", "q = 1 + one ulp", "invalid_quantile", sk(16, 1.0), Math.nextUp(1.0));
+    quantileBounds("empty-q-negative", "an invalid q is an error even on an empty sketch",
+        "invalid_quantile", sk(16), -0.5);
+    quantileBounds("zero-count", "the zero count's value bounds are -t and t", null,
+        sk(16, 0.0, 0.0, 5.0, -5.0), 0.0, 0.4, 0.6, 1.0);
+    quantileBounds("negative-bucket", "a negative bucket's bounds are the positive bucket's, negated and swapped",
+        null, sk(16, -2.0, 2.0), 0.0, 1.0);
+    quantileBounds("total-above-2-pow-53-last-bucket",
+        "at q = 1 no running total exceeds the rank and the walk falls back to its last bucket, "
+            + "whose rank bounds end at exactly 1",
+        null, sk(16, rep(1.0, (1L << 54) + 2), 1000.0), 0.0, 0.5, 1.0);
+    quantileBounds("total-above-2-pow-53-zero-last", "the same fallback when the zero count is last",
+        null, sk(16, rep(-1.0, (1L << 54) + 2), 0.0), 1.0);
+    quantileBounds("total-above-2-pow-53-negative-last", "the same fallback inside the negative store",
+        null, sk(16, rep(-1000.0, (1L << 54) + 2), -1.0), 1.0);
+    quantileBounds("total-2-pow-63-minus-1", "the largest total", null, largestTotal(127), usual);
+    for (int m : LADDER) {
+      quantileBounds("extremes-m" + m,
+          "the outermost buckets at m = " + m + ": the upper bound of the top bucket is the largest finite "
+              + "double, and the lowest bucket starts just above t",
+          null, sk(m, Double.MAX_VALUE, -Double.MAX_VALUE, Math.nextUp(zeroThreshold(m)),
+              -Math.nextUp(zeroThreshold(m)), 0.0),
+          0.0, 0.25, 0.5, 0.75, 1.0);
+      quantileBounds("spread-m" + m, "the fixed spread at m = " + m, null, sk(m, spread()), usual);
+    }
+    quantileBounds("off-ladder-m21", "the fixed spread at m = 21", null, sk(21, spread()), usual);
+    Random random = new Random(2026_12_08L);
+    for (int i = 0; i < 12; i++) {
+      int m = i < 6 ? LADDER[random.nextInt(LADDER.length)] : 1 + random.nextInt(300);
+      String sketch = randomSketch(random, m, 5 + random.nextInt(40), false);
+      quantileBounds("random-" + i, "a random sketch at m = " + m, null, sketch, usual);
+      rankBounds("random-" + i, "a random sketch at m = " + m, null, sketch,
+          -1e10, -1.0, -0.1, 0.0, 0.1, 1.0, 7.5, 1e10);
+      countBetween("random-" + i, "a random sketch at m = " + m, null, sketch,
+          -inf, inf, -1.0, 1.0, 0.0, 10.0, -1e10, -0.5, 0.5, 0.6);
+    }
+  }
+
+  // ------------------------------------------------------------------ sum.json
+
+  /** Adds the four sum and mean cases for one sketch. */
+  private void sums(String name, String note, String sumError, String boundsError, String sketch) {
+    add("sum", "sum-" + name, "sum", note, sumError, "sketch", sketch);
+    add("sum", "mean-" + name, "mean", note, null, "sketch", sketch);
+    add("sum", "sum-with-bounds-" + name, "sum_with_bounds", note, boundsError, "sketch", sketch);
+    add("sum", "mean-with-bounds-" + name, "mean_with_bounds", note, null, "sketch", sketch);
+  }
+
+  private void sumCases() {
+    sums("spec-worked-example", "the worked example: true sum 7.62, mean 0.762", null, null,
+        sk(16, boxed(WORKED)));
+    sums("empty", "no values: NULL", null, null, sk(16));
+    sums("one-value", "a single 1.0: the estimate is c, about 1.01, alpha above the truth", null, null,
+        sk(16, 1.0));
+    sums("column-of-ones", "1,000 values of 1.0 at m=16 sum about 1% high: the bound is reached", null, null,
+        sk(16, rep(1.0, 1000)));
+    sums("only-zeros", "only zeros: the estimate is +0.0 and the bounds are -3t and 3t", null, null,
+        sk(16, 0.0, 0.0, 0.0));
+    sums("cancels-exactly", "5 and -5: the exact sum is zero, returned as +0.0, inside bounds of both signs",
+        null, null, sk(16, 5.0, -5.0));
+    sums("only-negative", "values of one negative sign", null, null, sk(16, -1.0, -2.5, -1000.0));
+    sums("mixed-signs", "positives and negatives that nearly cancel: wide bounds", null, null,
+        sk(16, 1000.0, -999.0, 3.0, -4.0, 0.0));
+    sums("one-third-mean", "three values of 1.0: the mean is the sum over 3, rounded once", null, null,
+        sk(16, 1.0, 1.0, 2.0));
+    sums("far-apart-magnitudes", "1e300 and 1e-300: the small value is lost only in the final rounding",
+        null, null, sk(16, 1e300, 1e-300, -1e-300, 1e-300));
+    sums("smallest-buckets", "values just above t: the sum is exact in units of 2^-1074", null, null,
+        sk(16, Math.nextUp(zeroThreshold(16)), Math.nextUp(zeroThreshold(16)), -Math.nextUp(zeroThreshold(16)),
+            Double.MIN_NORMAL * 3));
+    sums("largest-value-once", "one largest finite double: every result fits", null, null,
+        sk(16, Double.MAX_VALUE));
+    sums("too-large", "three of the largest finite double: the sum is an error, the mean is not",
+        "sum_too_large", "sum_too_large", sk(16, rep(Double.MAX_VALUE, 3)));
+    sums("too-large-negative", "the same, negative", "sum_too_large", "sum_too_large",
+        sk(16, rep(-Double.MAX_VALUE, 3)));
+    sums("huge-values-cancel", "the largest doubles of both signs cancel before any rounding, "
+            + "in the estimate and in both bounds",
+        null, null, sk(16, rep(Double.MAX_VALUE, 5), rep(-Double.MAX_VALUE, 5)));
+    int found = 0;
+    for (int m = 1; m <= 40 && found < 2; m++) {
+      String sketch = sk(m, rep(Double.MAX_VALUE / 2, 2));
+      Map<String, Object> probe = new LinkedHashMap<>();
+      probe.put("id", "(probe)");
+      probe.put("op", "sum");
+      probe.put("sketch", sketch);
+      Map<String, Object> bounds = new LinkedHashMap<>(probe);
+      bounds.put("op", "sum_with_bounds");
+      if (ConformanceRunner.evaluate(probe).get("error") == null
+          && ConformanceRunner.evaluate(bounds).get("error") != null) {
+        found++;
+        sums("bound-too-large-m" + m,
+            "two values of half the largest double at m = " + m + ": the sum fits, its upper bound does not",
+            null, "sum_too_large", sketch);
+      }
+    }
+    if (found == 0) {
+      throw new AssertionError("no sketch whose sum fits while its upper bound does not");
+    }
+    sums("total-2-pow-63-minus-1", "the largest total: counts of 2^56 - 1 times values up to 2^127", null, null,
+        largestTotal(127));
+    sums("large-counts", "counts of 2^40 and 3 x 2^40", null, null,
+        sk(16, rep(1.0, 1L << 40), rep(2.0, 3L << 40)));
+    for (int m : LADDER) {
+      sums("moderate-m" + m, "values of both signs at m = " + m, null, null,
+          sk(m, 1.0, 2.0, 10.0, 0.001, -3.5, 0.0, 123456.789, -0.5, 1.0, 1.0, 1e-300, -1e15));
+    }
+    sums("off-ladder-m21", "the same values at m = 21", null, null,
+        sk(21, 1.0, 2.0, 10.0, 0.001, -3.5, 0.0, 123456.789, -0.5, 1.0, 1.0, 1e-300, -1e15));
+    Random random = new Random(1_618_033L);
+    for (int i = 0; i < 40; i++) {
+      int m = i % 2 == 0 ? LADDER[random.nextInt(LADDER.length)] : 1 + random.nextInt(300);
+      boolean oneSign = i % 4 == 3;
+      sums("random-" + i, "a random sketch at m = " + m + (oneSign ? ", positive values only" : ""),
+          null, null, randomSketch(random, m, 3 + random.nextInt(60), oneSign));
+    }
+  }
+
+  // ------------------------------------------------------------------ subtract.json
+
+  private void subtract(String name, String note, String error, String a, String b) {
+    add("subtract", name, "subtract", note, error, "a", a, "b", b);
+  }
+
+  /** The merge of two sketches, for use as a subtraction's input. */
+  static String merged(String a, String b) {
+    Map<String, Object> c = new LinkedHashMap<>();
+    c.put("id", "(input)");
+    c.put("op", "merge");
+    c.put("a", a);
+    c.put("b", b);
+    return (String) ConformanceRunner.evaluate(c).get("sketch");
+  }
+
+  private void subtractCases() {
+    String worked = sk(16, boxed(WORKED));
+    String other = sk(16, 2.0, 3.0, 0.0, 0.0, -7.0, 1.0);
+
+    subtract("undoes-merge", "the worked example merged with six more values, minus those six, "
+        + "is the worked example", null, merged(worked, other), other);
+    subtract("undoes-merge-other-side", "the same merge minus the worked example", null,
+        merged(worked, other), worked);
+    subtract("from-itself", "a sketch minus itself is an empty sketch with its factor, not NULL", null,
+        worked, worked);
+    subtract("empty-from-full", "subtracting an empty sketch changes nothing", null, worked, sk(16));
+    subtract("empty-from-empty", "two empty sketches", null, sk(16), sk(16));
+    subtract("bucket-reaches-zero", "buckets that reach 0 are dropped: a dense store becomes sparse", null,
+        sk(16, flip(16, 1), flip(16, 2), flip(16, 3), flip(16, 4), flip(16, 5), flip(16, 60)),
+        sk(16, flip(16, 2), flip(16, 3), flip(16, 4)));
+    subtract("partial-counts", "counts go down without reaching 0", null,
+        sk(16, rep(1.0, 10), rep(2.0, 7), rep(0.0, 4), rep(-3.0, 5)),
+        sk(16, rep(1.0, 3), rep(2.0, 6), rep(0.0, 1), rep(-3.0, 4)));
+    subtract("only-zero-count", "only zero counts", null, sk(16, rep(0.0, 7)), sk(16, rep(0.0, 3)));
+    subtract("only-negative-store", "only the negative store changes", null,
+        sk(16, 1.0, -1.0, -2.0, -2.0), sk(16, -2.0));
+    subtract("large-counts", "counts near 2^56", null,
+        sk(16, rep(1.0, MAX_COUNT), rep(2.0, MAX_COUNT)), sk(16, rep(1.0, MAX_COUNT - 1), rep(2.0, 1)));
+    subtract("largest-total", "the largest total minus its zero count", null,
+        largestTotal(127), sk(16, rep(0.0, 127)));
+
+    // Folding.
+    subtract("fold-b-32-from-16", "b at m=32 is folded to m=16 before its counts come out", null,
+        merged(worked, sk(32, boxed(WORKED))), sk(32, boxed(WORKED)));
+    subtract("fold-a-64-minus-16", "a at m=64 is folded to m=16: the result has the coarser factor", null,
+        sk(64, 1.0, 1.01, 1.02, 1.03, 2.0, 0.5, -0.5), sk(16, 1.0, 0.5));
+    subtract("fold-a-empty-b", "an empty coarser b still drags the result down to its factor", null,
+        sk(64, 1.0, 1.01, 1.02, 1.03, 2.0, 0.5, -0.5), sk(4));
+    subtract("fold-empty-a", "an empty a at m=32 minus an empty b at m=16 is empty at m=16", null,
+        sk(32), sk(16));
+    subtract("fold-negative-indexes", "values below 1 fold with floor(j / 2), toward minus infinity", null,
+        merged(sk(16, 0.5, 0.25), sk(32, flip(32, -1), flip(32, -2), flip(32, -3), flip(32, -4))),
+        sk(32, flip(32, -1), flip(32, -2), flip(32, -3), flip(32, -4)));
+    subtract("fold-k7-off-ladder", "m=21 folds into m=3 with k = 7", null,
+        merged(sk(3, 1.0), sk(21, spread())), sk(21, spread()));
+    subtract("fold-32768-from-1", "the finest level comes out of the coarsest, k = 32768", null,
+        merged(sk(1, spread()), sk(32768, spread())), sk(32768, spread()));
+
+    // Errors.
+    subtract("error-count-too-small", "b has three in a bucket where a has two", "negative_count",
+        sk(16, 1.0, 1.0, 2.0), sk(16, 1.0, 1.0, 1.0));
+    subtract("error-bucket-absent", "b has a bucket a does not have", "negative_count",
+        sk(16, 1.0, 2.0), sk(16, 3.0));
+    subtract("error-zero-count", "b has more zeros than a", "negative_count",
+        sk(16, 0.0, 1.0), sk(16, 0.0, 0.0));
+    subtract("error-negative-store", "b has a negative value a does not have", "negative_count",
+        sk(16, 1.0, 2.0), sk(16, -1.0));
+    subtract("error-from-empty", "anything from an empty sketch", "negative_count", sk(16), sk(16, 1.0));
+    subtract("error-after-fold", "a at m=64 has the buckets of b at m=64, but not after b is built at m=16 "
+        + "from a different value in the folded bucket's neighbour", "negative_count",
+        sk(64, 1.0, 2.0), sk(16, 1.0, 1.1));
+    subtract("error-fold-count-limit", "a at m=2 has 2^55 in each of two buckets that fold into one at m=1: "
+        + "the fold follows the merge rule and fails", "count_limit",
+        sk(2, rep(1.0, 1L << 55), rep(1.2, 1L << 55)), sk(1, 1.0));
+    subtract("error-fold-count-limit-first", "the fold is checked before the counts: the same a, minus a b "
+        + "it does not contain", "count_limit",
+        sk(2, rep(1.0, 1L << 55), rep(1.2, 1L << 55)), sk(1, 0.0, 50.0));
+    subtract("error-fold-count-limit-b", "b is the one whose fold fails", "count_limit",
+        sk(1, 1.0), sk(2, rep(1.0, 1L << 55), rep(1.2, 1L << 55)));
+    subtract("error-factors-16-and-24", "neither factor divides the other", "incompatible_factors",
+        sk(16, 1.0, 1.5), sk(24, 1.0));
+    subtract("error-factors-empty", "two empty sketches still cannot be subtracted across 16 and 24",
+        "incompatible_factors", sk(16), sk(24));
+
+    Random random = new Random(27_182_818L);
+    for (int i = 0; i < 16; i++) {
+      int[] ms = i % 4 == 0 ? new int[] {16, 16} : i % 4 == 1 ? new int[] {64, 8} : i % 4 == 2
+          ? new int[] {4, 128} : new int[] {21, 3};
+      String a = randomSketch(random, ms[0], 3 + random.nextInt(40), false);
+      String b = randomSketch(random, ms[1], 3 + random.nextInt(40), false);
+      subtract("random-" + i, "a random merge at m = " + ms[0] + " and " + ms[1] + ", minus its second part",
+          null, merged(a, b), b);
+    }
+  }
+
+  // ------------------------------------------------------------------ tests.json
+
+  private void mannWhitney(String name, String note, String error, String a, String b) {
+    add("tests", "mann-whitney-" + name, "mann_whitney", note, error, "a", a, "b", b);
+  }
+
+  private void thresholdTest(String name, String note, String error, String a, String b, double threshold) {
+    add("tests", "threshold-" + name, "threshold_test", note, error, "a", a, "b", b,
+        "threshold", d(threshold));
+  }
+
+  private void testCases() {
+    final double inf = Double.POSITIVE_INFINITY;
+    String low = sk(16, 1.0, 2.0, 3.0);
+    String high = sk(16, 4.0, 5.0, 6.0);
+
+    mannWhitney("complete-separation", "A = 1, 2, 3 against B = 4, 5, 6: no A value is larger, "
+        + "z^2 = 27/7 and p is about 0.0495", null, low, high);
+    mannWhitney("complete-separation-swapped", "the same swapped: probability 1, the same p", null, high, low);
+    mannWhitney("ties", "A = 1, 2, 2 against B = 2, 3: two tied pairs of six, so the probability is "
+        + "1/6 between 0 and 2/6", null, sk(16, 1.0, 2.0, 2.0), sk(16, 2.0, 3.0));
+    mannWhitney("one-bucket", "every value of both sketches in one bucket: probability 0.5 between 0 and 1, "
+        + "and no p-value", null, sk(16, 5.0, 5.0), sk(16, 5.0, 5.0, 5.0));
+    mannWhitney("only-zeros", "the zero count is one position on the walk: no p-value", null,
+        sk(16, 0.0), sk(16, 0.0, 0.0));
+    mannWhitney("identical", "a sketch against itself: probability 0.5 and p exactly 1", null,
+        sk(16, boxed(WORKED)), sk(16, boxed(WORKED)));
+    mannWhitney("one-value-each", "one value each, in different buckets", null, sk(16, 1.0), sk(16, 2.0));
+    mannWhitney("signs-and-zero", "negatives, zeros and positives are ordered as the quantile walk orders them",
+        null, sk(16, -10.0, -1.0, 0.0, 1.0, 10.0, 10.0), sk(16, -100.0, -1.0, 0.0, 0.0, 5.0));
+    mannWhitney("empty-a", "an empty A: NULL", null, sk(16), low);
+    mannWhitney("empty-b", "an empty B: NULL", null, low, sk(16));
+    mannWhitney("empty-both", "both empty: NULL", null, sk(16), sk(16));
+    mannWhitney("empty-across-factors", "an empty sketch at another factor that divides: NULL", null,
+        sk(4), low);
+    mannWhitney("error-factors-16-and-24", "neither factor divides the other", "incompatible_factors",
+        low, sk(24, 1.0));
+    mannWhitney("error-factors-empty", "the factors are checked before emptiness", "incompatible_factors",
+        sk(16), sk(24));
+    mannWhitney("fold-64-against-4", "A at m=64 is folded to m=4 first: values that were apart now tie", null,
+        sk(64, 1.0, 1.05, 1.1, 1.2, 2.0, 3.0), sk(4, 1.0, 1.15, 2.5, 2.5));
+    mannWhitney("fold-4-against-64", "the same with B the finer sketch", null,
+        sk(4, 1.0, 1.15, 2.5, 2.5), sk(64, 1.0, 1.05, 1.1, 1.2, 2.0, 3.0));
+    mannWhitney("large-counts", "counts of 2^40: the products need more than 128 bits", null,
+        sk(16, rep(1.0, 1L << 40), rep(2.0, 3L << 40)), sk(16, rep(1.0, 3L << 40), rep(2.0, 1L << 40)));
+    mannWhitney("largest-totals", "two sketches of 2^63 - 128 values, one a bucket higher: p underflows to 0",
+        null, largestTotal(0), shiftedLargestTotal());
+    mannWhitney("tiny-difference-huge-n", "2^50 values each with a small shift in shares", null,
+        sk(16, rep(1.0, (1L << 49) + 1000), rep(2.0, (1L << 49) - 1000)),
+        sk(16, rep(1.0, 1L << 49), rep(2.0, 1L << 49)));
+
+    String full = sk(2, rep(1.0, 1L << 55), rep(1.2, 1L << 55));
+    mannWhitney("error-fold-count-limit", "A at m=2 has 2^55 in each of two buckets that fold into one at "
+        + "m=1: the fold follows the merge rule and fails", "count_limit", full, sk(1, 1.0));
+    mannWhitney("error-fold-count-limit-b", "the same with B the finer sketch", "count_limit", sk(1, 1.0), full);
+    mannWhitney("empty-before-fold", "emptiness is checked before the fold: NULL, not an error", null,
+        full, sk(1));
+
+    String a = sk(16, rep(1.0, 70), rep(10.0, 30));
+    String b = sk(16, rep(1.0, 110), rep(10.0, 90));
+    thresholdTest("error-fold-count-limit", "A at m=2 has 2^55 in each of two buckets that fold into one at "
+        + "m=1: the fold follows the merge rule and fails", "count_limit", full, sk(1, 1.0), 5.0);
+    thresholdTest("error-nan-before-fold", "a NaN threshold is checked before the fold", "invalid_value",
+        full, sk(1, 1.0), Double.NaN);
+    thresholdTest("empty-before-fold", "emptiness is checked before the fold: NULL, not an error", null,
+        full, sk(1), 5.0);
+    thresholdTest("two-shares", "30 of 100 against 90 of 200 above 5: z^2 = 6.25, p about 0.0124", null,
+        a, b, 5.0);
+    thresholdTest("two-shares-swapped", "the same swapped: the shares swap, p is the same", null, b, a, 5.0);
+    thresholdTest("threshold-in-a-bucket", "the split is at the top of the threshold's bucket: values in "
+        + "10's own bucket are not above 10, so nothing is above and there is no p-value", null, a, b, 10.0);
+    thresholdTest("all-above", "everything is above 0.5: shares of 1 and no p-value", null, a, b, 0.5);
+    thresholdTest("minus-infinity", "-Infinity: everything is above", null, a, b, -inf);
+    thresholdTest("plus-infinity", "+Infinity: nothing is above", null, a, b, inf);
+    thresholdTest("equal-shares", "a sketch against itself: z is 0 and p is exactly 1", null, a, a, 5.0);
+    thresholdTest("zero-threshold", "threshold 0: the zero count is not above, positives are", null,
+        sk(16, -1.0, 0.0, 0.0, 1.0, 2.0), sk(16, -2.0, -1.0, 0.0, 3.0), 0.0);
+    thresholdTest("negative-threshold", "threshold -1.5: its own negative bucket is not above", null,
+        sk(16, -3.0, -1.5, -1.0, 0.0, 2.0), sk(16, -2.0, -1.5, -1.5, 4.0), -1.5);
+    thresholdTest("thirds", "1 of 3 against 2 of 3: shares rounded to nearest", null,
+        sk(16, 1.0, 1.0, 9.0), sk(16, 1.0, 9.0, 9.0), 2.0);
+    thresholdTest("empty-a", "an empty A: NULL", null, sk(16), a, 5.0);
+    thresholdTest("empty-b", "an empty B: NULL", null, a, sk(16), 5.0);
+    thresholdTest("error-nan", "a NaN threshold is an error", "invalid_value", a, b, Double.NaN);
+    thresholdTest("error-nan-empty", "a NaN threshold is an error even when a sketch is empty",
+        "invalid_value", a, sk(16), Double.NaN);
+    thresholdTest("error-factors-16-and-24", "neither factor divides the other", "incompatible_factors",
+        a, sk(24, 1.0), 5.0);
+    thresholdTest("error-factors-empty", "the factors are checked before emptiness", "incompatible_factors",
+        sk(16), sk(24), 5.0);
+    thresholdTest("fold-64-against-4", "the threshold 1.1 is placed with m=4, where it shares a bucket "
+        + "with 1.2: the split is above both", null,
+        sk(64, 1.0, 1.05, 1.1, 1.2, 2.0, 3.0), sk(4, 1.0, 1.15, 2.5, 2.5), 1.1);
+    thresholdTest("fold-4-against-64", "the same with B the finer sketch", null,
+        sk(4, 1.0, 1.15, 2.5, 2.5), sk(64, 1.0, 1.05, 1.1, 1.2, 2.0, 3.0), 1.1);
+    thresholdTest("large-counts", "counts of 2^40", null,
+        sk(16, rep(1.0, 1L << 40), rep(2.0, 3L << 40)), sk(16, rep(1.0, 3L << 40), rep(2.0, 1L << 40)), 1.5);
+    thresholdTest("largest-totals", "two sketches of 2^63 - 128 values", null,
+        largestTotal(0), shiftedLargestTotal(), 0x1.0p63);
+    thresholdTest("tiny-difference-huge-n", "2^50 values each with a small shift in shares", null,
+        sk(16, rep(1.0, (1L << 49) + 1000), rep(2.0, (1L << 49) - 1000)),
+        sk(16, rep(1.0, 1L << 49), rep(2.0, 1L << 49)), 1.5);
+
+    Random random = new Random(314_159_265L);
+    for (int i = 0; i < 30; i++) {
+      int[] ms = i % 3 == 0 ? new int[] {16, 16} : i % 3 == 1 ? new int[] {64, 8} : new int[] {3, 21};
+      List<Object> va = new ArrayList<>();
+      List<Object> vb = new ArrayList<>();
+      int buckets = 2 + random.nextInt(30);
+      double shift = random.nextGaussian() * (i % 5 == 0 ? 0.01 : 0.3);
+      for (int j = 0; j < buckets; j++) {
+        long times = i % 2 == 0 ? 1 + random.nextInt(20) : 1 + (random.nextLong() >>> (20 + random.nextInt(40)));
+        double sign = random.nextInt(6) == 0 ? -1.0 : 1.0;
+        va.add(rep(sign * Math.exp(random.nextGaussian() + shift), times));
+        vb.add(rep(sign * Math.exp(random.nextGaussian()), 1 + times / 2 + random.nextInt(5)));
+      }
+      if (i % 4 == 0) {
+        va.add(rep(0.0, 3));
+        vb.add(rep(0.0, 2));
+      }
+      String sa = sk(ms[0], va.toArray());
+      String sb = sk(ms[1], vb.toArray());
+      mannWhitney("random-" + i, "random sketches at m = " + ms[0] + " and " + ms[1], null, sa, sb);
+      thresholdTest("random-" + i, "random sketches at m = " + ms[0] + " and " + ms[1], null, sa, sb,
+          i % 6 == 0 ? 0.0 : Math.exp(random.nextGaussian() * 0.7));
+    }
+  }
+
+  /** {@link #largestTotal} with every bucket one power of two higher. */
+  private static String shiftedLargestTotal() {
+    List<Object> vs = new ArrayList<>();
+    for (int i = 0; i < 128; i++) {
+      vs.add(rep(Math.scalb(1.0, i + 1), MAX_COUNT));
+    }
+    return sk(16, vs.toArray());
   }
 }

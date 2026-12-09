@@ -1,5 +1,8 @@
 use crate::error::Error;
-use crate::sketch::{accuracy_of, EulerSketch};
+use crate::sketch::{
+    accuracy_of, CountBounds, EulerSketch, MannWhitney, QuantileWithBounds, RankBounds,
+    ThresholdTest, ValueWithBounds,
+};
 
 /// An [`EulerSketch`] on the ladder of accuracy levels, the type most users want. It is created
 /// from an *accuracy level*, a whole number from 1 to 16, never from a scaling factor. Each
@@ -160,6 +163,70 @@ impl LadderEulerSketch {
     /// The values at several quantiles; see [`EulerSketch::quantiles`].
     pub fn quantiles(&self, qs: &[f64]) -> Result<Vec<Option<f64>>, Error> {
         self.inner.quantiles(qs)
+    }
+
+    /// The certain range that holds the rank of `value`; see [`EulerSketch::rank_bounds`].
+    pub fn rank_bounds(&self, value: f64) -> Result<Option<RankBounds>, Error> {
+        self.inner.rank_bounds(value)
+    }
+
+    /// The certain range that holds the number of values v with `low < v <= high`; see
+    /// [`EulerSketch::count_between_bounds`].
+    pub fn count_between_bounds(&self, low: f64, high: f64) -> Result<CountBounds, Error> {
+        self.inner.count_between_bounds(low, high)
+    }
+
+    /// The value at quantile q with the bounds on that value and on its rank; see
+    /// [`EulerSketch::quantile_with_bounds`].
+    pub fn quantile_with_bounds(&self, q: f64) -> Result<Option<QuantileWithBounds>, Error> {
+        self.inner.quantile_with_bounds(q)
+    }
+
+    /// The estimated sum of the values; see [`EulerSketch::sum`].
+    pub fn sum(&self) -> Result<Option<f64>, Error> {
+        self.inner.sum()
+    }
+
+    /// The estimated mean of the values; see [`EulerSketch::mean`].
+    pub fn mean(&self) -> Option<f64> {
+        self.inner.mean()
+    }
+
+    /// The estimated sum with bounds that always contain the true sum; see
+    /// [`EulerSketch::sum_with_bounds`].
+    pub fn sum_with_bounds(&self) -> Result<Option<ValueWithBounds>, Error> {
+        self.inner.sum_with_bounds()
+    }
+
+    /// The estimated mean with bounds that always contain the true mean; see
+    /// [`EulerSketch::mean_with_bounds`].
+    pub fn mean_with_bounds(&self) -> Option<ValueWithBounds> {
+        self.inner.mean_with_bounds()
+    }
+
+    /// Removes `other`'s counts from this sketch, the inverse of [`LadderEulerSketch::merge`].
+    /// The result takes the coarser (lower) accuracy level. `other` is not modified.
+    ///
+    /// Fails with [`Error::NegativeCount`], leaving this sketch unchanged, if a count would go
+    /// below zero.
+    pub fn subtract(&mut self, other: &LadderEulerSketch) -> Result<(), Error> {
+        self.inner.subtract(&other.inner)
+    }
+
+    /// The Mann-Whitney test of this sketch, A, against `other`, B; see
+    /// [`EulerSketch::mann_whitney`]. Any two ladder sketches can be compared.
+    pub fn mann_whitney(&self, other: &LadderEulerSketch) -> Result<Option<MannWhitney>, Error> {
+        self.inner.mann_whitney(&other.inner)
+    }
+
+    /// The threshold test of this sketch, A, against `other`, B; see
+    /// [`EulerSketch::threshold_test`]. Any two ladder sketches can be compared.
+    pub fn threshold_test(
+        &self,
+        other: &LadderEulerSketch,
+        threshold: f64,
+    ) -> Result<Option<ThresholdTest>, Error> {
+        self.inner.threshold_test(&other.inner, threshold)
     }
 
     /// Encodes this sketch in its canonical byte form.

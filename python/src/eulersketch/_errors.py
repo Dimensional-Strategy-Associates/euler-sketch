@@ -37,7 +37,8 @@ class MalformedSketchError(ValueError):
 
 
 class IncompatibleSketchesError(ValueError):
-    """A merge of two sketches where neither scaling factor is a whole multiple of the other."""
+    """A merge, a subtraction or a two-sample test of two sketches where neither scaling factor
+    is a whole multiple of the other."""
 
 
 class NotOnLadderError(ValueError):

@@ -39,7 +39,8 @@ case class EulerSketchAgg(
   override def nullable: Boolean = true
 
   override def checkInputDataTypes(): TypeCheckResult = child.dataType match {
-    case _: NumericType | NullType => EulerSketchAgg.checkAccuracyLevel(accuracyLevelExpression)
+    case _: NumericType | NullType =>
+      EulerSketchAgg.checkAccuracyLevel(EulerSketchAgg.Name, accuracyLevelExpression)
     case other =>
       TypeCheckFailure(
         s"${EulerSketchAgg.Name} takes a numeric value, got ${other.catalogString} (invalid_value_type)")
@@ -48,22 +49,8 @@ case class EulerSketchAgg(
   @transient private lazy val accuracyLevel: Int =
     accuracyLevelExpression.eval().asInstanceOf[Number].intValue()
 
-  /**
-   * Adds one non-NULL value through the core's typed adds. Whole numbers and decimals are
-   * converted to doubles by the library itself, never by a Spark cast (see "Numeric inputs" in
-   * docs/SPEC.md); a float widens to a double exactly.
-   */
-  @transient private lazy val add: (LadderEulerSketch, Any) => Unit = child.dataType match {
-    case ByteType => (s, v) => s.addLong(v.asInstanceOf[Byte].toLong)
-    case ShortType => (s, v) => s.addLong(v.asInstanceOf[Short].toLong)
-    case IntegerType => (s, v) => s.addLong(v.asInstanceOf[Int].toLong)
-    case LongType => (s, v) => s.addLong(v.asInstanceOf[Long])
-    case FloatType => (s, v) => s.add(v.asInstanceOf[Float].toDouble)
-    case DoubleType => (s, v) => s.add(v.asInstanceOf[Double])
-    case _: DecimalType => (s, v) => s.addDecimal(v.asInstanceOf[Decimal].toJavaBigDecimal)
-    // A column of nothing but NULL: there is never a value to add.
-    case _ => (_, _) => ()
-  }
+  @transient private lazy val add: (LadderEulerSketch, Any) => Unit =
+    EulerSketchAgg.adder(child.dataType)
 
   override def createAggregationBuffer(): LadderEulerSketch =
     LadderEulerSketch.ofAccuracyLevel(accuracyLevel)
@@ -102,11 +89,28 @@ case class EulerSketchAgg(
 object EulerSketchAgg {
   val Name = "euler_sketch_agg"
 
+  /**
+   * Adds one non-NULL value through the core's typed adds. Whole numbers and decimals are
+   * converted to doubles by the library itself, never by a Spark cast (see "Numeric inputs" in
+   * docs/SPEC.md); a float widens to a double exactly.
+   */
+  private[spark] def adder(dataType: DataType): (LadderEulerSketch, Any) => Unit = dataType match {
+    case ByteType => (s, v) => s.addLong(v.asInstanceOf[Byte].toLong)
+    case ShortType => (s, v) => s.addLong(v.asInstanceOf[Short].toLong)
+    case IntegerType => (s, v) => s.addLong(v.asInstanceOf[Int].toLong)
+    case LongType => (s, v) => s.addLong(v.asInstanceOf[Long])
+    case FloatType => (s, v) => s.add(v.asInstanceOf[Float].toDouble)
+    case DoubleType => (s, v) => s.add(v.asInstanceOf[Double])
+    case _: DecimalType => (s, v) => s.addDecimal(v.asInstanceOf[Decimal].toJavaBigDecimal)
+    // A column of nothing but NULL: there is never a value to add.
+    case _ => (_, _) => ()
+  }
+
   /** The level must be a constant whole number from 1 to 16; anything else fails the query. */
-  private def checkAccuracyLevel(level: Expression): TypeCheckResult = {
+  private[spark] def checkAccuracyLevel(name: String, level: Expression): TypeCheckResult = {
     def fail(problem: String) =
       TypeCheckFailure(
-        s"$Name: accuracy_level must be a constant whole number from 1 to 16, $problem. " +
+        s"$name: accuracy_level must be a constant whole number from 1 to 16, $problem. " +
           "It is an accuracy level, not a scaling factor: level 5 is about 1% and level 16 " +
           "about 0.0005% (invalid_accuracy_level)")
     if (!level.foldable) {

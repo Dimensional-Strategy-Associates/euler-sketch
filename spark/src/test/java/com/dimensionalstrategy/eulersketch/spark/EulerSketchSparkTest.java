@@ -58,17 +58,21 @@ class EulerSketchSparkTest {
   // ------------------------------------------------------------------ registration
 
   @Test
-  void theExtensionAddsAllTenFunctions() {
+  void theExtensionAddsEveryFunction() {
     List<String> expected = Arrays.asList(
         "euler_sketch_agg", "euler_sketch_merge_agg", "euler_sketch_merge", "euler_sketch_quantile",
         "euler_sketch_quantiles", "euler_sketch_count", "euler_sketch_accuracy",
-        "euler_sketch_accuracy_level", "euler_sketch_to_text", "euler_sketch_from_text");
+        "euler_sketch_accuracy_level", "euler_sketch_to_text", "euler_sketch_from_text",
+        "euler_approx_percentile", "euler_approx_percentiles", "euler_sketch_rank_bounds",
+        "euler_sketch_count_between_bounds", "euler_sketch_quantile_with_bounds", "euler_sketch_sum",
+        "euler_sketch_mean", "euler_sketch_sum_with_bounds", "euler_sketch_mean_with_bounds",
+        "euler_sketch_subtract", "euler_sketch_ab_mann_whitney", "euler_sketch_ab_threshold_test");
     assertEquals(expected, scala.collection.JavaConverters.seqAsJavaList(EulerSketchFunctions.names()));
     List<String> shown = new ArrayList<>();
-    for (Row r : spark.sql("SHOW FUNCTIONS LIKE 'euler_sketch_*'").collectAsList()) {
+    for (Row r : spark.sql("SHOW FUNCTIONS LIKE 'euler_*'").collectAsList()) {
       shown.add(r.getString(0));
     }
-    assertEquals(10, shown.size(), shown.toString());
+    assertEquals(22, shown.size(), shown.toString());
     assertTrue(shown.containsAll(expected), shown.toString());
   }
 
@@ -404,5 +408,136 @@ class EulerSketchSparkTest {
         .collectAsList().get(0);
     assertEquals(20L, merged.getLong(0));
     assertFalse(sketches.isEmpty());
+  }
+
+  // ------------------------------------------------------------------ the functions added for 0.1.0
+
+  @Test
+  void percentilesInOneCallMatchTheSketchFunctions() {
+    // Several groups over several partitions, an integer column, and a level.
+    spark.range(0, 5000).selectExpr("id % 7 AS g", "CAST(id * id % 1009 AS INT) AS v")
+        .repartition(5).createOrReplaceTempView("percentile_rows");
+    List<Row> rows = spark.sql(
+        "SELECT g, euler_approx_percentile(v, 0.5) AS one, "
+            + "euler_sketch_quantile(euler_sketch_agg(v), 0.5) AS one_wanted, "
+            + "euler_approx_percentiles(v, array(0.1, 0.5, 0.99), 9) AS many, "
+            + "euler_sketch_quantiles(euler_sketch_agg(v, 9), array(0.1D, 0.5D, 0.99D)) AS many_wanted, "
+            + "euler_approx_percentile(v, 1) AS top, euler_approx_percentile(v, 0.25BD, 3S) AS typed "
+            + "FROM percentile_rows GROUP BY g").collectAsList();
+    assertEquals(7, rows.size());
+    for (Row r : rows) {
+      assertEquals(r.getDouble(2), r.getDouble(1), r.toString());
+      assertEquals(r.getList(4), r.getList(3), r.toString());
+      assertTrue(r.getDouble(5) >= r.getDouble(1), r.toString());
+      assertTrue(!r.isNullAt(6), r.toString());
+    }
+    // As a window function, and with nothing to count.
+    Row windowed = one("SELECT euler_approx_percentile(v, 0.5) OVER () FROM percentile_rows LIMIT 1");
+    assertTrue(!windowed.isNullAt(0));
+    assertTrue(one("SELECT euler_approx_percentiles(v, array(0.5)) FROM percentile_rows WHERE g > 99")
+        .isNullAt(0));
+  }
+
+  @Test
+  void percentileMistakesAreReportedBeforeTheQueryRuns() {
+    String values = "FROM " + WORKED_VALUES + " AS t(v)";
+    assertEquals("invalid_quantile", failureCode("SELECT euler_approx_percentile(v, 50) " + values));
+    assertEquals("invalid_quantile", failureCode("SELECT euler_approx_percentile(v, v) " + values));
+    assertEquals("invalid_quantile", failureCode("SELECT euler_approx_percentile(v, '0.5') " + values));
+    assertEquals("invalid_quantile", failureCode("SELECT euler_approx_percentile(v, array(0.5)) " + values));
+    assertEquals("invalid_quantile", failureCode("SELECT euler_approx_percentiles(v, 0.5) " + values));
+    assertEquals("invalid_quantile",
+        failureCode("SELECT euler_approx_percentiles(v, array(0.5, 2)) " + values));
+    assertEquals("invalid_accuracy_level",
+        failureCode("SELECT euler_approx_percentile(v, 0.5, 17) " + values));
+    assertEquals("invalid_value_type",
+        failureCode("SELECT euler_approx_percentile(CAST(v AS STRING), 0.5) " + values));
+    assertEquals("wrong_argument_count", failureCode("SELECT euler_approx_percentile(v) " + values));
+    assertEquals("wrong_argument_count",
+        failureCode("SELECT euler_sketch_count_between_bounds(euler_sketch_agg(v), 1) " + values));
+    // The checks do not need a row.
+    assertEquals("invalid_quantile",
+        failureCode("SELECT euler_approx_percentile(v, 1.5) " + values + " WHERE v > 100"));
+  }
+
+  @Test
+  void resultsWithSeveralFieldsAreStructsWithTheSpecsNames() {
+    spark.sql("SELECT euler_sketch_agg(v) AS s, euler_sketch_agg(v + 1) AS t FROM " + WORKED_VALUES + " AS t(v)")
+        .createOrReplaceTempView("two_sketches");
+    Row r = one(
+        "SELECT euler_sketch_rank_bounds(s, 1.03).lower, euler_sketch_rank_bounds(s, 1.03).upper, "
+            + "euler_sketch_count_between_bounds(s, NULL, 1.02).upper, "
+            + "euler_sketch_quantile_with_bounds(s, 0.5).value, euler_sketch_quantile(s, 0.5), "
+            + "euler_sketch_quantile_with_bounds(s, 0.5).value_lower <= 1.01, "
+            + "euler_sketch_quantile_with_bounds(s, 0.5).rank_upper, "
+            + "euler_sketch_sum_with_bounds(s).value = euler_sketch_sum(s), "
+            + "euler_sketch_mean_with_bounds(s).lower <= euler_sketch_mean(s), "
+            + "euler_sketch_ab_mann_whitney(s, t).p_value BETWEEN 0 AND 1, "
+            + "euler_sketch_ab_threshold_test(s, t, 1.5).share_b, "
+            + "euler_sketch_to_text(euler_sketch_subtract(euler_sketch_merge(s, t), t)) "
+            + "= euler_sketch_to_text(s) "
+            + "FROM two_sketches");
+    assertEquals(0.6, r.getDouble(0), 1e-12);
+    assertEquals(0.8, r.getDouble(1), 1e-12);
+    assertEquals(6L, r.getLong(2));
+    assertEquals(r.getDouble(4), r.getDouble(3));
+    assertTrue(r.getBoolean(5));
+    assertTrue(r.getDouble(6) > 0.5);
+    assertTrue(r.getBoolean(7));
+    assertTrue(r.getBoolean(8));
+    assertTrue(r.getBoolean(9));
+    assertEquals(0.8, r.getDouble(10));
+    assertTrue(r.getBoolean(11));
+
+    assertEquals("struct<lower:double,upper:double>",
+        spark.sql("SELECT euler_sketch_rank_bounds(s, 1) AS r FROM two_sketches").schema().apply("r")
+            .dataType().catalogString());
+    assertEquals("struct<lower:bigint,upper:bigint>",
+        spark.sql("SELECT euler_sketch_count_between_bounds(s, 1, 2) AS r FROM two_sketches").schema()
+            .apply("r").dataType().catalogString());
+    assertEquals("negative_count", failureCode("SELECT euler_sketch_subtract(s, t) FROM two_sketches"));
+    assertEquals("invalid_range",
+        failureCode("SELECT euler_sketch_count_between_bounds(s, 2, 1) FROM two_sketches"));
+    assertEquals("invalid_value",
+        failureCode("SELECT euler_sketch_rank_bounds(s, double('NaN')) FROM two_sketches"));
+  }
+
+  @Test
+  void theAddedDataFrameFunctionsMatchSql() {
+    Dataset<Row> values = spark.sql("SELECT col1 AS v FROM " + WORKED_VALUES);
+    org.apache.spark.sql.Column v = org.apache.spark.sql.functions.col("v");
+    Row direct = values.agg(
+        functions.euler_approx_percentile(v, 0.5),
+        functions.euler_approx_percentile(v, 0.5, 9),
+        functions.euler_approx_percentiles(v, new double[] {0.0, 1.0}),
+        functions.euler_approx_percentiles(v, new double[] {0.5}, 9)).collectAsList().get(0);
+    assertEquals(0x1.028f56915c8b3p0, direct.getDouble(0));
+    assertTrue(Math.abs(direct.getDouble(1) - 1.0) < 0.001);
+    assertEquals(Arrays.asList(-0x1.81b9df7eeaed8p0, 0x1.fe5d9bc37e8dp0), direct.getList(2));
+    assertEquals(Arrays.asList(direct.getDouble(1)), direct.getList(3));
+
+    Dataset<Row> sketches = values.agg(functions.euler_sketch_agg(v).as("s"));
+    org.apache.spark.sql.Column s = org.apache.spark.sql.functions.col("s");
+    Row r = sketches.select(
+        functions.euler_sketch_rank_bounds(s, 1.03).getField("upper"),
+        functions.euler_sketch_count_between_bounds(s, org.apache.spark.sql.functions.lit(null),
+            org.apache.spark.sql.functions.lit(1.02)).getField("upper"),
+        functions.euler_sketch_quantile_with_bounds(s, 0.5).getField("value"),
+        functions.euler_sketch_sum(s),
+        functions.euler_sketch_mean(s),
+        functions.euler_sketch_sum_with_bounds(s).getField("value"),
+        functions.euler_sketch_mean_with_bounds(s).getField("value"),
+        functions.euler_sketch_count(functions.euler_sketch_subtract(s, s)),
+        functions.euler_sketch_ab_mann_whitney(s, s).getField("p_value"),
+        functions.euler_sketch_ab_threshold_test(s, s, 1.02).getField("p_value"))
+        .collectAsList().get(0);
+    assertEquals(0.8, r.getDouble(0), 1e-12);
+    assertEquals(6L, r.getLong(1));
+    assertEquals(0x1.028f56915c8b3p0, r.getDouble(2));
+    assertEquals(r.getDouble(3), r.getDouble(5));
+    assertEquals(r.getDouble(4), r.getDouble(6));
+    assertEquals(0L, r.getLong(7));
+    assertEquals(1.0, r.getDouble(8));
+    assertEquals(1.0, r.getDouble(9));
   }
 }

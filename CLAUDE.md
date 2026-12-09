@@ -30,6 +30,9 @@ Never let an API accept a level and a scaling factor in the same position, and n
 ## Rules that are easy to get wrong
 
 - Use fdlibm 5.3's `log` and `exp` everywhere: `StrictMath.log` and `StrictMath.exp` in Java, a line-for-line port in other languages. Never use the platform math library, fast-math or fused multiply-add.
+- The p-values of the two-sample tests use fdlibm 5.3's `erfc`, ported line for line in every language, Java included (`Erfc`), because Java has no `StrictMath.erfc`.
+- Sums, means, bounds and test statistics are formed as exact whole-number arithmetic and rounded once: an estimate to nearest, a lower bound toward −∞, an upper bound toward +∞. Never accumulate them in doubles. A result that rounds to zero is +0.0.
+- Subtraction and the two-sample tests check in one order in every port: the factors, then a NaN threshold, then emptiness, then the fold (which can fail with the count limit), then the counts. The conformance cases pin it.
 - Compute v̂(i) as `exp(i / s) * c`, with `c = (2.0 * gamma) / (gamma + 1.0)` computed once per sketch. Do not use `pow` or bucket-edge comparisons.
 - The scaling factor `m` is stored as a varint and must be 1 to 32,768; buckets use `s = m * 3.125`.
 - Writers produce only canonical bytes: shortest varints, exact block widths, sparse only when strictly smaller than dense.
@@ -51,20 +54,20 @@ Never let an API accept a level and a scaling factor in the same position, and n
   - `python3 trino/check_server.py <url>` runs the engine suite against a real server with the plugin zip installed. It uses only Python's standard library.
   - It holds no sketch arithmetic and no number conversions. There is one aggregate input per numeric type, calling `addLong`, `addDecimal` or `add`, so Trino never casts a value.
   - Use only SPI and test-kit calls that are the same in every supported version.
-  - A Trino function cannot tell a constant from a column, so the accuracy level is checked row by row: the one allowance in the spec and in runner rule 7 of `docs/CONFORMANCE.md`.
+  - A Trino function cannot tell a constant from a column, so the accuracy level, and the q of the one-call percentile functions, are checked row by row: the allowance in the spec and in runner rule 7 of `docs/CONFORMANCE.md`.
   - The Trino SPI is its only dependency, and Trino's test kit (`trino-testing`) its only test dependency beyond JUnit. `maven-assembly-plugin` packs the plugin zip.
 - The PostgreSQL extension is in `postgres/`: Rust on pgrx over the crate in `rust/`, for PostgreSQL 15 to 19, one build per major version (`--no-default-features --features pg17`).
-  - It holds no sketch arithmetic and no number conversions; those stay in `rust/`. There is one `euler_sketch_agg` per numeric type, calling `add`, `add_i64` or `add_decimal_str`, so PostgreSQL never casts a value.
-  - The SQL is written by hand in `postgres/sql/eulersketch.sql`, and every Rust function is declared with `sql = false`. A new function needs both.
+  - It holds no sketch arithmetic and no number conversions; those stay in `rust/`. There is one `euler_sketch_agg`, and one of each percentile aggregate, per numeric type, calling `add`, `add_i64` or `add_decimal_str`, so PostgreSQL never casts a value.
+  - The SQL is written by hand in `postgres/sql/eulersketch.sql`, and every Rust function is declared with `sql = false`. A new function needs both. A result with several fields is a row whose columns are the function's OUT parameters, under the spec's field names.
   - The `eulersketch` type checks and canonicalizes bytes on every way in (text input, binary receive, the cast from `bytea`), so functions never see a malformed value: the allowance in the spec and in runner rule 8 of `docs/CONFORMANCE.md`.
-  - The accuracy level must be a constant, checked from the aggregate's own call expression when the first row arrives. As a window function PostgreSQL does not expose that, and the rows must agree instead.
+  - The accuracy level, and the q of the one-call percentile aggregates, must be constants, checked from the aggregate's own call expression when the first row arrives. As a window function PostgreSQL does not expose that, and the rows must agree instead.
   - pgrx is its only dependency besides the core crate, with no test dependency: `python3 postgres/check_server.py "<connection string>"` runs the engine suite, the type cases and the extension's own tests against a real server with the extension installed, using only Python's standard library and `psql`. Add own tests there.
   - Build and install with `cargo pgrx install --release --no-default-features --features pg<N> --pg-config <path>` (cargo-pgrx 0.20.1, Rust 1.99.1 or later, the oldest Rust pgrx builds with).
 - SQL-level behaviour is pinned by the engine suite in `conformance/v1/engine/`, generated from `EngineCases.java` and the reference model `EngineRunner.java` in the Java module's tests. Every engine plugin runs it through its own SQL. Add an engine case for every bug fixed in a plugin's SQL behaviour.
 - The Rust port builds from `rust/` with `cargo test`. It has no dependencies, not even for tests: the JSON reader, Base64 and the big-number arithmetic for decimals are written in the crate. `rust-version` in `rust/Cargo.toml` is the oldest Rust it supports, and CI tests it.
 - The pure Python port is in `python/` and tests from there with `python -m unittest discover -s tests`. It uses only the standard library, for tests too, and must run on Python 3.9, so use no newer language feature or API. Its only tool is the `setuptools` build backend. `accuracy_level` and `scaling_factor` are keyword-only in its API.
 - The compiled Python package is in `python-native/`: PyO3 bindings over the crate in `rust/`, built with maturin as the distribution `eulersketch-native`. Users still write `import eulersketch`, which uses the compiled classes when that package is installed.
-  - `python/` defines the API. Any change to it must be made in `python-native/src/lib.rs` too, with the same names, arguments, docstrings and error messages. `python-native/tests` compares the two call by call.
+  - `python/` defines the API, including the named tuples in `eulersketch._results` that both packages return. Any change to it must be made in `python-native/src/lib.rs` too, with the same names, arguments, docstrings and error messages. `python-native/tests` compares the two call by call.
   - The bindings hold no sketch arithmetic and no number conversions of their own; those stay in `rust/`.
   - PyO3 is its only dependency and maturin its only build tool. The two Python packages always have the same version and pin each other.
   - Test it by installing both (`pip install ./python ./python-native`), then running `python/tests` with `EULERSKETCH_EXPECT_IMPLEMENTATION=native` and `python-native/tests`.

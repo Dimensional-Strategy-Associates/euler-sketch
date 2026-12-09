@@ -10,6 +10,7 @@ every kind below; the default is 300 rounds.
 """
 
 import json
+import math
 import os
 import random
 import sys
@@ -157,6 +158,39 @@ def main(argv) -> None:
         other, _ = random_sketch(rng, other_m)
         suite.add("merge", "merge", a=hex_bytes, b=format_bytes(other.to_bytes()))
 
+        # Bounds, sums and the two-sample tests on the same sketches.
+        other_hex = format_bytes(other.to_bytes())
+        probes = [float("-inf"), 0.0, _INFINITY]
+        ranges = []
+        for _ in range(4):
+            x, y = random_value(rng, m), random_value(rng, m)
+            probes.append(x)
+            low, high = (x, y) if x <= y or rng.randrange(20) == 0 else (y, x)
+            ranges.append({"low": spell(low), "high": spell(high)})
+        suite.add("bounds", "rank_bounds", sketch=hex_bytes, values=[spell(x) for x in probes])
+        suite.add("bounds", "count_between_bounds", sketch=hex_bytes, ranges=ranges)
+        quantiles = [0.0, 0.5, 1.0] + [rng.random() for _ in range(3)]
+        suite.add(
+            "bounds", "quantile_with_bounds", sketch=hex_bytes, quantiles=[spell(q) for q in quantiles]
+        )
+        for op in ("sum", "mean", "sum_with_bounds", "mean_with_bounds"):
+            suite.add("sum", op, sketch=hex_bytes)
+        suite.add("tests", "mann_whitney", a=hex_bytes, b=other_hex)
+        suite.add(
+            "tests", "threshold_test", a=hex_bytes, b=other_hex, threshold=spell(random_value(rng, m))
+        )
+        # subtract: usually what a merge put in, sometimes an unrelated sketch.
+        merged = sketch.copy()
+        try:
+            if rng.randrange(8) == 0:
+                raise ValueError
+            merged.merge(other)
+        except (ValueError, OverflowError):
+            suite.add("subtract", "subtract", a=hex_bytes, b=other_hex)
+        else:
+            part = other_hex if rng.randrange(2) == 0 else hex_bytes
+            suite.add("subtract", "subtract", a=format_bytes(merged.to_bytes()), b=part)
+
         # decode: damaged bytes, which both readers must accept or refuse alike. These go in
         # accept.json because that file's inputs need not be canonical.
         damaged = mutate(rng, sketch.to_bytes(), other.to_bytes())
@@ -222,6 +256,17 @@ def main(argv) -> None:
                 x = (rng.randrange(140000) - 70000.0) / (m * 3.125)
             if x == x and abs(x) < _INFINITY and exp(x) < _INFINITY:
                 suite.add("math", "exp", x=spell(x))
+            # erfc: every argument a p-value could pass, which is never negative.
+            choice = rng.randrange(4)
+            if choice == 0:
+                x = unit * 28.5
+            elif choice == 1:
+                x = unit * 1.3
+            elif choice == 2:
+                x = from_bits(rng.randrange(0x7FEFFFFFFFFFFFFF))
+            else:
+                x = math.sqrt(unit * 40.0)
+            suite.add("math", "erfc", x=spell(x))
 
     os.makedirs(directory, exist_ok=True)
     total = 0
@@ -229,7 +274,7 @@ def main(argv) -> None:
         total += len(cases)
         envelope = {
             "suite": "eulersketch-conformance",
-            "format": 2,
+            "format": 3,
             "sketch_version": 1,
             "cases": cases,
         }

@@ -1,6 +1,6 @@
 {
   "suite": "eulersketch-engine-conformance",
-  "format": 1,
+  "format": 2,
   "sketch_version": 1,
   "cases": [
     {
@@ -1015,6 +1015,1728 @@
       "function": "euler_sketch_from_text",
       "args": [
         "AgAQ"
+      ],
+      "expect": {
+        "error": "malformed_sketch"
+      }
+    },
+    {
+      "id": "scalar/rank-bounds-worked",
+      "op": "scalar",
+      "note": "the worked example at 1.03: its bucket holds two of ten values",
+      "function": "euler_sketch_rank_bounds",
+      "args": [
+        "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00", "0x1.07ae147ae147bp0"
+      ],
+      "expect": {
+        "result": {
+          "lower": "0x1.3333333333333p-1",
+          "upper": "0x1.999999999999ap-1"
+        }
+      }
+    },
+    {
+      "id": "scalar/rank-bounds-between-buckets",
+      "op": "scalar",
+      "note": "1.5 is in a bucket no value fell in: the bounds meet",
+      "function": "euler_sketch_rank_bounds",
+      "args": [
+        "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00", "0x1.8p0"
+      ],
+      "expect": {
+        "result": {
+          "lower": "0x1.cccccccccccccp-1",
+          "upper": "0x1.ccccccccccccdp-1"
+        }
+      }
+    },
+    {
+      "id": "scalar/rank-bounds-zero",
+      "op": "scalar",
+      "note": "0 is in the zero bucket",
+      "function": "euler_sketch_rank_bounds",
+      "args": [
+        "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00", "0x0.0p0"
+      ],
+      "expect": {
+        "result": {
+          "lower": "0x1.9999999999999p-4",
+          "upper": "0x1.999999999999ap-3"
+        }
+      }
+    },
+    {
+      "id": "scalar/rank-bounds-negative",
+      "op": "scalar",
+      "note": "-1.5, the one negative value",
+      "function": "euler_sketch_rank_bounds",
+      "args": [
+        "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00", "-0x1.8p0"
+      ],
+      "expect": {
+        "result": {
+          "lower": "0x0.0p0",
+          "upper": "0x1.999999999999ap-4"
+        }
+      }
+    },
+    {
+      "id": "scalar/rank-bounds-below-all",
+      "op": "scalar",
+      "note": "below every value: 0 and 0",
+      "function": "euler_sketch_rank_bounds",
+      "args": [
+        "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00", "-0x1.9p6"
+      ],
+      "expect": {
+        "result": {
+          "lower": "0x0.0p0",
+          "upper": "0x0.0p0"
+        }
+      }
+    },
+    {
+      "id": "scalar/rank-bounds-above-all",
+      "op": "scalar",
+      "note": "above every value: 1 and 1",
+      "function": "euler_sketch_rank_bounds",
+      "args": [
+        "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00", "0x1.9p6"
+      ],
+      "expect": {
+        "result": {
+          "lower": "0x1.0p0",
+          "upper": "0x1.0p0"
+        }
+      }
+    },
+    {
+      "id": "scalar/rank-bounds-minus-infinity",
+      "op": "scalar",
+      "note": "-Infinity: 0 and 0",
+      "function": "euler_sketch_rank_bounds",
+      "args": [
+        "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00", "-Infinity"
+      ],
+      "expect": {
+        "result": {
+          "lower": "0x0.0p0",
+          "upper": "0x0.0p0"
+        }
+      }
+    },
+    {
+      "id": "scalar/rank-bounds-plus-infinity",
+      "op": "scalar",
+      "note": "+Infinity: 1 and 1",
+      "function": "euler_sketch_rank_bounds",
+      "args": [
+        "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00", "Infinity"
+      ],
+      "expect": {
+        "result": {
+          "lower": "0x1.0p0",
+          "upper": "0x1.0p0"
+        }
+      }
+    },
+    {
+      "id": "scalar/rank-bounds-thirds",
+      "op": "scalar",
+      "note": "one of three values: 1/3 rounded down and 2/3 rounded up",
+      "function": "euler_sketch_rank_bounds",
+      "args": [
+        "01 02 10 03 00 06 e1 04 00", "0x1.0p1"
+      ],
+      "expect": {
+        "result": {
+          "lower": "0x1.5555555555555p-2",
+          "upper": "0x1.5555555555556p-1"
+        }
+      }
+    },
+    {
+      "id": "scalar/rank-bounds-off-ladder",
+      "op": "scalar",
+      "note": "a sketch off the ladder",
+      "function": "euler_sketch_rank_bounds",
+      "args": [
+        "01 02 18 02 00 05 1d 00", "0x1.3333333333333p0"
+      ],
+      "expect": {
+        "result": {
+          "lower": "0x1.0p-1",
+          "upper": "0x1.0p-1"
+        }
+      }
+    },
+    {
+      "id": "scalar/rank-bounds-empty",
+      "op": "scalar",
+      "note": "an empty sketch: NULL",
+      "function": "euler_sketch_rank_bounds",
+      "args": [
+        "01 00 10", "0x1.0p0"
+      ],
+      "expect": {
+        "result": null
+      }
+    },
+    {
+      "id": "scalar/rank-bounds-null-sketch",
+      "op": "scalar",
+      "note": "a NULL sketch: NULL",
+      "function": "euler_sketch_rank_bounds",
+      "args": [
+        null, "0x1.0p0"
+      ],
+      "expect": {
+        "result": null
+      }
+    },
+    {
+      "id": "scalar/rank-bounds-null-value",
+      "op": "scalar",
+      "note": "a NULL value: NULL",
+      "function": "euler_sketch_rank_bounds",
+      "args": [
+        "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00", null
+      ],
+      "expect": {
+        "result": null
+      }
+    },
+    {
+      "id": "scalar/rank-bounds-error-nan",
+      "op": "scalar",
+      "note": "a NaN value is an error",
+      "function": "euler_sketch_rank_bounds",
+      "args": [
+        "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00", "NaN"
+      ],
+      "expect": {
+        "error": "invalid_value"
+      }
+    },
+    {
+      "id": "scalar/rank-bounds-error-nan-empty",
+      "op": "scalar",
+      "note": "a NaN value is an error even on an empty sketch",
+      "function": "euler_sketch_rank_bounds",
+      "args": [
+        "01 00 10", "NaN"
+      ],
+      "expect": {
+        "error": "invalid_value"
+      }
+    },
+    {
+      "id": "scalar/rank-bounds-error-malformed",
+      "op": "scalar",
+      "note": "malformed bytes",
+      "function": "euler_sketch_rank_bounds",
+      "args": [
+        "02 00 10", "0x1.0p0"
+      ],
+      "expect": {
+        "error": "malformed_sketch"
+      }
+    },
+    {
+      "id": "scalar/count-between-worked",
+      "op": "scalar",
+      "note": "above 1.0 and at or below 1.04 in the worked example",
+      "function": "euler_sketch_count_between_bounds",
+      "args": [
+        "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00", "0x1.0p0", "0x1.0a3d70a3d70a4p0"
+      ],
+      "expect": {
+        "result": {
+          "lower": "0",
+          "upper": "6"
+        }
+      }
+    },
+    {
+      "id": "scalar/count-between-whole-buckets",
+      "op": "scalar",
+      "note": "thresholds in buckets no value fell in: the bounds meet",
+      "function": "euler_sketch_count_between_bounds",
+      "args": [
+        "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00", "0x1.0p-1", "0x1.8p0"
+      ],
+      "expect": {
+        "result": {
+          "lower": "7",
+          "upper": "7"
+        }
+      }
+    },
+    {
+      "id": "scalar/count-between-same-bucket",
+      "op": "scalar",
+      "note": "both thresholds in one bucket: 0 to that bucket's count",
+      "function": "euler_sketch_count_between_bounds",
+      "args": [
+        "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00", "0x1.0p0", "0x1.004189374bc6ap0"
+      ],
+      "expect": {
+        "result": {
+          "lower": "0",
+          "upper": "4"
+        }
+      }
+    },
+    {
+      "id": "scalar/count-between-equal",
+      "op": "scalar",
+      "note": "low equal to high: 0 and 0",
+      "function": "euler_sketch_count_between_bounds",
+      "args": [
+        "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00", "0x1.0p0", "0x1.0p0"
+      ],
+      "expect": {
+        "result": {
+          "lower": "0",
+          "upper": "0"
+        }
+      }
+    },
+    {
+      "id": "scalar/count-between-infinities",
+      "op": "scalar",
+      "note": "-Infinity to +Infinity: everything",
+      "function": "euler_sketch_count_between_bounds",
+      "args": [
+        "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00", "-Infinity", "Infinity"
+      ],
+      "expect": {
+        "result": {
+          "lower": "10",
+          "upper": "10"
+        }
+      }
+    },
+    {
+      "id": "scalar/count-between-null-low",
+      "op": "scalar",
+      "note": "a NULL low means no lower limit",
+      "function": "euler_sketch_count_between_bounds",
+      "args": [
+        "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00", null, "0x1.051eb851eb852p0"
+      ],
+      "expect": {
+        "result": {
+          "lower": "2",
+          "upper": "6"
+        }
+      }
+    },
+    {
+      "id": "scalar/count-between-null-high",
+      "op": "scalar",
+      "note": "a NULL high means no upper limit",
+      "function": "euler_sketch_count_between_bounds",
+      "args": [
+        "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00", "0x1.051eb851eb852p0", null
+      ],
+      "expect": {
+        "result": {
+          "lower": "4",
+          "upper": "8"
+        }
+      }
+    },
+    {
+      "id": "scalar/count-between-null-both",
+      "op": "scalar",
+      "note": "both thresholds NULL: everything",
+      "function": "euler_sketch_count_between_bounds",
+      "args": [
+        "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00", null, null
+      ],
+      "expect": {
+        "result": {
+          "lower": "10",
+          "upper": "10"
+        }
+      }
+    },
+    {
+      "id": "scalar/count-between-across-zero",
+      "op": "scalar",
+      "note": "from a negative threshold to a positive one",
+      "function": "euler_sketch_count_between_bounds",
+      "args": [
+        "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00", "-0x1.8p0", "0x1.0p0"
+      ],
+      "expect": {
+        "result": {
+          "lower": "1",
+          "upper": "6"
+        }
+      }
+    },
+    {
+      "id": "scalar/count-between-largest",
+      "op": "scalar",
+      "note": "the largest total fits a signed 64-bit integer",
+      "function": "euler_sketch_count_between_bounds",
+      "args": [
+        "01 22 10 7f 80 01 00 06 a1 18 8a 62 28 8a a1 28 86 a2 18 8a 06 62 28 8a a1 28 86 a2 18 8a 62 28 8a 06 a1 28 86 62 28 8a a1 28 86 a2 18 8a 06 62 28 8a a1 28 86 a2 18 8a 62 28 8a 06 a1 28 86 a2 18 8a a1 28 86 a2 18 8a 06 62 28 8a a1 28 86 a2 18 8a 62 28 8a 06 a1 28 86 a2 18 8a 62 28 86 a2 18 8a 06 62 28 8a a1 28 86 a2 18 8a 62 28 02 38 fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff 38 fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff 38 fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff 38 fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff 38 fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff 38 fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff 38 fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff 38 fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff",
+        null, null
+      ],
+      "expect": {
+        "result": {
+          "lower": "9223372036854775807",
+          "upper": "9223372036854775807"
+        }
+      }
+    },
+    {
+      "id": "scalar/count-between-empty",
+      "op": "scalar",
+      "note": "an empty sketch: 0 and 0, not NULL",
+      "function": "euler_sketch_count_between_bounds",
+      "args": [
+        "01 00 10", "0x1.0p0", "0x1.0p1"
+      ],
+      "expect": {
+        "result": {
+          "lower": "0",
+          "upper": "0"
+        }
+      }
+    },
+    {
+      "id": "scalar/count-between-null-sketch",
+      "op": "scalar",
+      "note": "a NULL sketch: NULL",
+      "function": "euler_sketch_count_between_bounds",
+      "args": [
+        null, "0x1.0p0", "0x1.0p1"
+      ],
+      "expect": {
+        "result": null
+      }
+    },
+    {
+      "id": "scalar/count-between-null-sketch-null-thresholds",
+      "op": "scalar",
+      "note": "a NULL sketch with NULL thresholds: NULL",
+      "function": "euler_sketch_count_between_bounds",
+      "args": [
+        null, null, null
+      ],
+      "expect": {
+        "result": null
+      }
+    },
+    {
+      "id": "scalar/count-between-error-low-above-high",
+      "op": "scalar",
+      "note": "low above high is an error",
+      "function": "euler_sketch_count_between_bounds",
+      "args": [
+        "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00", "0x1.0p1", "0x1.0p0"
+      ],
+      "expect": {
+        "error": "invalid_range"
+      }
+    },
+    {
+      "id": "scalar/count-between-error-nan-low",
+      "op": "scalar",
+      "note": "a NaN low is an error",
+      "function": "euler_sketch_count_between_bounds",
+      "args": [
+        "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00", "NaN", "0x1.0p0"
+      ],
+      "expect": {
+        "error": "invalid_value"
+      }
+    },
+    {
+      "id": "scalar/count-between-error-nan-high",
+      "op": "scalar",
+      "note": "a NaN high is an error",
+      "function": "euler_sketch_count_between_bounds",
+      "args": [
+        "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00", "0x1.0p0", "NaN"
+      ],
+      "expect": {
+        "error": "invalid_value"
+      }
+    },
+    {
+      "id": "scalar/count-between-error-malformed",
+      "op": "scalar",
+      "note": "malformed bytes",
+      "function": "euler_sketch_count_between_bounds",
+      "args": [
+        "02 00 10", "0x1.0p0", "0x1.0p1"
+      ],
+      "expect": {
+        "error": "malformed_sketch"
+      }
+    },
+    {
+      "id": "scalar/count-between-error-malformed-null-thresholds",
+      "op": "scalar",
+      "note": "malformed bytes are an error although both thresholds are NULL: a NULL threshold is a value here",
+      "function": "euler_sketch_count_between_bounds",
+      "args": [
+        "02 00 10", null, null
+      ],
+      "expect": {
+        "error": "malformed_sketch"
+      }
+    },
+    {
+      "id": "scalar/quantile-with-bounds-median",
+      "op": "scalar",
+      "note": "the median of the worked example: the value euler_sketch_quantile returns, its bucket's edges and its ranks",
+      "function": "euler_sketch_quantile_with_bounds",
+      "args": [
+        "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00", "0x1.0p-1"
+      ],
+      "expect": {
+        "result": {
+          "value": "0x1.028f56915c8b3p0",
+          "value_lower": "0x1.ffffffffep-1",
+          "value_upper": "0x1.052bea3ed065ep0",
+          "rank_lower": "0x1.9999999999999p-3",
+          "rank_upper": "0x1.3333333333334p-1"
+        }
+      }
+    },
+    {
+      "id": "scalar/quantile-with-bounds-q-0",
+      "op": "scalar",
+      "note": "q = 0 lands in the negative store: the value bounds are negated and swapped",
+      "function": "euler_sketch_quantile_with_bounds",
+      "args": [
+        "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00", "0x0.0p0"
+      ],
+      "expect": {
+        "result": {
+          "value": "-0x1.81b9df7eeaed8p0",
+          "value_lower": "-0x1.859f45c33f16bp0",
+          "value_upper": "-0x1.7de8392fa41f8p0",
+          "rank_lower": "0x0.0p0",
+          "rank_upper": "0x1.999999999999ap-4"
+        }
+      }
+    },
+    {
+      "id": "scalar/quantile-with-bounds-q-1",
+      "op": "scalar",
+      "note": "q = 1",
+      "function": "euler_sketch_quantile_with_bounds",
+      "args": [
+        "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00", "0x1.0p0"
+      ],
+      "expect": {
+        "result": {
+          "value": "0x1.fe5d9bc37e8dp0",
+          "value_lower": "0x1.f9500d121beacp0",
+          "value_upper": "0x1.01c2a61278b4ap1",
+          "rank_lower": "0x1.cccccccccccccp-1",
+          "rank_upper": "0x1.0p0"
+        }
+      }
+    },
+    {
+      "id": "scalar/quantile-with-bounds-zero",
+      "op": "scalar",
+      "note": "a quantile in the zero bucket: bounds of minus and plus the zero threshold",
+      "function": "euler_sketch_quantile_with_bounds",
+      "args": [
+        "01 2a 10 03 01 00 00 01 00 00", "0x1.0p-1"
+      ],
+      "expect": {
+        "result": {
+          "value": "0x0.0p0",
+          "value_lower": "-0x1.052bea3ec0132p-1022",
+          "value_upper": "0x1.052bea3ec0132p-1022",
+          "rank_lower": "0x1.9999999999999p-3",
+          "rank_upper": "0x1.999999999999ap-1"
+        }
+      }
+    },
+    {
+      "id": "scalar/quantile-with-bounds-largest-double",
+      "op": "scalar",
+      "note": "the top bucket's upper edge is capped at the largest finite double",
+      "function": "euler_sketch_quantile_with_bounds",
+      "args": [
+        "01 02 10 01 c2 aa 04 00", "0x1.0p-1"
+      ],
+      "expect": {
+        "result": {
+          "value": "0x1.fffffffffffffp1023",
+          "value_lower": "0x1.fe9ce5c4a5417p1023",
+          "value_upper": "0x1.fffffffffffffp1023",
+          "rank_lower": "0x0.0p0",
+          "rank_upper": "0x1.0p0"
+        }
+      }
+    },
+    {
+      "id": "scalar/quantile-with-bounds-off-ladder",
+      "op": "scalar",
+      "note": "a sketch off the ladder",
+      "function": "euler_sketch_quantile_with_bounds",
+      "args": [
+        "01 02 18 02 00 05 1d 00", "0x1.0p-1"
+      ],
+      "expect": {
+        "result": {
+          "value": "0x1.01b4e6731eb24p0",
+          "value_lower": "0x1.ffffffffep-1",
+          "value_upper": "0x1.036faa2bfee45p0",
+          "rank_lower": "0x0.0p0",
+          "rank_upper": "0x1.0p-1"
+        }
+      }
+    },
+    {
+      "id": "scalar/quantile-with-bounds-empty",
+      "op": "scalar",
+      "note": "an empty sketch: NULL",
+      "function": "euler_sketch_quantile_with_bounds",
+      "args": [
+        "01 00 10", "0x1.0p-1"
+      ],
+      "expect": {
+        "result": null
+      }
+    },
+    {
+      "id": "scalar/quantile-with-bounds-null-sketch",
+      "op": "scalar",
+      "note": "a NULL sketch: NULL",
+      "function": "euler_sketch_quantile_with_bounds",
+      "args": [
+        null, "0x1.0p-1"
+      ],
+      "expect": {
+        "result": null
+      }
+    },
+    {
+      "id": "scalar/quantile-with-bounds-null-q",
+      "op": "scalar",
+      "note": "a NULL q: NULL",
+      "function": "euler_sketch_quantile_with_bounds",
+      "args": [
+        "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00", null
+      ],
+      "expect": {
+        "result": null
+      }
+    },
+    {
+      "id": "scalar/quantile-with-bounds-error-q",
+      "op": "scalar",
+      "note": "q above 1",
+      "function": "euler_sketch_quantile_with_bounds",
+      "args": [
+        "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00", "0x1.8p0"
+      ],
+      "expect": {
+        "error": "invalid_quantile"
+      }
+    },
+    {
+      "id": "scalar/quantile-with-bounds-error-empty-bad-q",
+      "op": "scalar",
+      "note": "an invalid q is an error even on an empty sketch",
+      "function": "euler_sketch_quantile_with_bounds",
+      "args": [
+        "01 00 10", "NaN"
+      ],
+      "expect": {
+        "error": "invalid_quantile"
+      }
+    },
+    {
+      "id": "scalar/quantile-with-bounds-error-malformed",
+      "op": "scalar",
+      "note": "malformed bytes",
+      "function": "euler_sketch_quantile_with_bounds",
+      "args": [
+        "02 00 10", "0x1.0p-1"
+      ],
+      "expect": {
+        "error": "malformed_sketch"
+      }
+    },
+    {
+      "id": "scalar/sum-worked",
+      "op": "scalar",
+      "note": "the worked example",
+      "function": "euler_sketch_sum",
+      "args": [
+        "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00"
+      ],
+      "expect": {
+        "result": "0x1.e8e3aeb3c7e3p2"
+      }
+    },
+    {
+      "id": "scalar/sum-ones",
+      "op": "scalar",
+      "note": "a hundred ones: an estimate within the accuracy, about 1% high at level 5, not an exact total",
+      "function": "euler_sketch_sum",
+      "args": [
+        "01 04 10 01 00 07 64"
+      ],
+      "expect": {
+        "result": "0x1.93fff74320998p6"
+      }
+    },
+    {
+      "id": "scalar/sum-mixed-signs",
+      "op": "scalar",
+      "note": "values of both signs",
+      "function": "euler_sketch_sum",
+      "args": [
+        "01 0a 10 02 44 06 2d 00 01 a0 01 00"
+      ],
+      "expect": {
+        "result": "0x1.fe5d9bc37e8dp0"
+      }
+    },
+    {
+      "id": "scalar/sum-only-zeros",
+      "op": "scalar",
+      "note": "only zeros: the estimate is 0, the bounds are the zero threshold's",
+      "function": "euler_sketch_sum",
+      "args": [
+        "01 20 10 07"
+      ],
+      "expect": {
+        "result": "0x0.0p0"
+      }
+    },
+    {
+      "id": "scalar/sum-off-ladder",
+      "op": "scalar",
+      "note": "a sketch off the ladder",
+      "function": "euler_sketch_sum",
+      "args": [
+        "01 02 18 02 00 05 1d 00"
+      ],
+      "expect": {
+        "result": "0x1.41147377503d1p1"
+      }
+    },
+    {
+      "id": "scalar/sum-empty",
+      "op": "scalar",
+      "note": "an empty sketch: NULL",
+      "function": "euler_sketch_sum",
+      "args": [
+        "01 00 10"
+      ],
+      "expect": {
+        "result": null
+      }
+    },
+    {
+      "id": "scalar/sum-null",
+      "op": "scalar",
+      "note": "NULL: NULL",
+      "function": "euler_sketch_sum",
+      "args": [
+        null
+      ],
+      "expect": {
+        "result": null
+      }
+    },
+    {
+      "id": "scalar/sum-error-malformed",
+      "op": "scalar",
+      "note": "malformed bytes",
+      "function": "euler_sketch_sum",
+      "args": [
+        "02 00 10"
+      ],
+      "expect": {
+        "error": "malformed_sketch"
+      }
+    },
+    {
+      "id": "scalar/sum-error-too-large",
+      "op": "scalar",
+      "note": "three of the largest finite double: too large for a double",
+      "function": "euler_sketch_sum",
+      "args": [
+        "01 04 10 01 c2 aa 04 02 03"
+      ],
+      "expect": {
+        "error": "sum_too_large"
+      }
+    },
+    {
+      "id": "scalar/mean-worked",
+      "op": "scalar",
+      "note": "the worked example",
+      "function": "euler_sketch_mean",
+      "args": [
+        "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00"
+      ],
+      "expect": {
+        "result": "0x1.871c8bc3064f3p-1"
+      }
+    },
+    {
+      "id": "scalar/mean-ones",
+      "op": "scalar",
+      "note": "a hundred ones: an estimate within the accuracy, about 1% high at level 5, not an exact total",
+      "function": "euler_sketch_mean",
+      "args": [
+        "01 04 10 01 00 07 64"
+      ],
+      "expect": {
+        "result": "0x1.028f56915c8b3p0"
+      }
+    },
+    {
+      "id": "scalar/mean-mixed-signs",
+      "op": "scalar",
+      "note": "values of both signs",
+      "function": "euler_sketch_mean",
+      "args": [
+        "01 0a 10 02 44 06 2d 00 01 a0 01 00"
+      ],
+      "expect": {
+        "result": "0x1.543e67d7a9b35p-1"
+      }
+    },
+    {
+      "id": "scalar/mean-only-zeros",
+      "op": "scalar",
+      "note": "only zeros: the estimate is 0, the bounds are the zero threshold's",
+      "function": "euler_sketch_mean",
+      "args": [
+        "01 20 10 07"
+      ],
+      "expect": {
+        "result": "0x0.0p0"
+      }
+    },
+    {
+      "id": "scalar/mean-off-ladder",
+      "op": "scalar",
+      "note": "a sketch off the ladder",
+      "function": "euler_sketch_mean",
+      "args": [
+        "01 02 18 02 00 05 1d 00"
+      ],
+      "expect": {
+        "result": "0x1.41147377503d1p0"
+      }
+    },
+    {
+      "id": "scalar/mean-empty",
+      "op": "scalar",
+      "note": "an empty sketch: NULL",
+      "function": "euler_sketch_mean",
+      "args": [
+        "01 00 10"
+      ],
+      "expect": {
+        "result": null
+      }
+    },
+    {
+      "id": "scalar/mean-null",
+      "op": "scalar",
+      "note": "NULL: NULL",
+      "function": "euler_sketch_mean",
+      "args": [
+        null
+      ],
+      "expect": {
+        "result": null
+      }
+    },
+    {
+      "id": "scalar/mean-error-malformed",
+      "op": "scalar",
+      "note": "malformed bytes",
+      "function": "euler_sketch_mean",
+      "args": [
+        "02 00 10"
+      ],
+      "expect": {
+        "error": "malformed_sketch"
+      }
+    },
+    {
+      "id": "scalar/mean-of-largest-doubles",
+      "op": "scalar",
+      "note": "three of the largest finite double: the mean never overflows",
+      "function": "euler_sketch_mean",
+      "args": [
+        "01 04 10 01 c2 aa 04 02 03"
+      ],
+      "expect": {
+        "result": "0x1.fffffffffffffp1023"
+      }
+    },
+    {
+      "id": "scalar/sum-with-bounds-worked",
+      "op": "scalar",
+      "note": "the worked example",
+      "function": "euler_sketch_sum_with_bounds",
+      "args": [
+        "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00"
+      ],
+      "expect": {
+        "result": {
+          "value": "0x1.e8e3aeb3c7e3p2",
+          "lower": "0x1.e21ecbbe19affp2",
+          "upper": "0x1.efc199d8b4dd1p2"
+        }
+      }
+    },
+    {
+      "id": "scalar/sum-with-bounds-ones",
+      "op": "scalar",
+      "note": "a hundred ones: an estimate within the accuracy, about 1% high at level 5, not an exact total",
+      "function": "euler_sketch_sum_with_bounds",
+      "args": [
+        "01 04 10 01 00 07 64"
+      ],
+      "expect": {
+        "result": {
+          "value": "0x1.93fff74320998p6",
+          "lower": "0x1.8fffffffe7p6",
+          "upper": "0x1.98149e02259f3p6"
+        }
+      }
+    },
+    {
+      "id": "scalar/sum-with-bounds-mixed-signs",
+      "op": "scalar",
+      "note": "values of both signs",
+      "function": "euler_sketch_sum_with_bounds",
+      "args": [
+        "01 0a 10 02 44 06 2d 00 01 a0 01 00"
+      ],
+      "expect": {
+        "result": {
+          "value": "0x1.fe5d9bc37e8dp0",
+          "lower": "0x1.dfb2a832e984cp0",
+          "upper": "0x1.0e91588211e7ap1"
+        }
+      }
+    },
+    {
+      "id": "scalar/sum-with-bounds-only-zeros",
+      "op": "scalar",
+      "note": "only zeros: the estimate is 0, the bounds are the zero threshold's",
+      "function": "euler_sketch_sum_with_bounds",
+      "args": [
+        "01 20 10 07"
+      ],
+      "expect": {
+        "result": {
+          "value": "0x0.0p0",
+          "lower": "-0x1.c90cd9edd0218p-1020",
+          "upper": "0x1.c90cd9edd0218p-1020"
+        }
+      }
+    },
+    {
+      "id": "scalar/sum-with-bounds-off-ladder",
+      "op": "scalar",
+      "note": "a sketch off the ladder",
+      "function": "euler_sketch_sum_with_bounds",
+      "args": [
+        "01 02 18 02 00 05 1d 00"
+      ],
+      "expect": {
+        "result": {
+          "value": "0x1.41147377503d1p1",
+          "lower": "0x1.3ef41c97ca0fcp1",
+          "upper": "0x1.433c18caf7029p1"
+        }
+      }
+    },
+    {
+      "id": "scalar/sum-with-bounds-empty",
+      "op": "scalar",
+      "note": "an empty sketch: NULL",
+      "function": "euler_sketch_sum_with_bounds",
+      "args": [
+        "01 00 10"
+      ],
+      "expect": {
+        "result": null
+      }
+    },
+    {
+      "id": "scalar/sum-with-bounds-null",
+      "op": "scalar",
+      "note": "NULL: NULL",
+      "function": "euler_sketch_sum_with_bounds",
+      "args": [
+        null
+      ],
+      "expect": {
+        "result": null
+      }
+    },
+    {
+      "id": "scalar/sum-with-bounds-error-malformed",
+      "op": "scalar",
+      "note": "malformed bytes",
+      "function": "euler_sketch_sum_with_bounds",
+      "args": [
+        "02 00 10"
+      ],
+      "expect": {
+        "error": "malformed_sketch"
+      }
+    },
+    {
+      "id": "scalar/sum-with-bounds-error-too-large",
+      "op": "scalar",
+      "note": "three of the largest finite double: too large for a double",
+      "function": "euler_sketch_sum_with_bounds",
+      "args": [
+        "01 04 10 01 c2 aa 04 02 03"
+      ],
+      "expect": {
+        "error": "sum_too_large"
+      }
+    },
+    {
+      "id": "scalar/mean-with-bounds-worked",
+      "op": "scalar",
+      "note": "the worked example",
+      "function": "euler_sketch_mean_with_bounds",
+      "args": [
+        "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00"
+      ],
+      "expect": {
+        "result": {
+          "value": "0x1.871c8bc3064f3p-1",
+          "lower": "0x1.81b23c98148ccp-1",
+          "upper": "0x1.8c9ae17a2a4a7p-1"
+        }
+      }
+    },
+    {
+      "id": "scalar/mean-with-bounds-ones",
+      "op": "scalar",
+      "note": "a hundred ones: an estimate within the accuracy, about 1% high at level 5, not an exact total",
+      "function": "euler_sketch_mean_with_bounds",
+      "args": [
+        "01 04 10 01 00 07 64"
+      ],
+      "expect": {
+        "result": {
+          "value": "0x1.028f56915c8b3p0",
+          "lower": "0x1.ffffffffep-1",
+          "upper": "0x1.052bea3ed065ep0"
+        }
+      }
+    },
+    {
+      "id": "scalar/mean-with-bounds-mixed-signs",
+      "op": "scalar",
+      "note": "values of both signs",
+      "function": "euler_sketch_mean_with_bounds",
+      "args": [
+        "01 0a 10 02 44 06 2d 00 01 a0 01 00"
+      ],
+      "expect": {
+        "result": {
+          "value": "0x1.543e67d7a9b35p-1",
+          "lower": "0x1.3fcc7021f1032p-1",
+          "upper": "0x1.68c1cb5817df8p-1"
+        }
+      }
+    },
+    {
+      "id": "scalar/mean-with-bounds-only-zeros",
+      "op": "scalar",
+      "note": "only zeros: the estimate is 0, the bounds are the zero threshold's",
+      "function": "euler_sketch_mean_with_bounds",
+      "args": [
+        "01 20 10 07"
+      ],
+      "expect": {
+        "result": {
+          "value": "0x0.0p0",
+          "lower": "-0x1.052bea3ec0132p-1022",
+          "upper": "0x1.052bea3ec0132p-1022"
+        }
+      }
+    },
+    {
+      "id": "scalar/mean-with-bounds-off-ladder",
+      "op": "scalar",
+      "note": "a sketch off the ladder",
+      "function": "euler_sketch_mean_with_bounds",
+      "args": [
+        "01 02 18 02 00 05 1d 00"
+      ],
+      "expect": {
+        "result": {
+          "value": "0x1.41147377503d1p0",
+          "lower": "0x1.3ef41c97ca0fcp0",
+          "upper": "0x1.433c18caf7029p0"
+        }
+      }
+    },
+    {
+      "id": "scalar/mean-with-bounds-empty",
+      "op": "scalar",
+      "note": "an empty sketch: NULL",
+      "function": "euler_sketch_mean_with_bounds",
+      "args": [
+        "01 00 10"
+      ],
+      "expect": {
+        "result": null
+      }
+    },
+    {
+      "id": "scalar/mean-with-bounds-null",
+      "op": "scalar",
+      "note": "NULL: NULL",
+      "function": "euler_sketch_mean_with_bounds",
+      "args": [
+        null
+      ],
+      "expect": {
+        "result": null
+      }
+    },
+    {
+      "id": "scalar/mean-with-bounds-error-malformed",
+      "op": "scalar",
+      "note": "malformed bytes",
+      "function": "euler_sketch_mean_with_bounds",
+      "args": [
+        "02 00 10"
+      ],
+      "expect": {
+        "error": "malformed_sketch"
+      }
+    },
+    {
+      "id": "scalar/mean-with-bounds-of-largest-doubles",
+      "op": "scalar",
+      "note": "three of the largest finite double: the mean never overflows",
+      "function": "euler_sketch_mean_with_bounds",
+      "args": [
+        "01 04 10 01 c2 aa 04 02 03"
+      ],
+      "expect": {
+        "result": {
+          "value": "0x1.fffffffffffffp1023",
+          "lower": "0x1.fe9ce5c4a5417p1023",
+          "upper": "0x1.fffffffffffffp1023"
+        }
+      }
+    },
+    {
+      "id": "scalar/subtract-undoes-merge",
+      "op": "scalar",
+      "note": "the worked example merged with six more values, minus those six, is the worked example",
+      "function": "euler_sketch_subtract",
+      "args": [
+        "01 32 10 02 07 00 05 00 fc e9 14 02 07 10 0f 28 01 01 40",
+        "01 2a 10 01 03 6c 04 ae 01 04 01 44 00"
+      ],
+      "expect": {
+        "result": "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00"
+      }
+    },
+    {
+      "id": "scalar/subtract-from-itself",
+      "op": "scalar",
+      "note": "a sketch minus itself is an empty sketch, not NULL",
+      "function": "euler_sketch_subtract",
+      "args": [
+        "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00", "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00"
+      ],
+      "expect": {
+        "result": "01 00 10"
+      }
+    },
+    {
+      "id": "scalar/subtract-empty",
+      "op": "scalar",
+      "note": "subtracting an empty sketch changes nothing",
+      "function": "euler_sketch_subtract",
+      "args": [
+        "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00", "01 00 10"
+      ],
+      "expect": {
+        "result": "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00"
+      }
+    },
+    {
+      "id": "scalar/subtract-fold-a",
+      "op": "scalar",
+      "note": "a at m=64 minus b at m=16: the result has the coarser factor",
+      "function": "euler_sketch_subtract",
+      "args": [
+        "01 02 40 03 00 08 89 50 00", "01 02 10 01 44 00"
+      ],
+      "expect": {
+        "result": "01 02 10 02 00 06 35 00"
+      }
+    },
+    {
+      "id": "scalar/subtract-fold-b",
+      "op": "scalar",
+      "note": "b at m=32 is folded to m=16 before its counts come out",
+      "function": "euler_sketch_subtract",
+      "args": [
+        "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00", "01 02 20 02 00 07 44 00"
+      ],
+      "expect": {
+        "result": "01 2c 10 01 03 00 02 1b 01 28 00"
+      }
+    },
+    {
+      "id": "scalar/subtract-off-ladder",
+      "op": "scalar",
+      "note": "m=24 minus m=8",
+      "function": "euler_sketch_subtract",
+      "args": [
+        "01 02 18 02 00 05 1d 00", "01 02 08 01 14 00"
+      ],
+      "expect": {
+        "result": "01 02 08 01 00 00"
+      }
+    },
+    {
+      "id": "scalar/subtract-non-canonical",
+      "op": "scalar",
+      "note": "non-canonical bytes are accepted and the result is canonical",
+      "function": "euler_sketch_subtract",
+      "args": [
+        "01 04 10 01 00 03 01", "01 00 10"
+      ],
+      "expect": {
+        "result": "01 02 10 01 00 00"
+      }
+    },
+    {
+      "id": "scalar/subtract-null-a",
+      "op": "scalar",
+      "note": "a NULL first argument: NULL",
+      "function": "euler_sketch_subtract",
+      "args": [
+        null, "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00"
+      ],
+      "expect": {
+        "result": null
+      }
+    },
+    {
+      "id": "scalar/subtract-null-b",
+      "op": "scalar",
+      "note": "a NULL second argument: NULL",
+      "function": "euler_sketch_subtract",
+      "args": [
+        "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00", null
+      ],
+      "expect": {
+        "result": null
+      }
+    },
+    {
+      "id": "scalar/subtract-error-negative-count",
+      "op": "scalar",
+      "note": "b has a value a does not have",
+      "function": "euler_sketch_subtract",
+      "args": [
+        "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00", "01 02 10 01 c2 01 00"
+      ],
+      "expect": {
+        "error": "negative_count"
+      }
+    },
+    {
+      "id": "scalar/subtract-error-from-empty",
+      "op": "scalar",
+      "note": "anything from an empty sketch",
+      "function": "euler_sketch_subtract",
+      "args": [
+        "01 00 10", "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00"
+      ],
+      "expect": {
+        "error": "negative_count"
+      }
+    },
+    {
+      "id": "scalar/subtract-error-factors",
+      "op": "scalar",
+      "note": "neither factor divides the other",
+      "function": "euler_sketch_subtract",
+      "args": [
+        "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00", "01 02 18 02 00 05 1d 00"
+      ],
+      "expect": {
+        "error": "incompatible_factors"
+      }
+    },
+    {
+      "id": "scalar/subtract-error-malformed-a",
+      "op": "scalar",
+      "note": "malformed bytes first",
+      "function": "euler_sketch_subtract",
+      "args": [
+        "02 00 10", "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00"
+      ],
+      "expect": {
+        "error": "malformed_sketch"
+      }
+    },
+    {
+      "id": "scalar/subtract-error-malformed-b",
+      "op": "scalar",
+      "note": "malformed bytes second",
+      "function": "euler_sketch_subtract",
+      "args": [
+        "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00", "02 00 10"
+      ],
+      "expect": {
+        "error": "malformed_sketch"
+      }
+    },
+    {
+      "id": "scalar/mann-whitney-complete-separation",
+      "op": "scalar",
+      "note": "A = 1, 2, 3 against B = 4, 5, 6: no A value is larger",
+      "function": "euler_sketch_ab_mann_whitney",
+      "args": [
+        "01 02 10 03 00 06 e1 04 00", "01 02 10 03 8a 01 04 8a 00"
+      ],
+      "expect": {
+        "result": {
+          "probability": "0x0.0p0",
+          "probability_lower": "0x0.0p0",
+          "probability_upper": "0x0.0p0",
+          "p_value": "0x1.95c99d173b8c5p-5"
+        }
+      }
+    },
+    {
+      "id": "scalar/mann-whitney-swapped",
+      "op": "scalar",
+      "note": "the same swapped: probability 1, the same p",
+      "function": "euler_sketch_ab_mann_whitney",
+      "args": [
+        "01 02 10 03 8a 01 04 8a 00", "01 02 10 03 00 06 e1 04 00"
+      ],
+      "expect": {
+        "result": {
+          "probability": "0x1.0p0",
+          "probability_lower": "0x1.0p0",
+          "probability_upper": "0x1.0p0",
+          "p_value": "0x1.95c99d173b8c5p-5"
+        }
+      }
+    },
+    {
+      "id": "scalar/mann-whitney-ties",
+      "op": "scalar",
+      "note": "values in one bucket count as ties, and the bounds show them",
+      "function": "euler_sketch_ab_mann_whitney",
+      "args": [
+        "01 02 10 02 00 06 21 01 02", "01 02 10 02 44 05 13 00"
+      ],
+      "expect": {
+        "result": {
+          "probability": "0x1.5555555555555p-3",
+          "probability_lower": "0x0.0p0",
+          "probability_upper": "0x1.5555555555556p-2",
+          "p_value": "0x1.92da630c025dp-3"
+        }
+      }
+    },
+    {
+      "id": "scalar/mann-whitney-worked",
+      "op": "scalar",
+      "note": "the worked example against six other values",
+      "function": "euler_sketch_ab_mann_whitney",
+      "args": [
+        "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00", "01 2a 10 01 03 6c 04 ae 01 04 01 44 00"
+      ],
+      "expect": {
+        "result": {
+          "probability": "0x1.3bbbbbbbbbbbcp-2",
+          "probability_lower": "0x1.3333333333333p-2",
+          "probability_upper": "0x1.4444444444445p-2",
+          "p_value": "0x1.a9b72b913f1ecp-3"
+        }
+      }
+    },
+    {
+      "id": "scalar/mann-whitney-one-bucket",
+      "op": "scalar",
+      "note": "every value of both sketches in one bucket: the p-value is NULL, the other fields are not",
+      "function": "euler_sketch_ab_mann_whitney",
+      "args": [
+        "01 04 10 01 00 02 02", "01 02 10 01 00 00"
+      ],
+      "expect": {
+        "result": {
+          "probability": "0x1.0p-1",
+          "probability_lower": "0x0.0p0",
+          "probability_upper": "0x1.0p0",
+          "p_value": null
+        }
+      }
+    },
+    {
+      "id": "scalar/mann-whitney-identical",
+      "op": "scalar",
+      "note": "a sketch against itself: probability 0.5 and p exactly 1",
+      "function": "euler_sketch_ab_mann_whitney",
+      "args": [
+        "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00", "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00"
+      ],
+      "expect": {
+        "result": {
+          "probability": "0x1.0p-1",
+          "probability_lower": "0x1.851eb851eb851p-2",
+          "probability_upper": "0x1.3d70a3d70a3d8p-1",
+          "p_value": "0x1.0p0"
+        }
+      }
+    },
+    {
+      "id": "scalar/mann-whitney-fold",
+      "op": "scalar",
+      "note": "A at m=64 is folded to m=4 first",
+      "function": "euler_sketch_ab_mann_whitney",
+      "args": [
+        "01 02 40 06 00 07 88 04 a4 0c 05 00", "01 04 04 0c 00 02 05 00 80"
+      ],
+      "expect": {
+        "result": {
+          "probability": "0x1.cp-2",
+          "probability_lower": "0x1.8p-2",
+          "probability_upper": "0x1.0p-1",
+          "p_value": "0x1.7d3b1685e8116p-1"
+        }
+      }
+    },
+    {
+      "id": "scalar/mann-whitney-large-counts",
+      "op": "scalar",
+      "note": "counts of 2^40",
+      "function": "euler_sketch_ab_mann_whitney",
+      "args": [
+        "01 02 10 02 00 06 21 2a ff ff ff ff ff fc ff ff ff ff 0b",
+        "01 02 10 02 00 06 21 2a ff ff ff ff ff fe ff ff ff ff 03"
+      ],
+      "expect": {
+        "result": {
+          "probability": "0x1.8p-1",
+          "probability_lower": "0x1.2p-1",
+          "probability_upper": "0x1.ep-1",
+          "p_value": "0x0.0p0"
+        }
+      }
+    },
+    {
+      "id": "scalar/mann-whitney-empty-a",
+      "op": "scalar",
+      "note": "an empty A: NULL, not a row of NULLs",
+      "function": "euler_sketch_ab_mann_whitney",
+      "args": [
+        "01 00 10", "01 02 10 03 00 06 e1 04 00"
+      ],
+      "expect": {
+        "result": null
+      }
+    },
+    {
+      "id": "scalar/mann-whitney-empty-b",
+      "op": "scalar",
+      "note": "an empty B: NULL",
+      "function": "euler_sketch_ab_mann_whitney",
+      "args": [
+        "01 02 10 03 00 06 e1 04 00", "01 00 10"
+      ],
+      "expect": {
+        "result": null
+      }
+    },
+    {
+      "id": "scalar/mann-whitney-null-a",
+      "op": "scalar",
+      "note": "a NULL A: NULL",
+      "function": "euler_sketch_ab_mann_whitney",
+      "args": [
+        null, "01 02 10 03 00 06 e1 04 00"
+      ],
+      "expect": {
+        "result": null
+      }
+    },
+    {
+      "id": "scalar/mann-whitney-null-b",
+      "op": "scalar",
+      "note": "a NULL B: NULL",
+      "function": "euler_sketch_ab_mann_whitney",
+      "args": [
+        "01 02 10 03 00 06 e1 04 00", null
+      ],
+      "expect": {
+        "result": null
+      }
+    },
+    {
+      "id": "scalar/mann-whitney-error-factors",
+      "op": "scalar",
+      "note": "neither factor divides the other",
+      "function": "euler_sketch_ab_mann_whitney",
+      "args": [
+        "01 02 10 03 00 06 e1 04 00", "01 02 18 02 00 05 1d 00"
+      ],
+      "expect": {
+        "error": "incompatible_factors"
+      }
+    },
+    {
+      "id": "scalar/mann-whitney-error-factors-empty",
+      "op": "scalar",
+      "note": "the factors are checked before emptiness",
+      "function": "euler_sketch_ab_mann_whitney",
+      "args": [
+        "01 00 10", "01 00 18"
+      ],
+      "expect": {
+        "error": "incompatible_factors"
+      }
+    },
+    {
+      "id": "scalar/mann-whitney-error-malformed",
+      "op": "scalar",
+      "note": "malformed bytes",
+      "function": "euler_sketch_ab_mann_whitney",
+      "args": [
+        "01 02 10 03 00 06 e1 04 00", "02 00 10"
+      ],
+      "expect": {
+        "error": "malformed_sketch"
+      }
+    },
+    {
+      "id": "scalar/threshold-test-two-shares",
+      "op": "scalar",
+      "note": "30 of 100 against 90 of 200 above 5: z^2 = 6.25, p about 0.0124",
+      "function": "euler_sketch_ab_threshold_test",
+      "args": [
+        "01 02 10 02 00 07 72 07 c5 0e", "01 02 10 02 00 07 72 07 ed 2c", "0x1.4p2"
+      ],
+      "expect": {
+        "result": {
+          "share_a": "0x1.3333333333333p-2",
+          "share_b": "0x1.ccccccccccccdp-2",
+          "p_value": "0x1.96f4e57e49ce2p-7"
+        }
+      }
+    },
+    {
+      "id": "scalar/threshold-test-swapped",
+      "op": "scalar",
+      "note": "the same swapped: the shares swap, p is the same",
+      "function": "euler_sketch_ab_threshold_test",
+      "args": [
+        "01 02 10 02 00 07 72 07 ed 2c", "01 02 10 02 00 07 72 07 c5 0e", "0x1.4p2"
+      ],
+      "expect": {
+        "result": {
+          "share_a": "0x1.ccccccccccccdp-2",
+          "share_b": "0x1.3333333333333p-2",
+          "p_value": "0x1.96f4e57e49ce2p-7"
+        }
+      }
+    },
+    {
+      "id": "scalar/threshold-test-in-a-bucket",
+      "op": "scalar",
+      "note": "the split is at the top of the threshold's bucket: nothing is above 10, so the p-value is NULL and the shares are 0",
+      "function": "euler_sketch_ab_threshold_test",
+      "args": [
+        "01 02 10 02 00 07 72 07 c5 0e", "01 02 10 02 00 07 72 07 ed 2c", "0x1.4p3"
+      ],
+      "expect": {
+        "result": {
+          "share_a": "0x0.0p0",
+          "share_b": "0x0.0p0",
+          "p_value": null
+        }
+      }
+    },
+    {
+      "id": "scalar/threshold-test-minus-infinity",
+      "op": "scalar",
+      "note": "-Infinity: everything is above",
+      "function": "euler_sketch_ab_threshold_test",
+      "args": [
+        "01 02 10 02 00 07 72 07 c5 0e", "01 02 10 02 00 07 72 07 ed 2c", "-Infinity"
+      ],
+      "expect": {
+        "result": {
+          "share_a": "0x1.0p0",
+          "share_b": "0x1.0p0",
+          "p_value": null
+        }
+      }
+    },
+    {
+      "id": "scalar/threshold-test-equal-shares",
+      "op": "scalar",
+      "note": "a sketch against itself: p is exactly 1",
+      "function": "euler_sketch_ab_threshold_test",
+      "args": [
+        "01 02 10 02 00 07 72 07 c5 0e", "01 02 10 02 00 07 72 07 c5 0e", "0x1.4p2"
+      ],
+      "expect": {
+        "result": {
+          "share_a": "0x1.3333333333333p-2",
+          "share_b": "0x1.3333333333333p-2",
+          "p_value": "0x1.0p0"
+        }
+      }
+    },
+    {
+      "id": "scalar/threshold-test-fold",
+      "op": "scalar",
+      "note": "the threshold is placed with the coarser factor",
+      "function": "euler_sketch_ab_threshold_test",
+      "args": [
+        "01 02 40 06 00 07 88 04 a4 0c 05 00", "01 04 04 0c 00 02 05 00 80", "0x1.199999999999ap0"
+      ],
+      "expect": {
+        "result": {
+          "share_a": "0x1.0p-1",
+          "share_b": "0x1.0p-1",
+          "p_value": "0x1.0p0"
+        }
+      }
+    },
+    {
+      "id": "scalar/threshold-test-empty-a",
+      "op": "scalar",
+      "note": "an empty A: NULL",
+      "function": "euler_sketch_ab_threshold_test",
+      "args": [
+        "01 00 10", "01 02 10 02 00 07 72 07 c5 0e", "0x1.4p2"
+      ],
+      "expect": {
+        "result": null
+      }
+    },
+    {
+      "id": "scalar/threshold-test-empty-b",
+      "op": "scalar",
+      "note": "an empty B: NULL",
+      "function": "euler_sketch_ab_threshold_test",
+      "args": [
+        "01 02 10 02 00 07 72 07 c5 0e", "01 00 10", "0x1.4p2"
+      ],
+      "expect": {
+        "result": null
+      }
+    },
+    {
+      "id": "scalar/threshold-test-null-a",
+      "op": "scalar",
+      "note": "a NULL A: NULL",
+      "function": "euler_sketch_ab_threshold_test",
+      "args": [
+        null, "01 02 10 02 00 07 72 07 ed 2c", "0x1.4p2"
+      ],
+      "expect": {
+        "result": null
+      }
+    },
+    {
+      "id": "scalar/threshold-test-null-b",
+      "op": "scalar",
+      "note": "a NULL B: NULL",
+      "function": "euler_sketch_ab_threshold_test",
+      "args": [
+        "01 02 10 02 00 07 72 07 c5 0e", null, "0x1.4p2"
+      ],
+      "expect": {
+        "result": null
+      }
+    },
+    {
+      "id": "scalar/threshold-test-null-threshold",
+      "op": "scalar",
+      "note": "a NULL threshold: NULL",
+      "function": "euler_sketch_ab_threshold_test",
+      "args": [
+        "01 02 10 02 00 07 72 07 c5 0e", "01 02 10 02 00 07 72 07 ed 2c", null
+      ],
+      "expect": {
+        "result": null
+      }
+    },
+    {
+      "id": "scalar/threshold-test-error-nan",
+      "op": "scalar",
+      "note": "a NaN threshold is an error",
+      "function": "euler_sketch_ab_threshold_test",
+      "args": [
+        "01 02 10 02 00 07 72 07 c5 0e", "01 02 10 02 00 07 72 07 ed 2c", "NaN"
+      ],
+      "expect": {
+        "error": "invalid_value"
+      }
+    },
+    {
+      "id": "scalar/threshold-test-error-nan-empty",
+      "op": "scalar",
+      "note": "a NaN threshold is an error even when a sketch is empty",
+      "function": "euler_sketch_ab_threshold_test",
+      "args": [
+        "01 02 10 02 00 07 72 07 c5 0e", "01 00 10", "NaN"
+      ],
+      "expect": {
+        "error": "invalid_value"
+      }
+    },
+    {
+      "id": "scalar/threshold-test-error-factors",
+      "op": "scalar",
+      "note": "neither factor divides the other",
+      "function": "euler_sketch_ab_threshold_test",
+      "args": [
+        "01 02 10 02 00 07 72 07 c5 0e", "01 02 18 02 00 05 1d 00", "0x1.4p2"
+      ],
+      "expect": {
+        "error": "incompatible_factors"
+      }
+    },
+    {
+      "id": "scalar/threshold-test-error-malformed",
+      "op": "scalar",
+      "note": "malformed bytes",
+      "function": "euler_sketch_ab_threshold_test",
+      "args": [
+        "02 00 10", "01 02 10 02 00 07 72 07 ed 2c", "0x1.4p2"
       ],
       "expect": {
         "error": "malformed_sketch"

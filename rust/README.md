@@ -43,9 +43,11 @@ An accuracy level is not the scaling factor m that a sketch's bytes store. Level
 | Item | Role |
 | --- | --- |
 | `LadderEulerSketch` | The type most users want. Created from an accuracy level, 1 to 16, so any two of its sketches merge. |
-| `EulerSketch` | The general sketch: any whole scaling factor m from 1 to 32,768. Add, merge, quantile, encode, decode. |
+| `EulerSketch` | The general sketch: any whole scaling factor m from 1 to 32,768. Add, merge, subtract, quantile, bounds, sum and mean, two-sample tests, encode, decode. |
+| `RankBounds`, `CountBounds`, `QuantileWithBounds`, `ValueWithBounds` | Results of `rank_bounds`, `count_between_bounds`, `quantile_with_bounds`, `sum_with_bounds` and `mean_with_bounds`: certain bounds, rounded outward. `sum` and `mean` return the estimate alone. |
+| `MannWhitney`, `ThresholdTest` | Results of `mann_whitney` and `threshold_test`, the two-sample tests. Their `p_value` is `None` where the test has none. |
 | `convert` | Whole numbers and decimals to the nearest double, ties to even, behind `add_i64`, `add_decimal` and `add_decimal_str`. |
-| `fdlibm` | Line-for-line ports of fdlibm 5.3's `log` and `exp`, the functions behind Java's `StrictMath`. |
+| `fdlibm` | Line-for-line ports of fdlibm 5.3's `log` and `exp`, the functions behind Java's `StrictMath`, and of its `erfc`, behind the p-values. |
 | `Error`, `MalformedReason` | Every failure, and which rule of the specification a rejected sketch broke. |
 
 Differences from the Java reference that a Rust user will notice:

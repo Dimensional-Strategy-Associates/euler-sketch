@@ -165,6 +165,15 @@ def random_q(rng):
     return rng.choice([0.0, 1.0, 0.5, rng.random(), rng.random()])
 
 
+def random_threshold(rng):
+    choice = rng.randrange(12)
+    if choice == 0:
+        return rng.choice([float("nan"), "1.5", None, True, [1.0], 10**400, -(10**400), 1 + 0j])
+    if choice == 1:
+        return rng.choice([float("inf"), float("-inf"), 0, 0.0, -0.0, 1, Decimal("2.5"), Fraction(1, 3)])
+    return random_double(rng)
+
+
 def random_factor(rng):
     if rng.randrange(4) == 0:
         return 1 + rng.randrange(32768)
@@ -205,6 +214,80 @@ class MatchTest(unittest.TestCase):
         self.assertEqual(b.to_text(), a.to_text(), what)
         self.assertEqual(bytes(b), bytes(a), what)
 
+    def new_calls(self, rng, a, b, where):
+        """One random call of the bounds, sums, subtraction or the two-sample tests."""
+        choice = rng.randrange(8)
+        if choice == 0:
+            value = random_threshold(rng)
+            self.same(lambda: a.rank_bounds(value), lambda: b.rank_bounds(value), f"{where}: rank_bounds({value!r})")
+        elif choice == 1:
+            low, high = random_threshold(rng), random_threshold(rng)
+            if rng.randrange(3) and isinstance(low, float) and isinstance(high, float) and low > high:
+                low, high = high, low
+            self.same(
+                lambda: a.count_between_bounds(low, high),
+                lambda: b.count_between_bounds(low, high),
+                f"{where}: count_between_bounds({low!r}, {high!r})",
+            )
+        elif choice == 2:
+            q = random_q(rng)
+            self.same(
+                lambda: a.quantile_with_bounds(q),
+                lambda: b.quantile_with_bounds(q),
+                f"{where}: quantile_with_bounds({q!r})",
+            )
+        elif choice == 3:
+            for name in ("sum", "mean", "sum_with_bounds", "mean_with_bounds"):
+                got = self.same(lambda: getattr(a, name)(), lambda: getattr(b, name)(), f"{where}: {name}()")
+                if got[0] == "returned" and "bounds" in name and b.count:
+                    self.assertIs(type(getattr(b, name)()), eulersketch.ValueWithBounds)
+        else:
+            # Another sketch: often a part of this one, so that a subtraction succeeds.
+            other_m = random_factor(rng) if rng.randrange(4) == 0 else 1 << rng.randrange(16)
+            other_a = pure.EulerSketch(scaling_factor=other_m)
+            other_b = native.EulerSketch(scaling_factor=other_m)
+            for _ in range(rng.randrange(12)):
+                value = random_double(rng)
+                count = rng.choice([1, 1, 1, 7, 2**40])
+                self.same(lambda: other_a.add(value, count), lambda: other_b.add(value, count), where)
+            if rng.randrange(2):
+                self.same(lambda: a.merge(other_a), lambda: b.merge(other_b), f"{where}: merge first")
+            others = rng.choice([(other_a, other_b), (a, b), (None, None), (1.5, 1.5)])
+            if choice == 4:
+                self.same(lambda: a.subtract(others[0]), lambda: b.subtract(others[1]), f"{where}: subtract")
+                back_a, back_b = other_a.copy(), other_b.copy()
+                self.same(lambda: back_a.subtract(a), lambda: back_b.subtract(b), f"{where}: subtract back")
+                self.same_sketches(back_a, back_b, where)
+            elif choice < 7:
+                self.same(lambda: a.mann_whitney(others[0]), lambda: b.mann_whitney(others[1]), f"{where}: mann_whitney")
+                self.same(lambda: other_a.mann_whitney(a), lambda: other_b.mann_whitney(b), f"{where}: mann_whitney back")
+            else:
+                threshold = random_threshold(rng)
+                self.same(
+                    lambda: a.threshold_test(others[0], threshold),
+                    lambda: b.threshold_test(others[1], threshold),
+                    f"{where}: threshold_test({threshold!r})",
+                )
+                self.same(
+                    lambda: other_a.threshold_test(a, threshold),
+                    lambda: other_b.threshold_test(b, threshold),
+                    f"{where}: threshold_test back({threshold!r})",
+                )
+
+    def test_results_are_the_same_classes(self):
+        a, b = native.EulerSketch(), native.EulerSketch()
+        a.add_many([1.0, 2.0, 3.0])
+        b.add_many([2.0, 5.0])
+        self.assertIs(type(a.rank_bounds(2.0)), eulersketch.RankBounds)
+        counts = a.count_between_bounds(1.5, 9)
+        self.assertIs(type(counts), eulersketch.CountBounds)
+        self.assertEqual([type(c) for c in counts], [int, int])
+        self.assertIs(type(a.quantile_with_bounds(0.5)), eulersketch.QuantileWithBounds)
+        self.assertIs(type(a.sum_with_bounds()), eulersketch.ValueWithBounds)
+        self.assertIs(type(a.mean_with_bounds()), eulersketch.ValueWithBounds)
+        self.assertIs(type(a.mann_whitney(b)), eulersketch.MannWhitneyResult)
+        self.assertIs(type(a.threshold_test(b, 2.5)), eulersketch.ThresholdTestResult)
+
     def test_random_calls(self):
         seed = int(os.environ.get("EULERSKETCH_MATCH_SEED", "20261207"))
         rng = random.Random(seed)
@@ -221,8 +304,10 @@ class MatchTest(unittest.TestCase):
                 b = native.EulerSketch(scaling_factor=m)
             for step in range(rng.randrange(60)):
                 where = f"{what}, step {step}"
-                choice = rng.randrange(12)
-                if choice < 4:
+                choice = rng.randrange(16)
+                if choice >= 12:
+                    self.new_calls(rng, a, b, where)
+                elif choice < 4:
                     value = random_value(rng)
                     self.same(lambda: a.add(value), lambda: b.add(value), f"{where}: add({value!r})")
                 elif choice < 6:
@@ -293,6 +378,9 @@ class MatchTest(unittest.TestCase):
             x = random_double(rng)
             self.assertEqual(bits(native._log(x)), bits(_fdlibm.log(x)), x.hex())
             self.assertEqual(bits(native._exp(x)), bits(_fdlibm.exp(x)), x.hex())
+            x = abs(x) if rng.randrange(2) else rng.uniform(0.0, 30.0)
+            if x == x and x != float("inf"):
+                self.assertEqual(bits(native._erfc(x)), bits(_fdlibm.erfc(x)), x.hex())
 
     def test_choosing(self):
         rng = random.Random(13)

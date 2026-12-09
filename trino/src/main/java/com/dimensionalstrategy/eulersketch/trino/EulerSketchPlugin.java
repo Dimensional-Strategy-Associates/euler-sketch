@@ -7,7 +7,7 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 
 /**
- * The Trino plugin: registers the ten {@code euler_sketch_} SQL functions of docs/SPEC.md,
+ * The Trino plugin: registers the twenty-two SQL functions of docs/SPEC.md,
  * "Engine integration". Sketches are plain VARBINARY values in the one EulerSketch byte format.
  *
  * <p>Trino finds this class through {@code META-INF/services/io.trino.spi.Plugin} when the
@@ -20,6 +20,11 @@ public final class EulerSketchPlugin implements Plugin {
         EulerSketchAggFunction.class,
         EulerSketchAggWithLevelFunction.class,
         EulerSketchMergeAggFunction.class,
-        EulerSketchScalarFunctions.class)));
+        EulerSketchScalarFunctions.class,
+        EulerApproxPercentileFunction.class,
+        EulerApproxPercentileWithLevelFunction.class,
+        EulerApproxPercentilesFunction.class,
+        EulerApproxPercentilesWithLevelFunction.class,
+        EulerSketchAnalysisFunctions.class)));
   }
 }

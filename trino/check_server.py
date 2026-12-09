@@ -107,50 +107,111 @@ def value_literal(sql_type, value):
     return "CAST(DECIMAL '%s' AS %s)" % (value, sql_type)
 
 
+def array_literal(qs):
+    items = ["CAST(NULL AS double)" if q is None else double_literal(q) for q in qs]
+    return "ARRAY[%s]" % ", ".join(items) if items else "CAST(ARRAY[] AS array(double))"
+
+
 def aggregate_sql(case):
+    """The query for an aggregate case and the kind of its result."""
+    function = case["function"]
+    percentile = function.startswith("euler_approx_percentile")
+    several = function == "euler_approx_percentiles"
+    if percentile != (("q" in case) != ("q_rows" in case)):
+        raise SystemExit("%s: a percentile case needs q or q_rows, and no other case may" % case["id"])
     sql_type = "varbinary" if case["type"] == "sketch" else case["type"]
+    q_type = "array(double)" if several else "double"
     level = case.get("accuracy_level")
+    q_rows = case.get("q_rows")
     rows = []
     for i, value in enumerate(case["values"]):
         row_level = level[i] if isinstance(level, list) else "NULL"
-        rows.append("(%s, CAST(%s AS integer))" % (value_literal(sql_type, value), row_level))
+        if q_rows is None:
+            row_q = "CAST(NULL AS %s)" % q_type
+        else:
+            row_q = array_literal(q_rows[i]) if several else double_literal(q_rows[i])
+        rows.append(
+            "(%s, CAST(%s AS integer), %s)" % (value_literal(sql_type, value), row_level, row_q))
     if rows:
-        table = "(VALUES %s) AS t(v, lvl)" % ", ".join(rows)
+        table = "(VALUES %s) AS t(v, lvl, q)" % ", ".join(rows)
     else:
-        table = ("(SELECT * FROM (VALUES (0, CAST(NULL AS %s), CAST(NULL AS integer)))"
-                 " AS e(i, v, lvl) WHERE i < 0) AS t" % sql_type)
-    if "accuracy_level" not in case:
-        call = "%s(v)" % case["function"]
-    elif level is None:
-        call = "%s(v, NULL)" % case["function"]
-    elif isinstance(level, list):
-        call = "%s(v, lvl)" % case["function"]
-    else:
-        call = "%s(v, %s)" % (case["function"], level)
-    return "SELECT to_hex(%s) FROM %s" % (call, table)
+        table = ("(SELECT * FROM (VALUES (0, CAST(NULL AS %s), CAST(NULL AS integer), CAST(NULL AS %s)))"
+                 " AS e(i, v, lvl, q) WHERE i < 0) AS t" % (sql_type, q_type))
+    arguments = ["v"]
+    if q_rows is not None:
+        arguments.append("q")
+    elif percentile:
+        q = case["q"]
+        arguments.append("NULL" if q is None else array_literal(q) if several else double_literal(q))
+    if "accuracy_level" in case:
+        arguments.append("NULL" if level is None else "lvl" if isinstance(level, list) else level)
+    call = "%s(%s)" % (function, ", ".join(arguments))
+    if several:
+        return "SELECT transform(%s, q -> %s) FROM %s" % (call, hex_double("q"), table), "doubles"
+    if percentile:
+        return "SELECT %s FROM %s" % (hex_double(call), table), "double"
+    return "SELECT to_hex(%s) FROM %s" % (call, table), "sketch"
+
+
+# The kinds of each scalar function's arguments, then of its result. A result written as a tuple
+# is a ROW: whether its fields are doubles or whole numbers, then their names.
+ROW = lambda *names: ("double", names)  # noqa: E731
+SIGNATURES = {
+    "merge": ("sketch", "sketch", "sketch"),
+    "subtract": ("sketch", "sketch", "sketch"),
+    "quantile": ("sketch", "double", "double"),
+    "quantiles": ("sketch", "doubles", "doubles"),
+    "count": ("sketch", "plain"),
+    "accuracy": ("sketch", "double"),
+    "sum": ("sketch", "double"),
+    "mean": ("sketch", "double"),
+    "accuracy_level": ("sketch", "plain"),
+    "to_text": ("sketch", "plain"),
+    "from_text": ("text", "sketch"),
+    "rank_bounds": ("sketch", "double", ROW("lower", "upper")),
+    "count_between_bounds": ("sketch", "double", "double", ("bigint", ("lower", "upper"))),
+    "quantile_with_bounds": (
+        "sketch", "double", ROW("value", "value_lower", "value_upper", "rank_lower", "rank_upper")),
+    "sum_with_bounds": ("sketch", ROW("value", "lower", "upper")),
+    "mean_with_bounds": ("sketch", ROW("value", "lower", "upper")),
+    "ab_mann_whitney": (
+        "sketch", "sketch", ROW("probability", "probability_lower", "probability_upper", "p_value")),
+    "ab_threshold_test": ("sketch", "sketch", "double", ROW("share_a", "share_b", "p_value")),
+}
 
 
 def scalar_sql(case):
     kind = case["function"][len("euler_sketch_"):]
+    if kind not in SIGNATURES:
+        raise SystemExit("%s: unknown function %s" % (case["id"], case["function"]))
+    signature = SIGNATURES[kind]
+    if len(case["args"]) != len(signature) - 1:
+        raise SystemExit("%s: %s takes %d arguments" % (case["id"], case["function"], len(signature) - 1))
     args = []
-    for i, a in enumerate(case["args"]):
+    for a, argument in zip(case["args"], signature):
         if a is None:
             args.append("NULL")
-        elif i == 0 and kind == "from_text":
+        elif argument == "text":
             args.append("'%s'" % a.replace("'", "''"))
-        elif i == 1 and kind == "quantile":
+        elif argument == "double":
             args.append(double_literal(a))
-        elif i == 1 and kind == "quantiles":
-            qs = ["CAST(NULL AS double)" if q is None else double_literal(q) for q in a]
-            args.append("ARRAY[%s]" % ", ".join(qs) if qs else "CAST(ARRAY[] AS array(double))")
+        elif argument == "doubles":
+            args.append(array_literal(a))
         else:
             args.append(sketch_literal(a))
     call = "%s(%s)" % (case["function"], ", ".join(args))
-    if kind in ("merge", "from_text"):
+    result = signature[-1]
+    if isinstance(result, tuple):
+        # A ROW is read field by field, by the spec's names, after a column that says whether
+        # the row itself is NULL.
+        of, names = result
+        fields = [hex_double("r." + name) if of == "double" else "r." + name for name in names]
+        return "SELECT r IS NULL, %s FROM (SELECT %s) AS x(r)" % (", ".join(fields), call), result
+    if result == "sketch":
         return "SELECT to_hex(%s)" % call, "sketch"
-    if kind in ("quantile", "accuracy"):
+    if result == "double":
         return "SELECT %s" % hex_double(call), "double"
-    if kind == "quantiles":
+    if result == "doubles":
         return "SELECT transform(%s, q -> %s)" % (call, hex_double("q")), "doubles"
     return "SELECT %s" % call, "plain"
 
@@ -159,7 +220,7 @@ def check(server, case):
     """Returns None when the case passes, else a description of what went wrong."""
     expect = case["expect"]
     if case["op"] == "aggregate":
-        sql, kind = aggregate_sql(case), "sketch"
+        sql, kind = aggregate_sql(case)
     elif case["op"] == "scalar":
         sql, kind = scalar_sql(case)
     else:
@@ -170,13 +231,28 @@ def check(server, case):
         if "error" not in expect:
             return "expected %r but the query failed: %s" % (expect, e)
         found = CODE.search(str(e))
-        code = found.group(1) if found and "euler_sketch_" in str(e) else None
+        ours = "euler_sketch_" in str(e) or "euler_approx_" in str(e)
+        code = found.group(1) if found and ours else None
         return None if code == expect["error"] else "expected %s, got: %s" % (expect["error"], e)
     if "error" in expect:
         return "expected error %s but got %r" % (expect["error"], rows)
     if len(rows) != 1:
         return "expected one row, got %r" % (rows,)
     got, want = rows[0][0], expect["result"]
+    if isinstance(kind, tuple):
+        of, names = kind
+        if got or want is None:
+            return None if got and want is None else "expected %r, got a NULL row: %r" % (want, got)
+        shown, wanted = {}, {}
+        for name, field in zip(names, rows[0][1:]):
+            if of == "double":
+                shown[name] = None if field is None else bits_to_hex_float(field)
+                wanted[name] = normal(want[name])
+            else:
+                shown[name], wanted[name] = str(field), want[name]
+        if list(want) != list(names):
+            return "the case's fields %r are not the function's %r" % (list(want), list(names))
+        return None if shown == wanted else "expected %r, got %r" % (wanted, shown)
     if got is None or want is None:
         return None if got is None and want is None else "expected %r, got %r" % (want, got)
     if kind == "sketch":
@@ -198,9 +274,9 @@ def main():
     wait_until_ready(server)
     version = run(server, "SELECT version()")[0][0]
 
-    functions = sorted({row[0] for row in run(server, "SHOW FUNCTIONS LIKE 'euler_sketch_%'")})
-    if len(functions) != 10:
-        raise SystemExit("expected the ten euler_sketch_ functions, the server has %r" % functions)
+    functions = sorted({row[0] for row in run(server, "SHOW FUNCTIONS LIKE 'euler_%'")})
+    if len(functions) != 22:
+        raise SystemExit("expected the twenty-two functions, the server has %r" % functions)
 
     passed, left_out, failures = 0, [], []
     files = sorted(ENGINE_DIR.glob("*.json"))
@@ -208,11 +284,12 @@ def main():
         raise SystemExit("no case files in %s" % ENGINE_DIR)
     for path in files:
         envelope = json.loads(path.read_text(encoding="utf-8"))
-        if (envelope["suite"], envelope["format"]) != ("eulersketch-engine-conformance", 1):
-            raise SystemExit("%s: not an engine suite file of format 1" % path)
+        if (envelope["suite"], envelope["format"]) != ("eulersketch-engine-conformance", 2):
+            raise SystemExit("%s: not an engine suite file of format 2" % path)
         for case in envelope["cases"]:
-            level = case.get("accuracy_level")
-            if isinstance(level, list) and len(set(level)) == 1:
+            level, q_rows = case.get("accuracy_level"), case.get("q_rows")
+            if (isinstance(level, list) and len(set(level)) == 1
+                    or isinstance(q_rows, list) and len({json.dumps(q) for q in q_rows}) == 1):
                 # The contract's allowance: Trino cannot tell a constant from a column.
                 left_out.append(case["id"])
                 continue
@@ -226,7 +303,7 @@ def main():
         print("FAILED " + failure)
     print("conformance: %d engine cases passed on a Trino %s server; left out %d that need an"
           " engine to tell a constant from a column: %s" % (passed, version, len(left_out), left_out))
-    if failures or passed == 0 or len(left_out) > 1:
+    if failures or passed == 0 or len(left_out) > 3:
         raise SystemExit(1)
 
 

@@ -1,5 +1,5 @@
-//! EulerSketch for PostgreSQL: the `eulersketch` column type and the ten `euler_sketch_` SQL
-//! functions of `docs/SPEC.md`, section "Engine integration".
+//! EulerSketch for PostgreSQL: the `eulersketch` column type and the twenty-two `euler_sketch_` and
+//! `euler_approx_` SQL functions of `docs/SPEC.md`, section "Engine integration".
 //!
 //! This crate is glue only. Every byte of sketch arithmetic, the numeric conversions and the text
 //! form live in the core crate in `../rust`; nothing here computes a bucket, parses a number or
@@ -16,6 +16,7 @@ use pgrx::{Array, Internal};
 use std::ffi::{CStr, CString};
 
 mod aggregate;
+mod analysis;
 
 pgrx::pg_module_magic!(name, version);
 
@@ -53,6 +54,19 @@ pub(crate) fn fail(error: Error) -> ! {
             PgSqlErrorCode::ERRCODE_NUMERIC_VALUE_OUT_OF_RANGE,
             "total_overflow",
         ),
+        Error::InvalidValue => (
+            PgSqlErrorCode::ERRCODE_INVALID_PARAMETER_VALUE,
+            "invalid_value",
+        ),
+        Error::InvalidRange(_, _) => (
+            PgSqlErrorCode::ERRCODE_INVALID_PARAMETER_VALUE,
+            "invalid_range",
+        ),
+        Error::SumTooLarge => (
+            PgSqlErrorCode::ERRCODE_NUMERIC_VALUE_OUT_OF_RANGE,
+            "sum_too_large",
+        ),
+        Error::NegativeCount => (PgSqlErrorCode::ERRCODE_DATA_EXCEPTION, "negative_count"),
         // The functions here never ask the core for anything that fails another way.
         _ => (PgSqlErrorCode::ERRCODE_INTERNAL_ERROR, "internal"),
     };
@@ -140,6 +154,28 @@ fn eulersketch_from_bytea(bytes: &[u8]) -> Vec<u8> {
     decode(bytes).encode()
 }
 
+/// Ends the query if the array in argument `index` has more than one dimension. A result has its
+/// input's length and order, which only means something for a plain list.
+///
+/// # Safety
+///
+/// Argument `index` of `fcinfo` must be a non-NULL array.
+pub(crate) unsafe fn check_one_dimensional(fcinfo: pg_sys::FunctionCallInfo, index: usize) {
+    // SAFETY: the caller says the argument is a non-NULL array, and detoasting one gives a valid
+    // ArrayType header.
+    let dimensions = unsafe {
+        let datum = pgrx::pg_get_nullable_datum(fcinfo, index).value;
+        (*pg_sys::pg_detoast_datum(datum.cast_mut_ptr()).cast::<pg_sys::ArrayType>()).ndim
+    };
+    if dimensions > 1 {
+        fail_with(
+            PgSqlErrorCode::ERRCODE_ARRAY_ELEMENT_ERROR,
+            "invalid_quantile",
+            "the quantiles must be a one-dimensional array",
+        );
+    }
+}
+
 // ---------------------------------------------------------------------------------------------
 // The eight scalar functions. All are STRICT in SQL, so a NULL argument gives NULL before any of
 // this code runs.
@@ -163,20 +199,8 @@ fn euler_sketch_quantiles(
     qs: Array<f64>,
     fcinfo: pg_sys::FunctionCallInfo,
 ) -> Vec<Option<f64>> {
-    // The result has the input's length and order, which only means something for a plain list.
-    // SAFETY: argument 1 is a non-NULL array, since the function is STRICT, and detoasting it
-    // gives a valid ArrayType header.
-    let dimensions = unsafe {
-        let datum = pgrx::pg_get_nullable_datum(fcinfo, 1).value;
-        (*pg_sys::pg_detoast_datum(datum.cast_mut_ptr()).cast::<pg_sys::ArrayType>()).ndim
-    };
-    if dimensions > 1 {
-        fail_with(
-            PgSqlErrorCode::ERRCODE_ARRAY_ELEMENT_ERROR,
-            "invalid_quantile",
-            "the quantiles must be a one-dimensional array",
-        );
-    }
+    // SAFETY: argument 1 is a non-NULL array, since the function is STRICT.
+    unsafe { check_one_dimensional(fcinfo, 1) };
     let sketch = decode(sketch);
     // The core answers a list of quantiles in one walk and knows nothing of NULL, so the NULL
     // elements step aside and come back in their own positions.

@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -66,7 +67,7 @@ class EngineConformanceTest {
       assertEquals(new HashSet<>(Arrays.asList("suite", "format", "sketch_version", "cases")),
           envelope.keySet(), file.toString());
       assertEquals("eulersketch-engine-conformance", envelope.get("suite"));
-      assertEquals(1, envelope.get("format"));
+      assertEquals(2, envelope.get("format"));
       assertEquals(1, envelope.get("sketch_version"));
       for (Object o : (List<?>) envelope.get("cases")) {
         @SuppressWarnings("unchecked")
@@ -75,7 +76,7 @@ class EngineConformanceTest {
         assertTrue(ids.add(id), "duplicate case id " + id);
         Map<?, ?> expect = (Map<?, ?>) c.get("expect");
         if ("aggregate".equals(c.get("op"))) {
-          assertEquals(keys(c, "type", "values", "accuracy_level"), c.keySet(), id);
+          assertEquals(keys(c, "type", "values", "accuracy_level", "q", "q_rows"), c.keySet(), id);
           runAggregate(id, c, expect);
         } else if ("scalar".equals(c.get("op"))) {
           assertEquals(keys(c, "args"), c.keySet(), id);
@@ -94,7 +95,7 @@ class EngineConformanceTest {
   private static Set<String> keys(Map<String, Object> c, String... own) {
     Set<String> out = new HashSet<>(Arrays.asList("id", "op", "note", "function", "expect"));
     for (String k : own) {
-      if (c.containsKey(k) || !k.equals("accuracy_level")) {
+      if (c.containsKey(k) || !Arrays.asList("accuracy_level", "q", "q_rows").contains(k)) {
         out.add(k);
       }
     }
@@ -110,28 +111,58 @@ class EngineConformanceTest {
     boolean hasLevel = c.containsKey("accuracy_level");
     Object level = c.get("accuracy_level");
 
+    // The one-call percentiles take q, or an array of q, between the value and the level.
+    boolean percentile = function.startsWith("euler_approx_percentile");
+    boolean several = function.equals("euler_approx_percentiles");
+    assertEquals(percentile, c.containsKey("q") != c.containsKey("q_rows"), id);
+    List<?> qRows = (List<?>) c.get("q_rows");
+
     List<Row> rows = new ArrayList<>();
     for (int i = 0; i < values.size(); i++) {
       Integer rowLevel = level instanceof List ? Integer.valueOf((String) ((List<?>) level).get(i)) : null;
-      rows.add(RowFactory.create(i, value(type, values.get(i)), rowLevel));
+      Object rowQ = qRows == null ? null : several ? doubles(qRows.get(i)) : parseDouble((String) qRows.get(i));
+      rows.add(RowFactory.create(i, value(type, values.get(i)), rowLevel, rowQ));
     }
     StructType schema = new StructType(new StructField[] {
       DataTypes.createStructField("i", DataTypes.IntegerType, false),
       DataTypes.createStructField("v", sparkType(type), true),
-      DataTypes.createStructField("lvl", DataTypes.IntegerType, true)
+      DataTypes.createStructField("lvl", DataTypes.IntegerType, true),
+      DataTypes.createStructField("q",
+          several ? DataTypes.createArrayType(DataTypes.DoubleType, true) : DataTypes.DoubleType, true)
     });
 
-    List<String> calls = new ArrayList<>();
-    if (!hasLevel) {
-      calls.add(function + "(v)");
-    } else if (level == null) {
-      calls.add(function + "(v, NULL)");
-      calls.add(function + "(v, CAST(NULL AS INT))");
-    } else if (level instanceof List) {
-      calls.add(function + "(v, lvl)");
+    // Each way of writing q, then each way of writing the level.
+    List<String> starts = new ArrayList<>();
+    if (!percentile) {
+      starts.add(function + "(v");
+    } else if (qRows != null) {
+      starts.add(function + "(v, q");
+    } else if (c.get("q") == null) {
+      starts.add(function + "(v, NULL");
+      starts.add(function + "(v, CAST(NULL AS " + (several ? "ARRAY<DOUBLE>" : "DOUBLE") + ")");
+    } else if (several) {
+      StringBuilder array = new StringBuilder("array(");
+      for (Object q : (List<?>) c.get("q")) {
+        array.append(array.length() > 6 ? ", " : "").append(sqlDouble(q));
+      }
+      starts.add(function + "(v, " + array + ")");
     } else {
-      calls.add(function + "(v, " + level + ")");
+      starts.add(function + "(v, " + sqlDouble(c.get("q")));
     }
+    List<String> calls = new ArrayList<>();
+    for (String start : starts) {
+      if (!hasLevel) {
+        calls.add(start + ")");
+      } else if (level == null) {
+        calls.add(start + ", NULL)");
+        calls.add(start + ", CAST(NULL AS INT))");
+      } else if (level instanceof List) {
+        calls.add(start + ", lvl)");
+      } else {
+        calls.add(start + ", " + level + ")");
+      }
+    }
+    String resultKind = several ? "doubles" : percentile ? "double" : "sketch";
 
     List<Row> reversed = new ArrayList<>(rows);
     Collections.reverse(reversed);
@@ -149,8 +180,60 @@ class EngineConformanceTest {
           checkError(what, expect, e);
           continue;
         }
-        check(what, expect, query, "sketch");
+        check(what, expect, query, resultKind);
       }
+    }
+  }
+
+  /** A double as SQL text that Spark reads back to the same bits; a NULL element is NULL. */
+  private static String sqlDouble(Object q) {
+    if (q == null) {
+      return "CAST(NULL AS DOUBLE)";
+    }
+    double v = parseDouble((String) q);
+    if (Double.isNaN(v)) {
+      return "double('NaN')";
+    }
+    return Double.isInfinite(v) ? "double('" + (v > 0 ? "" : "-") + "Infinity')" : "double('" + v + "')";
+  }
+
+  private static List<Double> doubles(Object array) {
+    if (array == null) {
+      return null;
+    }
+    List<Double> out = new ArrayList<>();
+    for (Object q : (List<?>) array) {
+      out.add(q == null ? null : parseDouble((String) q));
+    }
+    return out;
+  }
+
+  /** The kinds of a scalar function's arguments, and then of its result. */
+  private static String[] signature(String kind) {
+    switch (kind) {
+      case "merge": return new String[] {"sketch", "sketch", "sketch"};
+      case "subtract": return new String[] {"sketch", "sketch", "sketch"};
+      case "quantile": return new String[] {"sketch", "double", "double"};
+      case "quantiles": return new String[] {"sketch", "doubles", "doubles"};
+      case "count": return new String[] {"sketch", "bigint"};
+      case "accuracy": return new String[] {"sketch", "double"};
+      case "sum": return new String[] {"sketch", "double"};
+      case "mean": return new String[] {"sketch", "double"};
+      case "accuracy_level": return new String[] {"sketch", "integer"};
+      case "to_text": return new String[] {"sketch", "text"};
+      case "from_text": return new String[] {"text", "sketch"};
+      case "rank_bounds": return new String[] {"sketch", "double", "struct:lower,upper"};
+      case "count_between_bounds": return new String[] {"sketch", "double", "double", "bigints:lower,upper"};
+      case "quantile_with_bounds":
+        return new String[] {"sketch", "double", "struct:value,value_lower,value_upper,rank_lower,rank_upper"};
+      case "sum_with_bounds": return new String[] {"sketch", "struct:value,lower,upper"};
+      case "mean_with_bounds": return new String[] {"sketch", "struct:value,lower,upper"};
+      case "ab_mann_whitney":
+        return new String[] {"sketch", "sketch", "struct:probability,probability_lower,probability_upper,p_value"};
+      case "ab_threshold_test":
+        return new String[] {"sketch", "sketch", "double", "struct:share_a,share_b,p_value"};
+      default:
+        throw new AssertionError("unknown function euler_sketch_" + kind);
     }
   }
 
@@ -193,52 +276,45 @@ class EngineConformanceTest {
     String function = (String) c.get("function");
     List<?> args = (List<?>) c.get("args");
     String kind = function.substring("euler_sketch_".length());
-    boolean secondIsDouble = kind.equals("quantile");
-    boolean secondIsArray = kind.equals("quantiles");
-    boolean firstIsText = kind.equals("from_text");
+    String[] signature = signature(kind);
+    assertEquals(signature.length - 1, args.size(), id);
+    String resultKind = signature[signature.length - 1];
 
     // The arguments as Java values and their Spark types.
     List<Object> javaArgs = new ArrayList<>();
     List<StructField> fields = new ArrayList<>();
+    StringBuilder names = new StringBuilder();
     for (int i = 0; i < args.size(); i++) {
       Object a = args.get(i);
       DataType type;
       Object value;
-      if (i == 0 && firstIsText) {
-        type = DataTypes.StringType;
-        value = a;
-      } else if (i == 1 && secondIsDouble) {
-        type = DataTypes.DoubleType;
-        value = a == null ? null : parseDouble((String) a);
-      } else if (i == 1 && secondIsArray) {
-        type = DataTypes.createArrayType(DataTypes.DoubleType, true);
-        if (a == null) {
-          value = null;
-        } else {
-          List<Double> qs = new ArrayList<>();
-          for (Object q : (List<?>) a) {
-            qs.add(q == null ? null : parseDouble((String) q));
-          }
-          value = qs;
-        }
-      } else {
-        type = DataTypes.BinaryType;
-        value = a == null ? null : parseBytes((String) a);
+      switch (signature[i]) {
+        case "text":
+          type = DataTypes.StringType;
+          value = a;
+          break;
+        case "double":
+          type = DataTypes.DoubleType;
+          value = a == null ? null : parseDouble((String) a);
+          break;
+        case "doubles":
+          type = DataTypes.createArrayType(DataTypes.DoubleType, true);
+          value = doubles(a);
+          break;
+        default:
+          type = DataTypes.BinaryType;
+          value = a == null ? null : parseBytes((String) a);
       }
       javaArgs.add(value);
       fields.add(DataTypes.createStructField("a" + i, type, true));
+      names.append(i == 0 ? "" : ", ").append("a").append(i);
     }
-    String resultKind = kind.equals("merge") || kind.equals("from_text") ? "sketch"
-        : kind.equals("quantile") || kind.equals("accuracy") ? "double"
-        : kind.equals("quantiles") ? "doubles"
-        : kind.equals("count") ? "bigint"
-        : kind.equals("accuracy_level") ? "integer" : "text";
 
     // 1. Arguments from a table.
     Dataset<Row> table = spark.createDataFrame(
         Collections.singletonList(RowFactory.create(javaArgs.toArray())),
         new StructType(fields.toArray(new StructField[0])));
-    String call = function + "(" + (args.size() == 1 ? "a0" : "a0, a1") + ")";
+    String call = function + "(" + names + ")";
     check(id + " [columns]", expect, table.selectExpr(call + " AS r"), resultKind);
 
     // 2. Arguments as literals. A NULL is an untyped NULL, and an empty array has no element type.
@@ -309,8 +385,22 @@ class EngineConformanceTest {
       case "integer":
         assertEquals(want, Integer.toString(row.getInt(0)), what);
         break;
-      default:
+      case "text":
         assertEquals(want, row.getString(0), what);
+        break;
+      default: {
+        // A struct: the spec's field names in order, doubles by their bits or whole numbers.
+        String[] names = kind.substring(kind.indexOf(':') + 1).split(",");
+        Row struct = row.getStruct(0);
+        assertEquals(Arrays.asList(names), Arrays.asList(struct.schema().fieldNames()), what);
+        Map<String, Object> got = new LinkedHashMap<>();
+        for (int i = 0; i < names.length; i++) {
+          got.put(names[i], struct.isNullAt(i) ? null
+              : kind.startsWith("bigints") ? Long.toString(struct.getLong(i))
+              : Double.toHexString(struct.getDouble(i)));
+        }
+        assertEquals(want, got, what);
+      }
     }
   }
 

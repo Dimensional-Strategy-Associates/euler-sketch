@@ -1,0 +1,457 @@
+{
+  "suite": "eulersketch-conformance",
+  "format": 3,
+  "sketch_version": 1,
+  "cases": [
+    {
+      "id": "subtract/undoes-merge",
+      "op": "subtract",
+      "note": "the worked example merged with six more values, minus those six, is the worked example",
+      "a": "01 2a 10 03 05 00 05 00 fc 09 03 0c 02 02 28 07 4c 00",
+      "b": "01 2a 10 02 03 00 06 e1 04 00 01 c2 01 00",
+      "expect": {
+        "sketch": "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00"
+      }
+    },
+    {
+      "id": "subtract/undoes-merge-other-side",
+      "op": "subtract",
+      "note": "the same merge minus the worked example",
+      "a": "01 2a 10 03 05 00 05 00 fc 09 03 0c 02 02 28 07 4c 00",
+      "b": "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00",
+      "expect": {
+        "sketch": "01 2a 10 02 03 00 06 e1 04 00 01 c2 01 00"
+      }
+    },
+    {
+      "id": "subtract/from-itself",
+      "op": "subtract",
+      "note": "a sketch minus itself is an empty sketch with its factor, not NULL",
+      "a": "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00",
+      "b": "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00",
+      "expect": {
+        "sketch": "01 00 10"
+      }
+    },
+    {
+      "id": "subtract/empty-from-full",
+      "op": "subtract",
+      "note": "subtracting an empty sketch changes nothing",
+      "a": "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00",
+      "b": "01 00 10",
+      "expect": {
+        "sketch": "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00"
+      }
+    },
+    {
+      "id": "subtract/empty-from-empty",
+      "op": "subtract",
+      "note": "two empty sketches",
+      "a": "01 00 10",
+      "b": "01 00 10",
+      "expect": {
+        "sketch": "01 00 10"
+      }
+    },
+    {
+      "id": "subtract/bucket-reaches-zero",
+      "op": "subtract",
+      "note": "buckets that reach 0 are dropped: a dense store becomes sparse",
+      "a": "01 02 10 06 02 06 00 00 00 36 00",
+      "b": "01 04 10 03 04 01 07",
+      "expect": {
+        "sketch": "01 02 10 03 02 06 83 0d 00"
+      }
+    },
+    {
+      "id": "subtract/partial-counts",
+      "op": "subtract",
+      "note": "counts go down without reaching 0",
+      "a": "01 32 10 04 02 00 06 21 04 69 01 6c 03 05",
+      "b": "01 32 10 01 02 00 06 21 03 2a 01 6c 03 04",
+      "expect": {
+        "sketch": "01 2a 10 03 02 00 06 21 03 06 01 6c 00"
+      }
+    },
+    {
+      "id": "subtract/only-zero-count",
+      "op": "subtract",
+      "note": "only zero counts",
+      "a": "01 20 10 07",
+      "b": "01 20 10 03",
+      "expect": {
+        "sketch": "01 20 10 04"
+      }
+    },
+    {
+      "id": "subtract/only-negative-store",
+      "op": "subtract",
+      "note": "only the negative store changes",
+      "a": "01 0a 10 01 00 00 02 00 06 21 01 02",
+      "b": "01 08 10 01 44 00",
+      "expect": {
+        "sketch": "01 0a 10 01 00 00 02 00 06 21 00"
+      }
+    },
+    {
+      "id": "subtract/large-counts",
+      "op": "subtract",
+      "note": "counts near 2^56",
+      "a": "01 02 10 02 00 06 21 38 fe ff ff ff ff ff ff fe ff ff ff ff ff ff",
+      "b": "01 02 10 02 00 06 21 38 fd ff ff ff ff ff ff 00 00 00 00 00 00 00",
+      "expect": {
+        "sketch": "01 02 10 02 00 06 21 38 00 00 00 00 00 00 00 fd ff ff ff ff ff ff"
+      }
+    },
+    {
+      "id": "subtract/largest-total",
+      "op": "subtract",
+      "note": "the largest total minus its zero count",
+      "a": "01 22 10 7f 80 01 00 06 a1 18 8a 62 28 8a a1 28 86 a2 18 8a 06 62 28 8a a1 28 86 a2 18 8a 62 28 8a 06 a1 28 86 62 28 8a a1 28 86 a2 18 8a 06 62 28 8a a1 28 86 a2 18 8a 62 28 8a 06 a1 28 86 a2 18 8a a1 28 86 a2 18 8a 06 62 28 8a a1 28 86 a2 18 8a 62 28 8a 06 a1 28 86 a2 18 8a 62 28 86 a2 18 8a 06 62 28 8a a1 28 86 a2 18 8a 62 28 02 38 fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff 38 fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff 38 fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff 38 fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff 38 fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff 38 fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff 38 fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff 38 fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff",
+      "b": "01 20 10 7f",
+      "expect": {
+        "sketch": "01 02 10 80 01 00 06 a1 18 8a 62 28 8a a1 28 86 a2 18 8a 06 62 28 8a a1 28 86 a2 18 8a 62 28 8a 06 a1 28 86 62 28 8a a1 28 86 a2 18 8a 06 62 28 8a a1 28 86 a2 18 8a 62 28 8a 06 a1 28 86 a2 18 8a a1 28 86 a2 18 8a 06 62 28 8a a1 28 86 a2 18 8a 62 28 8a 06 a1 28 86 a2 18 8a 62 28 86 a2 18 8a 06 62 28 8a a1 28 86 a2 18 8a 62 28 02 38 fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff 38 fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff 38 fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff 38 fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff 38 fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff 38 fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff 38 fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff 38 fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff"
+      }
+    },
+    {
+      "id": "subtract/fold-b-32-from-16",
+      "op": "subtract",
+      "note": "b at m=32 is folded to m=16 before its counts come out",
+      "a": "01 32 10 02 04 00 05 00 7c 03 5f 02 01 28 02 02",
+      "b": "01 2a 20 01 04 00 07 81 00 10 02 07 01 50 00",
+      "expect": {
+        "sketch": "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00"
+      }
+    },
+    {
+      "id": "subtract/fold-a-64-minus-16",
+      "op": "subtract",
+      "note": "a at m=64 is folded to m=16: the result has the coarser factor",
+      "a": "01 0a 40 06 95 02 08 8a 00 01 01 84 00 01 95 02 00",
+      "b": "01 02 10 02 45 06 22 00",
+      "expect": {
+        "sketch": "01 0a 10 03 00 06 00 08 01 01 01 45 00"
+      }
+    },
+    {
+      "id": "subtract/fold-a-empty-b",
+      "op": "subtract",
+      "note": "an empty coarser b still drags the result down to its factor",
+      "a": "01 0a 40 06 95 02 08 8a 00 01 01 84 00 01 95 02 00",
+      "b": "01 00 04",
+      "expect": {
+        "sketch": "01 0a 04 03 11 04 78 02 0c 01 11 00"
+      }
+    },
+    {
+      "id": "subtract/fold-empty-a",
+      "op": "subtract",
+      "note": "an empty a at m=32 minus an empty b at m=16 is empty at m=16",
+      "a": "01 00 20",
+      "b": "01 00 10",
+      "expect": {
+        "sketch": "01 00 10"
+      }
+    },
+    {
+      "id": "subtract/fold-negative-indexes",
+      "op": "subtract",
+      "note": "values below 1 fold with floor(j / 2), toward minus infinity",
+      "a": "01 02 10 04 8b 01 06 22 08 00 01 0c",
+      "b": "01 04 20 04 07 01 0f",
+      "expect": {
+        "sketch": "01 02 10 02 8b 01 06 22 00"
+      }
+    },
+    {
+      "id": "subtract/fold-k7-off-ladder",
+      "op": "subtract",
+      "note": "m=21 folds into m=3 with k = 7",
+      "a": "01 2a 03 02 09 c9 67 0d 97 60 21 03 81 02 e0 00 ae 80 37 8e 05 02 c0 00 00 03 0d 0d 11 40 3e 03 00",
+      "b": "01 2a 15 02 09 fb d4 05 10 28 04 4e af c5 01 2c 00 69 00 69 02 12 ae de 04 02 80 00 00 03 5b 10 7f 00 a0 b5 00",
+      "expect": {
+        "sketch": "01 02 03 01 00 00"
+      }
+    },
+    {
+      "id": "subtract/fold-32768-from-1",
+      "op": "subtract",
+      "note": "the finest level comes out of the coarsest, k = 32768",
+      "a": "01 2a 01 04 09 c3 22 0c 32 80 85 15 10 00 04 c0 01 49 b8 03 03 49 9a 24 01 03 05 0c 05 60 8a 01 07",
+      "b": "01 2a 80 80 02 02 09 99 d0 85 45 1b d5 5d 19 d8 58 64 a1 c6 b2 02 82 2a 02 50 3c 28 00 36 5c 07 00 13 94 d0 5b b6 03 02 80 00 00 03 85 d5 08 1b 5c 0a 03 d0 9f 98 22 00",
+      "expect": {
+        "sketch": "01 2a 01 02 09 c3 22 0c 32 80 85 15 10 00 04 c0 01 49 b8 03 02 80 00 00 03 05 0c 05 60 8a 00"
+      }
+    },
+    {
+      "id": "subtract/error-count-too-small",
+      "op": "subtract",
+      "note": "b has three in a bucket where a has two",
+      "a": "01 02 10 02 00 06 21 01 01",
+      "b": "01 04 10 01 00 02 03",
+      "expect": {
+        "error": "negative_count"
+      }
+    },
+    {
+      "id": "subtract/error-bucket-absent",
+      "op": "subtract",
+      "note": "b has a bucket a does not have",
+      "a": "01 02 10 02 00 06 21 00",
+      "b": "01 02 10 01 6c 00",
+      "expect": {
+        "error": "negative_count"
+      }
+    },
+    {
+      "id": "subtract/error-zero-count",
+      "op": "subtract",
+      "note": "b has more zeros than a",
+      "a": "01 22 10 01 01 00 00",
+      "b": "01 20 10 02",
+      "expect": {
+        "error": "negative_count"
+      }
+    },
+    {
+      "id": "subtract/error-negative-store",
+      "op": "subtract",
+      "note": "b has a negative value a does not have",
+      "a": "01 02 10 02 00 06 21 00",
+      "b": "01 08 10 01 00 00",
+      "expect": {
+        "error": "negative_count"
+      }
+    },
+    {
+      "id": "subtract/error-from-empty",
+      "op": "subtract",
+      "note": "anything from an empty sketch",
+      "a": "01 00 10",
+      "b": "01 02 10 01 00 00",
+      "expect": {
+        "error": "negative_count"
+      }
+    },
+    {
+      "id": "subtract/error-after-fold",
+      "op": "subtract",
+      "note": "a at m=64 has the buckets of b at m=64, but not after b is built at m=16 from a different value in the folded bucket's neighbour",
+      "a": "01 02 40 02 00 08 89 00",
+      "b": "01 04 10 05 00 01 11",
+      "expect": {
+        "error": "negative_count"
+      }
+    },
+    {
+      "id": "subtract/error-fold-count-limit",
+      "op": "subtract",
+      "note": "a at m=2 has 2^55 in each of two buckets that fold into one at m=1: the fold follows the merge rule and fails",
+      "a": "01 04 02 02 00 38 00 00 00 00 00 00 80 00 00 00 00 00 00 80",
+      "b": "01 02 01 01 00 00",
+      "expect": {
+        "error": "count_limit"
+      }
+    },
+    {
+      "id": "subtract/error-fold-count-limit-first",
+      "op": "subtract",
+      "note": "the fold is checked before the counts: the same a, minus a b it does not contain",
+      "a": "01 04 02 02 00 38 00 00 00 00 00 00 80 00 00 00 00 00 00 80",
+      "b": "01 22 01 01 01 18 00",
+      "expect": {
+        "error": "count_limit"
+      }
+    },
+    {
+      "id": "subtract/error-fold-count-limit-b",
+      "op": "subtract",
+      "note": "b is the one whose fold fails",
+      "a": "01 02 01 01 00 00",
+      "b": "01 04 02 02 00 38 00 00 00 00 00 00 80 00 00 00 00 00 00 80",
+      "expect": {
+        "error": "count_limit"
+      }
+    },
+    {
+      "id": "subtract/error-factors-16-and-24",
+      "op": "subtract",
+      "note": "neither factor divides the other",
+      "a": "01 02 10 02 00 05 13 00",
+      "b": "01 02 18 01 00 00",
+      "expect": {
+        "error": "incompatible_factors"
+      }
+    },
+    {
+      "id": "subtract/error-factors-empty",
+      "op": "subtract",
+      "note": "two empty sketches still cannot be subtracted across 16 and 24",
+      "a": "01 00 10",
+      "b": "01 00 18",
+      "expect": {
+        "error": "incompatible_factors"
+      }
+    },
+    {
+      "id": "subtract/random-0",
+      "op": "subtract",
+      "note": "a random merge at m = 16 and 16, minus its second part",
+      "a": "01 2a 10 a0 8a b6 ed e3 f5 0d 1a fb 27 0b 57 4b f0 08 0e 30 00 06 d4 40 01 14 20 00 00 04 a0 01 08 08 20 00 06 18 73 34 8c 46 44 2a 04 32 74 00 11 08 52 53 46 04 23 85 58 78 86 1c f7 2b 0c 48 ca 03 07 30 00 12 40 01 13 e0 00 03 40 00 06 70 00 09 40 00 1f 60 00 0a 09 10 80 01 0a 28 08 90 c0 3a d9 a0 51 25 17 27 99 4d 04 00 80 01 00 60 00 00 20 00 00 00 00 00 00 00 00 0e 00 00 03 00 80 03 00 00 02 00 a0 00 00 40 00 00 38 00 00 14 00 00 0c 00 00 31 03 00 00 00 00 00 0a 00 00 00 00 00 0c 00 00 00 00 00 00 00 00 00 00 00 30 00 00 00 00 00 20 00 00 00 00 00 c0 01 00 00 00 00 80 00 00 00 00 00 00 1a 4c 9f 0d 1c 90 ad 84 01 bd 02 00 90 05 00 00 00 00 08 9c 05 00 00 00 00",
+      "b": "01 2a 10 f1 d7 be d8 ce 84 0b 0d fb 27 0b 57 4b f0 0b 18 50 03 12 00 40 00 2b 20 40 0b 6a 00 04 32 04 11 52 62 83 08 0a f7 2b 0c 48 8a 04 3b e0 00 08 30 05 41 80 02 f8 00 31 27 99 4d 00 00 00 10 00 00 00 00 00 08 00 00 00 00 00 38 00 00 00 00 00 30 00 00 00 00 00 00 01 00 00 00 00 c0 00 00 00 00 00 80 01 00 00 00 00 00 01 00 00 00 00 00 34 98 3e 1b 38 20 03",
+      "expect": {
+        "sketch": "01 2a 10 af b2 f7 94 95 f1 02 0e ef 01 07 87 28 05 a1 99 68 18 15 c6 27 a2 02 04 07 08 50 24 85 75 86 12 eb 01 09 07 2c 50 30 b1 e0 40 02 02 1f 0c 24 e8 40 25 41 71 34 0a 55 02 21 06 00 00 00 06 00 00 00 00 00 00 00 00 00 00 00 70 00 00 00 a0 00 00 00 00 01 00 00 80 03 00 00 00 05 00 00 00 0c 00 00 00 0c 00 00 00 28 00 00 00 00 00 00 00 e0 00 00 00 40 00 00 00 00 2b 61 40 af 10 64 01 81 b3"
+      }
+    },
+    {
+      "id": "subtract/random-1",
+      "op": "subtract",
+      "note": "a random merge at m = 64 and 8, minus its second part",
+      "a": "01 2a 08 f5 ef d0 a8 c8 91 2c 24 8b 1b 0a da ac a0 1d 0b 94 00 3b 00 02 09 68 60 40 03 05 18 40 80 00 04 83 03 60 23 81 dc 23 49 0a 16 6c b0 31 04 74 06 42 74 d1 48 00 06 05 61 04 d4 4a 0c 66 34 02 c6 00 03 67 0b 1a 91 1a 0a d3 3b 39 40 04 1f 04 70 00 00 00 04 d0 01 01 01 3c 70 00 01 0a 00 10 20 c1 01 03 b4 b0 2c 0a 9e 02 26 28 00 00 00 80 09 00 00 00 10 00 00 00 00 14 00 00 00 00 03 00 00 00 40 00 00 00 00 80 00 00 00 00 20 00 00 00 00 01 00 00 00 80 00 00 00 00 60 00 00 00 00 18 00 00 00 00 a8 20 a2 4f e9 01 00 00 00 60 00 00 00 00 1c 00 00 00 00 25 03 00 00 00 60 00 00 00 00 00 00 00 00 00 04 00 00 00 60 00 00 00 00 06 00 00 00 80 00 00 00 00 30 f2 00 00 00 6c c2 20 00 e0 64 d9 0c 92 02",
+      "b": "01 2a 08 b9 db 94 c5 f6 a0 0d 12 8b 1b 0a da ac a0 5d 30 c4 4a f0 42 08 04 00 60 00 02 08 30 10 81 00 04 09 04 74 06 70 0d d1 85 83 34 02 03 0f 91 1a 0a d3 3b 39 40 0c 01 2c 20 42 00 0f 1c 40 40 01 1a 0c 00 26 28 00 00 00 80 09 00 00 00 10 00 00 00 00 14 00 00 00 00 01 00 00 00 00 02 00 00 00 60 00 00 00 00 a0 82 88 3e a5 04 00 00 00 80 01 00 00 00 20 00 00 00 00 0c 00 00 00 00 00 00 00 00 80 01 00 00 00 30 00 00 00 00 00",
+      "expect": {
+        "sketch": "01 2a 08 bc 94 bc e3 d1 f0 1e 15 ed 0e 0a 94 00 cb 00 09 06 4c 60 00 01 02 0c c0 00 02 03 08 a0 80 06 0a 15 58 b0 c1 c6 04 32 14 48 60 10 83 18 46 03 38 5b 0d 9f 01 0a 29 00 00 c0 07 06 5c 50 c0 05 39 2c 8b 82 a7 25 03 00 00 00 00 01 00 00 00 04 00 00 00 00 01 00 00 00 60 00 00 00 00 04 00 00 00 00 01 00 00 00 18 00 00 00 00 08 00 00 00 40 00 00 00 00 18 79 00 00 00 36 61 10 00 70 b2 6c 06 49 01"
+      }
+    },
+    {
+      "id": "subtract/random-2",
+      "op": "subtract",
+      "note": "a random merge at m = 4 and 128, minus its second part",
+      "a": "01 2a 04 e7 bd 9e dc d2 20 10 b9 06 09 07 bf 6c 10 00 20 01 80 06 00 02 20 08 20 40 80 04 05 06 80 91 a2 40 46 14 13 88 31 09 63 0a 0e 20 10 c0 02 03 14 a0 00 ae 10 04 00 07 00 06 00 00 00 02 00 07 00 04 00 03 00 ec 98",
+      "b": "01 2a 80 01 e2 d4 f1 e1 08 05 dd 0a 0a 00 60 4d d5 db 04 80 62 06 03 a5 11 0a 6d 3f 08 03 ff 00",
+      "expect": {
+        "sketch": "01 2a 04 85 e9 ac fa c9 20 0c b9 06 09 07 bf 6c 18 90 00 40 03 01 0a 04 08 00 05 06 80 11 05 32 25 10 03 06 63 0a 17 04 b0 40 02 c3 02 10 04 00 06 00 00 00 02 00 04 00 ec 98"
+      }
+    },
+    {
+      "id": "subtract/random-3",
+      "op": "subtract",
+      "note": "a random merge at m = 21 and 3, minus its second part",
+      "a": "01 2a 03 97 fe bc 06 13 87 0c 09 55 69 71 3b 40 40 40 00 02 08 02 08 00 00 60 40 02 00 08 02 ff 04 07 46 54 c6 05 23 a6 45 04 28 00 09 31 08 13 05 02 0d 5d 31 ec 29 31 02 00 00 00 00 00 0c 00 00 00 00 00 00 00 00 00 00 00 40 00 00 00 00 00 20 00 00 00 00 00 a0 fb 99 03 00 00 40 a7 03 00 00 00 80 c6 02 00 00 00 00 71 06 0f 5f c5 e3 01",
+      "b": "01 2a 03 97 fe bc 06 0a 87 0c 0a 0a 92 43 00 01 0f 08 00 00 00 11 01 03 37 eb c9 04 05 31 09 13 10 34 e0 0b 0b 02 30 00 02 04 d0 58",
+      "expect": {
+        "sketch": "01 0a 03 0b db 06 09 91 1f 04 20 80 c0 c0 80 04 00 04 00 04 40 56 05 55 84 02 04 02 09 6e 62 58 04 31 00 00 00 00 00 00 ba 9f 39 00 00 00 74 3a 00 00 00 00 88 33 78 f8 2a 1e 0f"
+      }
+    },
+    {
+      "id": "subtract/random-4",
+      "op": "subtract",
+      "note": "a random merge at m = 16 and 16, minus its second part",
+      "a": "01 2a 10 c5 fa dc f8 a3 d1 1f 18 a7 42 0c 57 08 15 62 11 4c 41 00 01 03 10 00 03 c0 00 06 50 01 17 90 00 0d 80 00 09 15 1a b4 80 00 21 48 40 04 22 66 68 56 07 23 46 22 04 77 22 36 81 0c fb 38 0c 38 19 40 65 80 0c 09 f0 01 21 30 01 0f 50 3a d8 03 30 e2 6b 7e c5 01 00 8d 84 bd e6 70 f8 08 00 00 00 00 00 07 00 00 00 00 00 05 00 00 00 00 00 08 00 00 00 00 00 06 00 00 00 00 00 00 00 00 00 00 00 06 00 00 00 00 00 01 00 00 00 00 00 2c 0d 00 00 00 00 af 79 0a 00 00 00",
+      "b": "01 2a 10 c5 fa dc f8 a3 d1 1f 16 a7 42 0c a8 29 16 c1 14 04 10 30 00 01 30 00 0c 60 00 15 70 01 09 d0 00 08 50 01 07 8d 16 04 12 04 04 62 86 66 75 30 62 24 72 03 97 bc 00 0b fb 38 0c 3a 5d 06 c8 90 00 1f 10 02 13 f0 00 a5 83 3d 21 e2 6b 7e c5 11 00 00 00 1c 00 00 00 28 00 00 00 80 00 00 00 c0 00 00 00 00 00 00 00 00 03 00 00 00 01 00 00 00 58 1a 00 00 bc e6 29 00 00",
+      "expect": {
+        "sketch": "01 12 10 02 f7 20 0c ed 09 04 82 01 89 14 30 8e 84 bd e6 70 f8"
+      }
+    },
+    {
+      "id": "subtract/random-5",
+      "op": "subtract",
+      "note": "a random merge at m = 64 and 8, minus its second part",
+      "a": "01 2a 08 96 98 f0 0f 10 e3 0a 0a 6f 26 d0 40 00 0f 04 f0 c0 08 07 18 00 41 03 19 30 4b 16 04 50 40 82 85 47 28 70 37 09 c9 12 0b 41 f4 c1 02 18 70 00 02 cc 00 00 2f 71 c1 7a 0f 05 4f 00 00 00 00 00 00 01 00 00 00 00 40 00 00 00 00 00 30 00 00 00 00 00 18 00 00 00 00 00 20 00 00 00 00 00 10 00 00 00 00 00 08 00 00 00 00 00",
+      "b": "01 0a 08 05 e3 0a 0a 6f a6 50 c3 01 03 28 4f 05 c5 01 07 4a c6 01 07 04 20 33 08",
+      "expect": {
+        "sketch": "01 2a 08 96 98 f0 0f 0c 6f 0a 0d 04 f0 40 00 0f c8 00 41 03 19 30 4b 16 04 40 32 85 28 70 37 04 c9 12 0b 80 2c 01 0d 00 2f 71 c1 7a 0f 05 4f 02 00 00 00 00 00 02 00 00 00 00 00 01 00 00 00 00 00"
+      }
+    },
+    {
+      "id": "subtract/random-6",
+      "op": "subtract",
+      "note": "a random merge at m = 4 and 128, minus its second part",
+      "a": "01 2a 04 f8 a4 88 bd 86 a2 04 1e 83 0c 0a 37 1c a9 43 08 07 00 40 00 00 06 08 a0 00 00 04 04 00 c0 00 08 00 03 01 05 00 05 1c 0e 3d 27 7e 9c 83 04 68 78 83 02 02 22 53 77 04 41 1c 76 66 53 68 80 0e e9 04 09 0a 43 20 58 20 00 c0 02 05 06 18 cb c0 77 1e 33 bd e0 b0 aa 54 02 10 00 00 00 00 00 00 01 00 00 00 00 00 02 00 00 00 00 00 80 00 00 00 00 00 80 02 00 00 00 00 00 00 00 00 00 00 00 60 00 00 00 00 00 00 b0 c9 07 00 00 00 00 00 00 00 00 00 80 41 e7 06 00 00 00 0c 8f 15 00 00 00 10 92 fd e7 30 00 00 8c ae 6e d2 fc 92 03",
+      "b": "01 2a 80 01 bc 83 81 64 15 d3 e4 02 0f eb 48 b0 03 12 e1 1e 30 0d 00 01 2c 03 c2 00 5f 81 19 40 25 80 0c a0 06 40 01 00 00 8e 01 0e d8 00 90 01 cc d0 cf 04 86 37 08 02 22 53 17 21 04 71 83 08 08 9f 9a 01 0f b5 26 f2 00 05 c0 5d 60 28 23 33 14 70 01 33 bd e0 b0 aa 54 02 08 00 00 00 00 00 40 01 00 00 00 00 00 00 00 00 00 00 00 00 9b 7c 00 00 00 00 83 ce 0d 00 00 00 18 1e 2b 00 00 00 00 a3 ab 9b 34 bf e4",
+      "expect": {
+        "sketch": "01 2a 04 bc a1 87 d9 85 a2 04 0a 83 0c 0a e5 8a 90 c0 01 06 70 c0 84 29 9c 00 04 28 c7 66 56 06 06 53 0a 21 50 f0 40 04 b8 02 22 02 00 00 00 10 00 00 00 80 00 00 00 c0 00 00 00 00 00 00 00 00 84 64 ff 39 0c"
+      }
+    },
+    {
+      "id": "subtract/random-7",
+      "op": "subtract",
+      "note": "a random merge at m = 21 and 3, minus its second part",
+      "a": "01 2a 03 fc a7 ee cc 09 1d ad 09 09 ff 63 04 28 30 c0 40 80 00 02 00 00 08 00 20 00 80 01 08 01 00 02 05 01 02 0a 02 02 f8 55 12 04 47 08 a1 66 33 84 83 23 04 22 a1 37 70 35 10 03 1a 89 0a 0a 5c 0a 60 40 01 05 04 20 00 00 00 00 10 00 01 00 08 00 40 00 08 00 00 07 03 00 02 05 01 fa 14 b6 6f 8a 75 00 03 00 70 00 00 07 00 f0 00 00 02 00 70 00 00 06 00 00 00 00 02 00 20 00 00 06 00 20 00 00 0d 00 70 00 00 18 07 00 00 00 00 00 04 00 00 01 00 00 08 00 00 07 00 00 05 00 00 00 00 00 0e 00 00 9f dc e2",
+      "b": "01 2a 03 fb a8 0b 11 49 04 51 f3 01 01 23 52 d1 22 04 08 61 38 38 22 41 35 50 02 03 11 89 0a 0a 5f 32 50 40 00 03 00 70 00 00 02 00 10 00 00 08 0c 90 00 3f 14 b6 6f 3a 00 00 07 00 60 00 00 02 00 60 00 00 00 00 60 00 00 02 00 d0 00 00 07 00 00 00 00 00 00 10 00 00 08 00 00 00 00 18 9f dc e2",
+      "expect": {
+        "sketch": "01 2a 03 81 ff e2 cc 09 10 ad 09 09 ff 7b 18 08 10 40 00 00 06 03 0a 10 50 e0 af 8a 04 03 e7 ec 8d 6a 60 64 0b 4f 04 b9 24 b1 c1 72 0b 58 3f 00 02 0e 20 00 01 18 80 00 07 28 80 03 00"
+      }
+    },
+    {
+      "id": "subtract/random-8",
+      "op": "subtract",
+      "note": "a random merge at m = 16 and 16, minus its second part",
+      "a": "01 2a 10 c9 af df 8d aa 5c 18 c7 21 0b 44 e1 f4 05 0e 70 80 19 44 c0 01 05 08 40 00 04 10 81 00 64 80 01 0c 11 00 01 32 e0 00 07 e0 86 fa 00 04 58 82 00 21 48 83 55 63 02 0d d4 05 e7 4d 0d 67 53 00 b8 80 03 00 1c 69 0f 08 8b 00 00 00 06 00 00 80 00 00 00 02 00 00 00",
+      "b": "01 2a 10 e7 87 aa 82 fb 18 12 c7 21 0b e1 bf c0 01 0e 50 04 0a 04 20 00 02 98 40 06 18 10 01 08 c8 c0 02 0c 6e 08 04 28 08 20 34 58 63 31 00 01 03 02 e7 4d 0d 99 13 1c 69 0f 08 8b 00 00 00",
+      "expect": {
+        "sketch": "01 2a 10 e2 a7 b5 8b af 43 06 bd 1c 0c f8 06 02 1e d0 08 71 09 04 15 58 30 03 17 06 82 0d 04 68 02"
+      }
+    },
+    {
+      "id": "subtract/random-9",
+      "op": "subtract",
+      "note": "a random merge at m = 64 and 8, minus its second part",
+      "a": "01 2a 08 d9 e8 9d 86 b6 45 1c 9b 16 0b 2a b5 80 02 04 00 80 03 34 c0 00 03 28 c0 00 06 10 80 00 18 20 00 0a 03 20 50 c0 01 08 04 40 c0 0f 46 94 aa 12 04 71 05 33 23 33 10 86 37 03 d0 ee 63 b5 0a 0d b1 03 09 a9 02 68 38 40 c0 c0 03 11 02 02 c0 73 0f 26 77 51 9a ae 40 01 00 00 00 00 00 00 00 00 20 00 00 00 00 03 00 00 00 c0 00 00 00 00 60 00 00 00 00 0c 00 00 00 00 04 00 00 00 00 02 00 00 00 20 00 00 00 00 b8 77 ed 48 a0 42 90 a3 00 00",
+      "b": "01 32 08 e8 db d7 bb 06 07 97 01 05 8e 37 a8 1f 03 dd 02 0f 01 24 03 04",
+      "expect": {
+        "sketch": "01 2a 08 f1 8c c6 ca af 45 15 9b 16 0b 2a 0d 81 00 10 d0 00 05 14 e0 00 01 08 80 01 0a 80 80 02 40 20 00 0a 44 18 51 aa 4a 04 71 30 23 03 86 37 32 77 03 a8 55 0c b1 03 09 a9 02 68 38 40 c0 80 0c 01 01 e0 b9 07 26 77 51 9a ae 40 01 00 00 00 00 00 00 00 00 20 00 00 00 00 03 00 00 00 c0 00 00 00 00 60 00 00 00 00 10 00 00 00 00 08 00 00 00 80 00 00 00 00 e0 de b5 23 81 0a 41 8e 02 00"
+      }
+    },
+    {
+      "id": "subtract/random-10",
+      "op": "subtract",
+      "note": "a random merge at m = 4 and 128, minus its second part",
+      "a": "01 2a 04 f9 ec a0 c2 e1 09 18 af 01 05 9c 8e 33 24 00 20 10 22 80 20 09 1e 0c 00 c8 51 04 42 70 03 b6 9b 9d 63 ab e3 04 80 56 75 52 0d 97 07 09 72 74 22 00 10 a0 02 00 05 00 0c 1c 68 00 31 6d 7d 25 e5 d1 0c 55 52 7d 76 7e 00 0c 00 00 00 00 00 20 00 00 00 00 00 70 00 00 00 00 00 c0 00 00 00 00 00 80 00 00 00 00 00 00 03 00 00 00 00 00 03 00 00 00 00 00 04 00 00 00 00 00 0c 00 00 00 00 00 30 00 00 00 00 00 80 00 00 00 00 00 00",
+      "b": "01 2a 80 01 fe d7 fc d0 f7 06 06 d3 2b 0b 8f 1b 15 82 d8 c5 7b 03 b6 d7 02 07 c1 e5 01 0e bf 75 47 40 01 a8 0c 71 41 35 00 31 6d 7d 25 e5 d1 0c 07 00 00 00 00 00 10 00 00 00 00 00 38 00 00 00 00 00 60 00 00 00 00 00 40 00 00 00 00 00 c0 00 00 00 00 00 00",
+      "expect": {
+        "sketch": "01 2a 04 fb 94 a4 f1 e9 02 12 43 07 07 0b 00 00 30 10 04 00 01 c1 63 d0 15 21 09 c1 01 04 15 47 43 25 07 07 68 75 03 2a 06 b1 05 09 46 2b 2c 78 d0 00 26 2a a9 3e 3b bf 01 00 00 00 20 00 00 00 00 0c 00 00 00 00 06 00 00 00 00 02 00 00 00 00"
+      }
+    },
+    {
+      "id": "subtract/random-11",
+      "op": "subtract",
+      "note": "a random merge at m = 21 and 3, minus its second part",
+      "a": "01 2a 03 89 f0 cc f6 01 11 81 07 09 00 e5 00 10 51 c0 02 80 00 00 02 24 18 10 40 80 85 02 04 58 36 72 65 7d 68 76 00 02 03 12 f7 01 07 4b 09 a1 71 08 08 02 82 c1 20 40 18 18 22 09 1a 01 1f 9c c8 e4 d2 01 00 00 c0 01 00 00 a0 00 00 00 60 00 00 00 20 00 00 00 1c 00 00 00 08 00 00 00 01 00 00 80 02 00 00 00 01 00 00 20 00 00 00 00 00 00 00 00 00 00 00 04 00 00 00 10 00 00 00 21 08 00 00 00 d2 41 6b 8a 02",
+      "b": "01 0a 03 0c 81 07 09 00 e5 00 10 51 e0 42 00 08 04 2c 14 00 04 58 36 72 96 06 30 0c f7 01 09 4b 24 10 a8 10 40 00 82 01 06 06 cc 04 21 9c c8 e4 52 06 00 00 00 1c 00 00 00 28 00 00 00 40 00 00 00 e0 00 00 00 00 01 00 00 00 02 00 00 00 01 00 00 00 00 00 00 00 04 00 00 00 48 07 ad 29 0a",
+      "expect": {
+        "sketch": "01 2a 03 89 f0 cc f6 01 06 17 04 02 91 05 04 35 87 76 06 13 05 4e a4 17 01 04 16 05 88"
+      }
+    },
+    {
+      "id": "subtract/random-12",
+      "op": "subtract",
+      "note": "a random merge at m = 16 and 16, minus its second part",
+      "a": "01 2a 10 a9 b6 83 8b eb b2 a2 04 18 fd 16 0a 66 c3 e2 4e 01 0d d0 00 c1 07 00 88 c0 40 01 00 98 10 00 02 0c 01 00 00 0e d0 00 71 50 75 65 0b 04 26 82 50 07 12 17 16 31 03 fe 7a c7 09 f7 10 0b 78 1b 42 01 04 c0 08 3f 20 1b 04 30 7b 4c 5d fc 7f 00 06 00 00 00 00 00 01 00 00 00 00 00 08 00 00 00 00 00 07 00 00 00 00 00 03 00 00 00 00 00 07 00 00 00 00 00 fd 4d 7b 5f 00 00 80 fb b2 5a 99 df",
+      "b": "01 2a 10 fd cd c2 b2 8d 5c 14 fd 16 0a 66 c3 e2 4e 01 0d d0 00 c1 07 30 14 70 42 00 0a 00 e0 40 03 0c 71 50 75 65 0b 04 26 82 50 07 12 16 73 53 03 77 0c 08 f7 10 0b 78 1b 42 01 04 c0 08 3f a4 1b 30 7b 4c 5d fc 7f 00 06 00 00 00 00 00 01 00 00 00 00 00 08 00 00 00 00 00 07 00 00 00 00 00 03 00 00 00 00 00 07 00 00 00 00 00 80 fb b2 5a 99 df",
+      "expect": {
+        "sketch": "01 32 10 ac e8 c0 d8 dd d6 a1 04 04 79 06 e2 14 03 03 79 0c 01 be 1d 1f fe 4d 7b 5f"
+      }
+    },
+    {
+      "id": "subtract/random-13",
+      "op": "subtract",
+      "note": "a random merge at m = 64 and 8, minus its second part",
+      "a": "01 2a 08 dd cd bd f2 fc 11 04 33 06 ba e3 00 04 83 20 07 7b 09 27 0a a8 88 c0 42 37 1f 2b 5d 01 00 03 00 00 80 00 00 00 c0 00 00 00 20 00 00 00 10 00 00 00 e8 61 e9 c1 01",
+      "b": "01 2a 08 d3 f2 cb a1 99 07 03 33 06 7a 07 04 83 02 05 7b 09 2d 54 f8 d0 0d 1f 2b 5d 01 00 01 00 00 80 01 00 00 40 00 00 00 a0 87 a5 07 07",
+      "expect": {
+        "sketch": "01 2a 08 8a db f1 d0 e3 0a 01 60 00 02 2b 07 42 03 16"
+      }
+    },
+    {
+      "id": "subtract/random-14",
+      "op": "subtract",
+      "note": "a random merge at m = 4 and 128, minus its second part",
+      "a": "01 2a 04 85 ed d9 1a 16 d9 09 09 10 4b 2a 18 80 20 40 00 01 07 04 18 00 60 60 00 01 01 03 c6 70 04 84 64 26 50 70 f1 64 54 04 58 42 08 0f ed 0f 0a 64 02 82 ce 03 0c 04 70 00 00 12 08 50 40 02 44 18 07 27 1f 29 a5 00 00 73 37 18 00 c0 8f e3 15 00 60 49 7f e1 02 80 00 00 00 00 08 00 00 00 00 04 00 00 00 00 00 00 00 00 00 06 00 00 00 80 4c 7e 81 3f 2e 02 00 00 00 e0 00 00 00 00 00 00 00 00 00 10 1c 00 00 00 60 9a b5 5a ec 01",
+      "b": "01 2a 80 01 a0 bf cc 07 09 f5 ad 01 0e 38 66 77 c0 1f 40 03 10 80 5b 60 0f 6c 06 04 68 10 68 84 04 08 a1 fb 03 0f a9 4c 0a 48 3f c8 24 c0 36 70 4f 48 e3 00 27 1f 29 a5 00 00 73 37 18 00 c0 8f e3 15 00 20 00 00 00 00 60 00 00 00 00 38 00 00 00 00 08 0e 00 00 00 30 cd 5a 2d f6",
+      "expect": {
+        "sketch": "01 2a 04 e5 ad 8d 13 0e d9 09 0a 36 3a 80 c0 00 02 1c a0 80 01 08 24 00 00 01 07 00 04 44 26 05 47 56 25 08 07 4f 05 8f a5 29 1e 27 4b fa 0b 17 00 04 00 00 00 40 00 00 00 00 00 00 00 00 00 90 c9 2f f0 c7 45 00 00 00 00 00 00 00 00 00 00"
+      }
+    },
+    {
+      "id": "subtract/random-15",
+      "op": "subtract",
+      "note": "a random merge at m = 21 and 3, minus its second part",
+      "a": "01 0a 03 16 67 05 3f 04 22 00 10 07 04 30 00 4a 09 11 aa 0c 68 d1 18 04 27 32 25 41 82 05 83 25 04 57 42 68 09 e3 04 08 a4 2a 39 16 0b 0e 06 aa 31 b7 01 00 00 00 00 a6 f0 06 00 00 00 c0 ed cd e1 11 00 90 17 3d fa 32 00 b0 b7 00 00 00 00 e0 00 00 00 00 00 c0 01 00 00 00 00 00 00 00 00 00 00 00 2d ac 55 6f 33 2a 01",
+      "b": "01 0a 03 0b 23 07 81 03 60 b0 18 4c 22 d5 01 04 32 12 32 78 25 04 06 e3 04 08 cf 39 16 0b c0 31 b7 01 00 00 00 00 e0 f6 e6 f0 08 00 c8 8b 1e 7d 19 00 d8 5b 00 00 00 00 70 00 00 00 00 00 a0 85 b5 ea 6d 46 25",
+      "expect": {
+        "sketch": "01 0a 03 0b 67 09 1f 10 10 50 00 20 40 01 04 a3 1a 03 04 27 45 58 50 82 06 03 99 02 08 96 06 12 53 78 1f 00 00 00 00"
+      }
+    }
+  ]
+}

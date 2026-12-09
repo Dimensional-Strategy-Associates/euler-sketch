@@ -1,6 +1,6 @@
 # EulerSketch Trino plugin
 
-The Trino plugin adds the ten `euler_sketch_` SQL functions to Trino. Sketches are stored in ordinary `VARBINARY` columns, in the one byte format that every EulerSketch implementation reads and writes, so a sketch built by a Trino query is readable byte for byte by the Java, Rust and Python libraries and by the other engine plugins.
+The Trino plugin adds twenty-two SQL functions to Trino. Sketches are stored in ordinary `VARBINARY` columns, in the one byte format that every EulerSketch implementation reads and writes, so a sketch built by a Trino query is readable byte for byte by the Java, Rust and Python libraries and by the other engine plugins.
 
 The plugin is in development and has not been released. The behaviour it implements is in [`docs/SPEC.md`](../docs/SPEC.md) under "Engine integration".
 
@@ -100,7 +100,75 @@ The rules, which are the same in every engine:
 - **No level.** A sketch written by a library with a scaling factor that is not a power of two has no accuracy level, and `euler_sketch_accuracy_level` returns NULL for it. Every other function reads it like any other sketch.
 - **Factors that cannot merge.** Two such sketches merge only when one scaling factor divides the other. `euler_sketch_merge_agg` fails if any two of its inputs cannot merge, whatever order the rows arrive in. Sketches built by `euler_sketch_agg` always merge.
 
-A function that fails at run time raises a Trino user error with the code `INVALID_FUNCTION_ARGUMENT`. Its message names the function and ends with a short reason in brackets: `malformed_sketch`, `invalid_quantile`, `invalid_accuracy_level`, `incompatible_factors`, `count_limit` or `total_overflow`.
+A function that fails at run time raises a Trino user error with the code `INVALID_FUNCTION_ARGUMENT`. Its message names the function and ends with a short reason in brackets: `malformed_sketch`, `invalid_quantile`, `invalid_accuracy_level`, `incompatible_factors`, `count_limit`, `total_overflow`, `invalid_value`, `invalid_range`, `sum_too_large` or `negative_count`.
+
+## Percentiles, bounds, sums and tests
+
+Twelve more functions read more from the same sketches. None of them changes what a sketch stores.
+
+| Function | Returns | What it does |
+| --- | --- | --- |
+| `euler_approx_percentile(value, q [, accuracy_level])` | `DOUBLE` | Aggregate. The value at quantile q of a numeric column, in one call |
+| `euler_approx_percentiles(value, array [, accuracy_level])` | `ARRAY(DOUBLE)` | Aggregate. Several quantiles of a column from one sketch |
+| `euler_sketch_rank_bounds(sketch, value)` | `ROW(lower DOUBLE, upper DOUBLE)` | The certain range that holds the fraction of values at or below `value` |
+| `euler_sketch_count_between_bounds(sketch, low, high)` | `ROW(lower BIGINT, upper BIGINT)` | The certain range that holds the number of values above `low` and at or below `high` |
+| `euler_sketch_quantile_with_bounds(sketch, q)` | `ROW(value DOUBLE, value_lower DOUBLE, value_upper DOUBLE, rank_lower DOUBLE, rank_upper DOUBLE)` | The quantile with the bounds on its value and on its rank |
+| `euler_sketch_sum(sketch)` | `DOUBLE` | The estimated sum of the values |
+| `euler_sketch_mean(sketch)` | `DOUBLE` | The estimated mean of the values |
+| `euler_sketch_sum_with_bounds(sketch)` | `ROW(value DOUBLE, lower DOUBLE, upper DOUBLE)` | The estimated sum with bounds that always contain the true sum |
+| `euler_sketch_mean_with_bounds(sketch)` | `ROW(value DOUBLE, lower DOUBLE, upper DOUBLE)` | The estimated mean with bounds that always contain the true mean |
+| `euler_sketch_subtract(a, b)` | `VARBINARY` | Removes sketch b's counts from sketch a, the inverse of `euler_sketch_merge` |
+| `euler_sketch_ab_mann_whitney(a, b)` | `ROW(probability DOUBLE, probability_lower DOUBLE, probability_upper DOUBLE, p_value DOUBLE)` | Tests whether values of sketch a tend to be larger than values of sketch b |
+| `euler_sketch_ab_threshold_test(a, b, threshold)` | `ROW(share_a DOUBLE, share_b DOUBLE, p_value DOUBLE)` | Tests whether the share of values above `threshold` differs between the two sketches |
+
+A result with several fields is a row with the names above. Read one field as `euler_sketch_rank_bounds(sketch, 250).upper`, or all of them:
+
+```sql
+SELECT t.value, t.lower, t.upper
+FROM (SELECT euler_sketch_sum_with_bounds(sketch) AS t FROM daily);
+```
+
+**Percentiles in one call.** `euler_approx_percentile(x, 0.99)` returns exactly what `euler_sketch_quantile(euler_sketch_agg(x), 0.99)` returns, with the same inputs, the same skipped values, the same accuracy levels and NULL over nothing to count. The result is always a double.
+
+- **q is a fraction from 0 to 1, not a percentage.** The 99th percentile is `0.99`; `99` is an error.
+- Write q and the array as constants, like the accuracy level. As with the level, Trino checks them as rows arrive: the query fails if a q is NaN or outside 0 to 1, or differs between two rows of the same group, and a q read from a column is accepted when every row of a group agrees. A NULL q, or a NULL array, gives NULL.
+- **For several percentiles use the array form.** Two `euler_approx_percentile` calls in one query build two sketches; `euler_approx_percentiles(x, ARRAY[0.5, 0.9, 0.99])` builds one.
+- **Store sketches, not percentiles.** A stored percentile cannot be merged, and a stored sketch can. For anything that will be kept and combined later, such as daily results rolled up into months, store `euler_sketch_agg(x)` and read the percentiles from the merged sketch.
+
+**Bounds are certain.** Bucket counts are exact, so the bounds are not confidence intervals: the true answer for the values the sketch was built from is always inside them. A rank is the fraction of values at or below a value. In `euler_sketch_count_between_bounds` a NULL `low` or `high` means no limit on that side, which is the one place where a NULL argument does not give NULL. An empty sketch gives NULL from every one of these functions except that one, which gives 0 and 0.
+
+**Sums and means are estimates, not exact.** `euler_sketch_sum` and `euler_sketch_mean` are within the sketch's accuracy of the truth when all values have the same sign, about 1% at level 5, and the error can reach that limit: a column of one million rows that all hold `1.0` sums to about 1,010,000, because 1.0 sits on the low edge of its bucket. With mixed signs the error is within the accuracy times the sum of the absolute values, so positives and negatives that cancel can leave a large relative error; the with-bounds forms show when that has happened. Where an exact total matters, keep an ordinary `SUM` column beside the sketch.
+
+**Subtraction** undoes a merge, which is what a sliding window needs: a 30-day sketch becomes the next 30-day sketch by merging the new day and subtracting the oldest. A sketch holds counts, not values, so it can only refuse a subtraction that would take a count below zero. Subtract only what was merged in.
+
+**Comparing two groups.** The two `ab` functions compare two sketches, such as the arms of an A/B experiment, and return a two-sided p-value. They take sketches of any size and answer in one pass over the buckets.
+
+```sql
+-- One value per event: do checkout latencies differ between the arms?
+SELECT t.probability, t.p_value
+FROM (
+  SELECT euler_sketch_ab_mann_whitney(
+           euler_sketch_agg(latency_ms) FILTER (WHERE arm = 'treatment'),
+           euler_sketch_agg(latency_ms) FILTER (WHERE arm = 'control')) AS t
+  FROM checkout_events
+) AS x;
+
+-- One value per user: does the share of users who spent more than 100 differ?
+SELECT t.share_a, t.share_b, t.p_value
+FROM (
+  SELECT euler_sketch_ab_threshold_test(
+           euler_sketch_agg(spend) FILTER (WHERE arm = 'treatment'),
+           euler_sketch_agg(spend) FILTER (WHERE arm = 'control'),
+           100) AS t
+  FROM (SELECT user_id, arm, sum(amount) AS spend FROM orders GROUP BY user_id, arm) AS per_user
+) AS x;
+```
+
+- **What a row is, is your choice.** A p-value assumes the values are independent. When users were assigned to the arms, a sketch of one value per user, as in the second query, meets that; a sketch of one value per event treats every event as independent, which overstates the evidence when a few users produce many events.
+- **`probability`** is the share of pairs, one value from each sketch, in which a's value is the larger, with ties counted as half. Above 0.5 means a tends to be larger. Its two bounds say how far values sharing a bucket could move it.
+- **The threshold test** splits at the top of the threshold's bucket, at most about twice the sketch's accuracy above the threshold asked for, and its p-value is exactly what the raw values would give for that split.
+- **`p_value` is NULL** when the test cannot be computed: every value of both sketches is in one bucket, or on one side of the threshold. The other fields are still returned. If either sketch is empty the whole result is NULL.
+- There is no minimum sample size. The p-values are the large-sample forms of both tests, and `euler_sketch_count` says how much data stands behind one.
 
 ## Storing sketches
 
@@ -108,7 +176,7 @@ Write sketches to Iceberg, Hive or Delta tables as an ordinary `VARBINARY` colum
 
 ## How it is built
 
-- The two aggregates keep the sketch in memory as an object across the rows of a group and turn it into bytes only between stages, in the EulerSketch format itself. `euler_sketch_merge_agg` adds the list of scaling factors it has seen, so that its result never depends on the order of the rows.
+- The aggregates keep the sketch in memory as an object across the rows of a group and turn it into bytes only between stages, in the EulerSketch format itself. `euler_sketch_merge_agg` adds the list of scaling factors it has seen, so that its result never depends on the order of the rows.
 - The plugin is written in Java and holds no sketch arithmetic: encoding, decoding, merging, quantiles and number conversion are all calls into `eulersketch-core`.
 - It is Java 23 bytecode, the Java that Trino 467 runs on, and uses only plugin interfaces that are the same from Trino 467 to 484.
 - The aggregates report their memory to Trino as an estimate that grows with each sketch's non-empty buckets.
@@ -129,8 +197,8 @@ mvn verify -pl trino -am -Dtrino.version=484 -Dmaven.main.skip
 
 The tests start a coordinator and two workers in one JVM from Trino's own test kit and run:
 
-- every case of the shared engine suite in [`conformance/v1/engine/`](../conformance/v1/engine) through Trino SQL, each aggregate in row order, in reverse, spread across the workers and under a GROUP BY, and each scalar function on literals and on columns. One case is left out, by the allowance described under Accuracy levels;
-- the plugin's own tests: registration, what Trino's analyzer rejects, the level checks, and grouping and merging 15,000 rows read on every node against the Java library byte for byte.
+- every case of the shared engine suite in [`conformance/v1/engine/`](../conformance/v1/engine) through Trino SQL, each aggregate in row order, in reverse, spread across the workers and under a GROUP BY, and each scalar function on literals and on columns. Three cases are left out, a level column and two q columns whose rows agree, by the allowance described under Accuracy levels and under Percentiles in one call;
+- the plugin's own tests: registration, what Trino's analyzer rejects, the level and q checks, the row results, and grouping and merging 15,000 rows read on every node against the Java library byte for byte.
 
 A second check runs the engine suite against a real server with the zip installed, through Trino's HTTP interface. It needs only Python:
 

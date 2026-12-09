@@ -11,7 +11,7 @@ use common::{format_bytes, format_double, parse_bytes, parse_double, Json};
 use std::collections::HashSet;
 
 const SUITE: &str = "eulersketch-conformance";
-const FORMAT: i64 = 2;
+const FORMAT: i64 = 3;
 const SKETCH_VERSION: i64 = 1;
 
 /// The input keys and the result keys of each operation.
@@ -29,7 +29,16 @@ fn keys_of(op: &str) -> Option<(&'static [&'static str], &'static [&'static str]
         "choose_level" => (&["accuracy"], &["accuracy_level"]),
         "convert_integer" => (&["integer"], &["double"]),
         "convert_decimal" => (&["unscaled", "scale"], &["double"]),
-        "log" | "exp" => (&["x"], &["y"]),
+        "log" | "exp" | "erfc" => (&["x"], &["y"]),
+        "rank_bounds" => (&["sketch", "values"], &["bounds"]),
+        "count_between_bounds" => (&["sketch", "ranges"], &["counts"]),
+        "quantile_with_bounds" => (&["sketch", "quantiles"], &["results"]),
+        "sum" => (&["sketch"], &["sum"]),
+        "mean" => (&["sketch"], &["mean"]),
+        "sum_with_bounds" | "mean_with_bounds" => (&["sketch"], &["result"]),
+        "subtract" => (&["a", "b"], &["sketch"]),
+        "mann_whitney" => (&["a", "b"], &["result"]),
+        "threshold_test" => (&["a", "b", "threshold"], &["result"]),
         _ => return None,
     })
 }

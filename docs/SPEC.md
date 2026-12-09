@@ -254,11 +254,9 @@ This matches DDSketch's quantile definition, so results agree with the library f
 
 ## Bounds, sums and subtraction
 
-**Status: approved for the first release on 2026-12-08, not yet implemented.** No library, plugin or conformance case covers this section yet. The ten functions under Engine integration are what exists today.
-
 Bucket counts are exact, so a sketch can say with certainty how many of its values lie around any point, and one sketch can be taken out of another. Five operations follow: the rank bounds of a value, the count between two thresholds, a quantile with its bounds, the sum and mean, and subtraction. None changes the byte format.
 
-Every bound in this section is certain, and where a bound is a double it is rounded outward: a lower bound toward −∞ and an upper bound toward +∞, so rounding never puts the truth outside.
+Every bound in this section is certain, and where a bound is a double it is rounded outward: a lower bound toward −∞ and an upper bound toward +∞, so rounding never puts the truth outside. A result or a bound that rounds to zero is +0.0, never −0.0.
 
 **The position of a value**
 
@@ -347,7 +345,7 @@ The with-bounds forms return three numbers: the value, exactly as above, and a l
 1. The exact lower bound of the sum takes every positive bucket at its lower value bound, every negative bucket at its lower value bound and the zero count at −t: each count times each bound, added with no rounding. The exact upper bound uses the upper value bounds and +t. The value bounds are those of Value bounds of a bucket, margin included.
 2. The lower bound is that exact number rounded once toward −∞, and the upper bound is rounded once toward +∞.
 3. The bounds of the mean are the same two exact numbers divided by N, with the quotients rounded the same two ways.
-4. For the sum, a value or bound too large for a double is an error. An empty sketch returns NULL.
+4. For the sum, a value or bound too large for a double is an error. A bound is rounded outward, so it is too large when its exact magnitude is above the largest finite double. An empty sketch returns NULL.
 
 For values of one sign the bounds are about α either side of the estimate. With mixed signs their width is about 2α times the sum of the absolute values, so a caller sees directly when cancellation has made the estimate unreliable.
 
@@ -359,6 +357,7 @@ Subtracting sketch b from sketch a removes b's counts from a's. It is the invers
 2. The result has the coarser factor. Whichever sketch is finer is first folded to it, by the merge rule.
 3. Each count of the result, the zero count included, is a's count minus b's. If any would be negative, the subtraction is an error: b was not part of a.
 4. Buckets that reach 0 are dropped, and the result is encoded canonically. Subtracting everything gives an empty sketch with the result's factor, not NULL.
+5. The checks run in that order: the factors, then the fold, then the counts. A fold that would take a count to 2⁵⁶ is an error, as it is in a merge. A failed subtraction leaves both sketches unchanged.
 
 - **What it undoes:** if c is the merge of a and b, then c minus b has the same bytes as a folded to c's factor. When a already has c's factor, that is a itself.
 - **What it cannot check:** the sketch holds counts, not values, so subtracting a sketch that was never merged in succeeds whenever every count happens to be large enough. The caller is responsible for subtracting only what went in.
@@ -383,8 +382,6 @@ Long-tailed data gets its tightest bounds at high quantiles. Data with no tail g
 
 ## Two-sample tests
 
-**Status: approved for the first release on 2026-12-08, not yet implemented.**
-
 Two sketches can be compared with a significance test, for example the two arms of an A/B experiment. Bucketing is one fixed rule applied to both sketches, so if the two sets of values have the same distribution, their bucket counts do too, and a test on the counts rejects a true "no difference" no more often than it should. Bucketing can only cost power, and only for differences smaller than a bucket. Both tests run in one pass over the buckets, so their cost depends on the number of buckets, not on the number of values.
 
 **Common rules**
@@ -395,6 +392,7 @@ Two sketches can be compared with a significance test, for example the two arms 
 4. A p-value is two-sided and comes from the normal distribution: the exact z², a ratio of two whole numbers, is rounded once to the nearest double, ties to even; then h = z² / 2, x = sqrt(h) and p = erfc(x). sqrt is the IEEE 754 square root, and erfc is fdlibm 5.3's, from s_erf.c, ported line for line as log and exp are. Java has no `StrictMath.erfc`, so the Java core carries the port too.
 5. A p-value below about 10⁻³⁰⁸ is returned as 0.0, which is what erfc gives.
 6. There is no minimum sample size. The normal distribution is the large-sample form of both tests, and the usual advice for small samples, such as at least 20 values per group for Mann-Whitney or an expected count of 5 in every cell for a two-proportion test, is convention, not a mathematical boundary. The functions return the large-sample p-value whenever it is defined, and `euler_sketch_count` tells a caller how much data stands behind it.
+7. The checks run in one order: the factors, then a NaN threshold, then rule 2, then the fold. So two sketches whose factors do not divide are an error even when one is empty, and an empty sketch gives NULL without being folded. A fold that would take a count to 2⁵⁶ is an error, as it is in a merge.
 
 **Mann-Whitney**
 
@@ -506,7 +504,7 @@ Both engines store a sketch as plain bytes (BINARY in Spark, VARBINARY in Trino)
 | `euler_sketch_to_text(sketch)` | Scalar | Text | The sketch's text form: Base64 on one line |
 | `euler_sketch_from_text(text)` | Scalar | Sketch | Reads a sketch back from its text form |
 
-The same ten functions exist in every engine, with the same names, arguments and results. The engine cases of the conformance suite pin the rules below, and every plugin runs them through its own SQL.
+These ten functions, and the twelve under [Bounds, percentiles and tests in SQL](#bounds-percentiles-and-tests-in-sql), exist in every engine, with the same names, arguments and results. The engine cases of the conformance suite pin the rules below, and every plugin runs them through its own SQL.
 
 - **Accuracy level, not scaling factor:** `euler_sketch_agg` takes an accuracy level, never m, and every connector's documentation shows the level table from [Accuracy vocabulary](#accuracy-vocabulary) next to the function. `euler_sketch_agg(x, 16)` asks for level 16, about 0.0005%, not for the scaling factor 16. The level must be a constant whole number from 1 to 16: a NULL level, a level that varies by row, or a value outside 1 to 16 is an error. An engine that can tell a constant from a column, as Spark can, rejects any level that is not a constant before it reads a row. A Trino function sees only row values, so Trino checks the level as rows arrive: a NULL, a value outside 1 to 16, or two rows of one group that disagree is an error, and a level column whose rows agree within each group is accepted. That is the only difference between Spark and Trino; what PostgreSQL does is under PostgreSQL below. Connectors build only ladder sketches, but they read, merge and query any valid sketch, on the ladder or off it.
 - **Inputs:** `euler_sketch_agg` accepts any numeric type. Integer and decimal values go through the library's own conversion (see [Numeric inputs](#numeric-inputs)), never the engine's cast to double. NULL, NaN and infinite inputs are skipped, and so is a decimal too large for a double.
@@ -519,14 +517,14 @@ The same ten functions exist in every engine, with the same names, arguments and
 - **Text:** `euler_sketch_to_text` returns the form under [Text form](#text-form), and `euler_sketch_from_text` returns the canonical bytes of the sketch it reads. In PostgreSQL the `eulersketch` type prints and parses this same form, and casts to and from `bytea`.
 - **Spark:** native aggregates in the style of `approx_percentile`, which keep the sketch in memory across rows and serialize it only between stages. A typed `Aggregator` would do the same but cannot take the optional level or every numeric type cleanly, and the deprecated `UserDefinedAggregateFunction` re-serialized its buffer on every row. The plugin supports Spark 3.5, 4.0, 4.1, 4.2 and 4.3, registers the functions through `spark.sql.extensions`, and is described in [`spark/README.md`](../spark/README.md).
 - **Trino:** a plugin registering the functions, with the aggregation state serialized in this format between stages. One build of the plugin, compiled against Trino 467, serves Trino 467 and later, and is tested on 467, 470, 475, 476, 477, 479, 480, 482 and 484: the current release and the versions that Starburst's long-term-support releases and Amazon EMR ship. It installs as a folder in the server's plugin directory and is described in [`trino/README.md`](../trino/README.md).
-- **PostgreSQL:** an extension built on the Rust core with pgrx, adding an `eulersketch` column type and the same ten functions, for PostgreSQL 15 to 19. It is described in [`postgres/README.md`](../postgres/README.md), and three things follow from PostgreSQL itself. The type checks a sketch's bytes when text is read or a `bytea` is cast, and stores them in canonical form, so a malformed sketch fails there, before any function sees it, whatever the function's other arguments are; that is the one place where a NULL argument does not give NULL first. PostgreSQL can tell a constant level from a column, and rejects any level that is not a constant, but it looks when the first row of a group arrives, so a query over no rows is not an error; called as a window function it cannot tell, and checks the level row by row as Trino does. There is one `euler_sketch_agg` for each numeric type, and a `numeric` of any length goes to the Rust core as its digits. The aggregates have combine, serialize and deserialize functions, so parallel queries and partitioned tables merge partial sketches. Self-hosted Postgres can install it; managed services such as RDS and Cloud SQL allow only extensions on their approved lists.
+- **PostgreSQL:** an extension built on the Rust core with pgrx, adding an `eulersketch` column type and the same twenty-two functions, for PostgreSQL 15 to 19. It is described in [`postgres/README.md`](../postgres/README.md), and three things follow from PostgreSQL itself. The type checks a sketch's bytes when text is read or a `bytea` is cast, and stores them in canonical form, so a malformed sketch fails there, before any function sees it, whatever the function's other arguments are; that is the one place where a NULL argument does not give NULL first. PostgreSQL can tell a constant level from a column, and rejects any level that is not a constant, but it looks when the first row of a group arrives, so a query over no rows is not an error; called as a window function it cannot tell, and checks the level row by row as Trino does. There is one `euler_sketch_agg` for each numeric type, and a `numeric` of any length goes to the Rust core as its digits. The aggregates have combine, serialize and deserialize functions, so parallel queries and partitioned tables merge partial sketches. Self-hosted Postgres can install it; managed services such as RDS and Cloud SQL allow only extensions on their approved lists.
 - **BigQuery (planned):** BigQuery runs no native code, but its JavaScript aggregate functions (initialState, aggregate, merge, finalize) can call WebAssembly. The Rust core compiles to WebAssembly and a JavaScript aggregate wraps it, over BYTES columns. WebAssembly's floating-point maths is exact IEEE 754, so it lands values in the same buckets as the JVM.
 - **Declared accuracy:** neither Spark nor Trino has a parameterized type for this, so the accuracy level is an argument when building and lives in each sketch's header as m. A table property or column comment can record the intended level. Every level's factor divides the next one's, so sketches built at any two levels merge, at the coarser level.
 - **Parquet and Iceberg:** the sketches go in an ordinary binary column. On a test table of 20,000 sketches averaging 199 bytes, page-level zstd shrank the sketch column by 12% at zstd compression levels 1 to 9, against 5% for Snappy and 6% for LZ4, and reads stayed fast with every codec. zstd at its default level is the recommended codec. Iceberg's Puffin statistics files could later carry this format as a registered blob type.
 
-### Functions approved for the first release
+### Bounds, percentiles and tests in SQL
 
-**Status: approved on 2026-12-08, not yet implemented.** These twelve functions join the ten above before the first release, in every engine, and the engine cases of the conformance suite will pin them as they do the ten.
+Twelve more functions exist in every engine beside the ten above, and the engine cases of the conformance suite pin them the same way.
 
 | Function | Kind | Returns | What it does |
 | --- | --- | --- | --- |
@@ -543,10 +541,10 @@ The same ten functions exist in every engine, with the same names, arguments and
 | `euler_sketch_ab_mann_whitney(a, b)` | Scalar | Four DOUBLEs: probability, probability_lower, probability_upper, p_value | Tests whether values of sketch a tend to be larger than values of sketch b |
 | `euler_sketch_ab_threshold_test(a, b, threshold)` | Scalar | Three DOUBLEs: share_a, share_b, p_value | Tests whether the share of values above `threshold` differs between the two sketches |
 
-- **One-call percentiles:** `euler_approx_percentile(value, q, accuracy_level)` returns exactly what `euler_sketch_quantile(euler_sketch_agg(value, accuracy_level), q)` returns, and `euler_approx_percentiles` what `euler_sketch_quantiles` over the same aggregate returns. Every rule of those functions carries over: the inputs and their conversion, the level and its default of 5, NULL over no countable values, the checks on q and the rules for the array. q is a fraction from 0 to 1, never a percentage from 0 to 100, and the result is always a double, whatever the input type. The names differ from the `euler_sketch_` functions on purpose: nothing here takes or returns a sketch.
-- **q is a constant:** q and the array must be constants, like the level, and an engine checks them the way it checks the level. Trino checks row by row and accepts values that agree within a group.
+- **One-call percentiles:** `euler_approx_percentile(value, q, accuracy_level)` returns exactly what `euler_sketch_quantile(euler_sketch_agg(value, accuracy_level), q)` returns, and `euler_approx_percentiles` what `euler_sketch_quantiles` over the same aggregate returns. Every rule of those functions carries over: the inputs and their conversion, the level and its default of 5, NULL over no countable values, the checks on q, NULL for a NULL q or a NULL array, and the rules for the array. q is a fraction from 0 to 1, never a percentage from 0 to 100, and the result is always a double, whatever the input type. The names differ from the `euler_sketch_` functions on purpose: nothing here takes or returns a sketch.
+- **q is a constant:** q and the array must be constants, like the level, and an engine checks them the way it checks the level. Trino checks row by row and accepts values that agree within a group, and PostgreSQL does the same where the function is called as a window function.
 - **One sketch, several percentiles:** two `euler_approx_percentile` calls in one query build two sketches. Every connector's documentation points to the array form for several percentiles, and to `euler_sketch_agg` for anything that will be stored: a stored percentile cannot be merged, a stored sketch can.
-- **Bounds, sum and mean:** the bounds, sum and mean functions follow [Bounds, sums and subtraction](#bounds-sums-and-subtraction). Results with several fields are a struct in Spark, a ROW in Trino and a composite type in PostgreSQL, with the field names of the table above.
+- **Bounds, sum and mean:** the bounds, sum and mean functions follow [Bounds, sums and subtraction](#bounds-sums-and-subtraction). Results with several fields are a struct in Spark, a ROW in Trino and a row with named columns in PostgreSQL, with the field names of the table above.
 - **Two-sample tests:** `euler_sketch_ab_mann_whitney` and `euler_sketch_ab_threshold_test` follow [Two-sample tests](#two-sample-tests). The functions carry `ab` in their names because they compare two groups, as an A/B experiment does. The `p_value` field is NULL where that section says so, while the other fields are still returned. Whether a sketch holds one value per user or one per event is decided by whoever builds it, and the connectors' documentation gives worked examples of both.
 - **Thresholds and NULL:** in `euler_sketch_count_between_bounds`, a NULL `low` or `high` means no limit on that side, the same as −∞ or +∞. That is the one exception to the rule that a NULL argument gives NULL; a NULL sketch still gives NULL.
 - **Empty sketches:** `euler_sketch_rank_bounds`, `euler_sketch_quantile_with_bounds` and the four sum and mean functions return NULL for an empty sketch, and `euler_sketch_count_between_bounds` returns 0 and 0.

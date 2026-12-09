@@ -1,8 +1,13 @@
 package com.dimensionalstrategy.eulersketch.conformance;
 
+import com.dimensionalstrategy.eulersketch.CountBounds;
 import com.dimensionalstrategy.eulersketch.EulerSketch;
 import com.dimensionalstrategy.eulersketch.LadderEulerSketch;
 import com.dimensionalstrategy.eulersketch.MalformedSketchException;
+import com.dimensionalstrategy.eulersketch.MannWhitneyResult;
+import com.dimensionalstrategy.eulersketch.QuantileWithBounds;
+import com.dimensionalstrategy.eulersketch.RankBounds;
+import com.dimensionalstrategy.eulersketch.ThresholdTestResult;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.BigInteger;
@@ -15,6 +20,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
 import java.util.Set;
@@ -25,7 +31,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
- * The reference model of the ten SQL functions: what every engine must return for a case of the
+ * The reference model of the twenty-two SQL functions: what every engine must return for a case of the
  * engine suite under {@code conformance/v1/engine/}, as "Engine integration" in docs/SPEC.md
  * defines it. It is written on the library's public API and nothing else, so it says what the
  * rules mean without depending on any engine.
@@ -36,7 +42,7 @@ import java.util.stream.Stream;
  */
 final class EngineRunner {
   static final String SUITE = "eulersketch-engine-conformance";
-  static final long FORMAT = 1;
+  static final long FORMAT = 2;
   static final long SKETCH_VERSION = 1;
 
   private static final Pattern DECIMAL_TYPE = Pattern.compile("decimal\\(([1-9][0-9]?),(0|[1-9][0-9]?)\\)");
@@ -85,7 +91,11 @@ final class EngineRunner {
     String type = (String) c.get("type");
     List<?> values = (List<?>) c.get("values");
     if ("euler_sketch_agg".equals(function)) {
-      return build(c, type, values);
+      EulerSketch sketch = build(c, type, values);
+      return sketch == null ? null : ConformanceRunner.formatBytes(sketch.encode());
+    }
+    if ("euler_approx_percentile".equals(function) || "euler_approx_percentiles".equals(function)) {
+      return percentile(c, type, values, "euler_approx_percentiles".equals(function));
     }
     if ("euler_sketch_merge_agg".equals(function)) {
       if (!"sketch".equals(type) || c.containsKey("accuracy_level")) {
@@ -96,8 +106,51 @@ final class EngineRunner {
     throw new IllegalArgumentException(c.get("id") + ": unknown aggregate \"" + function + "\"");
   }
 
+  /**
+   * euler_approx_percentile and euler_approx_percentiles: what euler_sketch_quantile and
+   * euler_sketch_quantiles return for the sketch euler_sketch_agg builds. q is a constant: read
+   * from a column ("q_rows") it is an error, as a level is.
+   */
+  private static Object percentile(Map<String, Object> c, String type, List<?> values, boolean several) {
+    if (c.containsKey("q") == c.containsKey("q_rows")) {
+      throw new IllegalArgumentException(c.get("id") + ": needs q or q_rows, not both");
+    }
+    EulerSketch sketch = build(c, type, values); // the level is checked first
+    if (c.containsKey("q_rows")) {
+      if (((List<?>) c.get("q_rows")).size() != values.size()) {
+        throw new IllegalArgumentException(c.get("id") + ": one q per row");
+      }
+      throw new SqlError("invalid_quantile");
+    }
+    Object q = c.get("q");
+    if (several ? q != null && !(q instanceof List) : q != null && !(q instanceof String)) {
+      throw new IllegalArgumentException(c.get("id") + ": bad q");
+    }
+    // A q that is out of range is an error whatever the rows hold; a NULL q gives NULL.
+    if (q instanceof String) {
+      quantile((String) q);
+    } else if (q != null) {
+      for (Object one : (List<?>) q) {
+        if (one != null) {
+          quantile((String) one);
+        }
+      }
+    }
+    if (sketch == null || q == null) {
+      return null;
+    }
+    if (!several) {
+      return value(sketch, quantile((String) q));
+    }
+    List<Object> out = new ArrayList<>();
+    for (Object one : (List<?>) q) {
+      out.add(one == null ? null : value(sketch, quantile((String) one)));
+    }
+    return out;
+  }
+
   /** euler_sketch_agg: a ladder sketch of the countable values, or NULL when there are none. */
-  private static Object build(Map<String, Object> c, String type, List<?> values) {
+  private static EulerSketch build(Map<String, Object> c, String type, List<?> values) {
     int level = LadderEulerSketch.DEFAULT_ACCURACY_LEVEL;
     if (c.containsKey("accuracy_level")) {
       Object given = c.get("accuracy_level");
@@ -157,7 +210,7 @@ final class EngineRunner {
               Integer.parseInt(decimal.group(2))));
       }
     }
-    return sketch.isEmpty() ? null : ConformanceRunner.formatBytes(sketch.encode());
+    return sketch.isEmpty() ? null : sketch;
   }
 
   private static long integer(String text, int bits) {
@@ -229,15 +282,164 @@ final class EngineRunner {
     }
   }
 
-  // ------------------------------------------------------------------ the eight scalar functions
+  // ------------------------------------------------------------------ the scalar functions
+
+  private static int arity(String function) {
+    switch (function) {
+      case "euler_sketch_count_between_bounds":
+      case "euler_sketch_ab_threshold_test":
+        return 3;
+      case "euler_sketch_merge":
+      case "euler_sketch_quantile":
+      case "euler_sketch_quantiles":
+      case "euler_sketch_rank_bounds":
+      case "euler_sketch_quantile_with_bounds":
+      case "euler_sketch_subtract":
+      case "euler_sketch_ab_mann_whitney":
+        return 2;
+      default:
+        return 1;
+    }
+  }
+
+  private static double notNaN(String text) {
+    double v = ConformanceRunner.parseDouble(text);
+    if (Double.isNaN(v)) {
+      throw new SqlError("invalid_value");
+    }
+    return v;
+  }
+
+  private static Object sumOrMean(String function, EulerSketch sketch) {
+    try {
+      switch (function) {
+        case "euler_sketch_sum":
+          return ConformanceRunner.optional(sketch.sum());
+        case "euler_sketch_mean":
+          return ConformanceRunner.optional(sketch.mean());
+        case "euler_sketch_sum_with_bounds":
+          return ConformanceRunner.withBounds(sketch.sumWithBounds());
+        default:
+          return ConformanceRunner.withBounds(sketch.meanWithBounds());
+      }
+    } catch (ArithmeticException e) {
+      throw new SqlError("sum_too_large");
+    }
+  }
+
+  /** The functions the first release added to the original eight. */
+  private static Object added(Map<String, Object> c, String function, List<?> args) {
+    if (function.equals("euler_sketch_count_between_bounds")) {
+      // The one exception to "a NULL argument gives NULL": a NULL threshold is an open side.
+      if (args.get(0) == null) {
+        return null;
+      }
+      double low = args.get(1) == null ? Double.NEGATIVE_INFINITY : notNaN((String) args.get(1));
+      double high = args.get(2) == null ? Double.POSITIVE_INFINITY : notNaN((String) args.get(2));
+      if (low > high) {
+        throw new SqlError("invalid_range");
+      }
+      CountBounds r = decode((String) args.get(0)).countBetweenBounds(low, high);
+      return ConformanceRunner.pair(Long.toString(r.lower()), Long.toString(r.upper()));
+    }
+    if (args.contains(null)) {
+      return null;
+    }
+    switch (function) {
+      case "euler_sketch_rank_bounds": {
+        double value = notNaN((String) args.get(1));
+        Optional<RankBounds> r = decode((String) args.get(0)).rankBounds(value);
+        return !r.isPresent() ? null : ConformanceRunner.pair(
+            ConformanceRunner.formatDouble(r.get().lower()), ConformanceRunner.formatDouble(r.get().upper()));
+      }
+      case "euler_sketch_quantile_with_bounds": {
+        double q = quantile((String) args.get(1));
+        Optional<QuantileWithBounds> r = decode((String) args.get(0)).quantileWithBounds(q);
+        if (!r.isPresent()) {
+          return null;
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("value", ConformanceRunner.formatDouble(r.get().value()));
+        out.put("value_lower", ConformanceRunner.formatDouble(r.get().valueLower()));
+        out.put("value_upper", ConformanceRunner.formatDouble(r.get().valueUpper()));
+        out.put("rank_lower", ConformanceRunner.formatDouble(r.get().rankLower()));
+        out.put("rank_upper", ConformanceRunner.formatDouble(r.get().rankUpper()));
+        return out;
+      }
+      case "euler_sketch_sum":
+      case "euler_sketch_mean":
+      case "euler_sketch_sum_with_bounds":
+      case "euler_sketch_mean_with_bounds":
+        return sumOrMean(function, decode((String) args.get(0)));
+      case "euler_sketch_subtract": {
+        EulerSketch a = decode((String) args.get(0));
+        EulerSketch b = decode((String) args.get(1));
+        try {
+          a.subtract(b);
+        } catch (ArithmeticException e) {
+          throw new SqlError(e.getMessage().contains("below zero") ? "negative_count" : "count_limit");
+        } catch (IllegalArgumentException e) {
+          throw new SqlError("incompatible_factors");
+        }
+        return ConformanceRunner.formatBytes(a.encode());
+      }
+      case "euler_sketch_ab_mann_whitney":
+      case "euler_sketch_ab_threshold_test": {
+        EulerSketch a = decode((String) args.get(0));
+        EulerSketch b = decode((String) args.get(1));
+        if (a.scalingFactor() % b.scalingFactor() != 0 && b.scalingFactor() % a.scalingFactor() != 0) {
+          throw new SqlError("incompatible_factors");
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        try {
+          if (function.equals("euler_sketch_ab_mann_whitney")) {
+            Optional<MannWhitneyResult> r = a.mannWhitney(b);
+            if (!r.isPresent()) {
+              return null;
+            }
+            out.put("probability", ConformanceRunner.formatDouble(r.get().probability()));
+            out.put("probability_lower", ConformanceRunner.formatDouble(r.get().probabilityLower()));
+            out.put("probability_upper", ConformanceRunner.formatDouble(r.get().probabilityUpper()));
+            out.put("p_value", ConformanceRunner.optional(r.get().pValue()));
+          } else {
+            Optional<ThresholdTestResult> r = a.thresholdTest(b, notNaN((String) args.get(2)));
+            if (!r.isPresent()) {
+              return null;
+            }
+            out.put("share_a", ConformanceRunner.formatDouble(r.get().shareA()));
+            out.put("share_b", ConformanceRunner.formatDouble(r.get().shareB()));
+            out.put("p_value", ConformanceRunner.optional(r.get().pValue()));
+          }
+        } catch (ArithmeticException e) {
+          throw new SqlError("count_limit");
+        }
+        return out;
+      }
+      default:
+        throw new IllegalArgumentException(c.get("id") + ": unknown function \"" + function + "\"");
+    }
+  }
 
   private static Object scalar(Map<String, Object> c) {
     String function = (String) c.get("function");
     List<?> args = (List<?>) c.get("args");
-    int arity = function.equals("euler_sketch_merge") || function.equals("euler_sketch_quantile")
-        || function.equals("euler_sketch_quantiles") ? 2 : 1;
+    int arity = arity(function);
     if (args.size() != arity) {
       throw new IllegalArgumentException(c.get("id") + ": " + function + " takes " + arity);
+    }
+    switch (function) {
+      case "euler_sketch_rank_bounds":
+      case "euler_sketch_count_between_bounds":
+      case "euler_sketch_quantile_with_bounds":
+      case "euler_sketch_sum":
+      case "euler_sketch_mean":
+      case "euler_sketch_sum_with_bounds":
+      case "euler_sketch_mean_with_bounds":
+      case "euler_sketch_subtract":
+      case "euler_sketch_ab_mann_whitney":
+      case "euler_sketch_ab_threshold_test":
+        return added(c, function, args);
+      default:
     }
     // Every scalar function returns NULL when any argument is NULL, before anything is checked.
     if (args.contains(null)) {
@@ -313,7 +515,7 @@ final class EngineRunner {
     Set<String> allowed = new HashSet<>(required);
     if ("aggregate".equals(c.get("op"))) {
       required.addAll(Arrays.asList("type", "values"));
-      allowed.addAll(Arrays.asList("type", "values", "accuracy_level"));
+      allowed.addAll(Arrays.asList("type", "values", "accuracy_level", "q", "q_rows"));
     } else if ("scalar".equals(c.get("op"))) {
       required.add("args");
       allowed.add("args");
