@@ -1,9 +1,16 @@
 package com.dimensionalstrategy.eulersketch.conformance;
 
+import com.dimensionalstrategy.eulersketch.CountBounds;
 import com.dimensionalstrategy.eulersketch.DoubleConversion;
+import com.dimensionalstrategy.eulersketch.Erfc;
 import com.dimensionalstrategy.eulersketch.EulerSketch;
 import com.dimensionalstrategy.eulersketch.LadderEulerSketch;
 import com.dimensionalstrategy.eulersketch.MalformedSketchException;
+import com.dimensionalstrategy.eulersketch.MannWhitneyResult;
+import com.dimensionalstrategy.eulersketch.QuantileWithBounds;
+import com.dimensionalstrategy.eulersketch.RankBounds;
+import com.dimensionalstrategy.eulersketch.ThresholdTestResult;
+import com.dimensionalstrategy.eulersketch.ValueWithBounds;
 import java.io.IOException;
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
@@ -15,6 +22,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
 import java.util.Set;
@@ -30,7 +38,7 @@ import java.util.stream.Stream;
  */
 final class ConformanceRunner {
   static final String SUITE = "eulersketch-conformance";
-  static final long FORMAT = 2;
+  static final long FORMAT = 3;
   static final long SKETCH_VERSION = 1;
 
   private static final Map<String, Set<String>> INPUT_KEYS = new LinkedHashMap<>();
@@ -51,6 +59,17 @@ final class ConformanceRunner {
     INPUT_KEYS.put("convert_decimal", setOf("unscaled", "scale"));
     INPUT_KEYS.put("log", setOf("x"));
     INPUT_KEYS.put("exp", setOf("x"));
+    INPUT_KEYS.put("erfc", setOf("x"));
+    INPUT_KEYS.put("rank_bounds", setOf("sketch", "values"));
+    INPUT_KEYS.put("count_between_bounds", setOf("sketch", "ranges"));
+    INPUT_KEYS.put("quantile_with_bounds", setOf("sketch", "quantiles"));
+    INPUT_KEYS.put("sum", setOf("sketch"));
+    INPUT_KEYS.put("mean", setOf("sketch"));
+    INPUT_KEYS.put("sum_with_bounds", setOf("sketch"));
+    INPUT_KEYS.put("mean_with_bounds", setOf("sketch"));
+    INPUT_KEYS.put("subtract", setOf("a", "b"));
+    INPUT_KEYS.put("mann_whitney", setOf("a", "b"));
+    INPUT_KEYS.put("threshold_test", setOf("a", "b", "threshold"));
     RESULT_KEYS.put("build", setOf("sketch"));
     RESULT_KEYS.put("decode", setOf("canonical"));
     RESULT_KEYS.put("query", setOf("count", "accuracy", "values"));
@@ -65,6 +84,17 @@ final class ConformanceRunner {
     RESULT_KEYS.put("convert_decimal", setOf("double"));
     RESULT_KEYS.put("log", setOf("y"));
     RESULT_KEYS.put("exp", setOf("y"));
+    RESULT_KEYS.put("erfc", setOf("y"));
+    RESULT_KEYS.put("rank_bounds", setOf("bounds"));
+    RESULT_KEYS.put("count_between_bounds", setOf("counts"));
+    RESULT_KEYS.put("quantile_with_bounds", setOf("results"));
+    RESULT_KEYS.put("sum", setOf("sum"));
+    RESULT_KEYS.put("mean", setOf("mean"));
+    RESULT_KEYS.put("sum_with_bounds", setOf("result"));
+    RESULT_KEYS.put("mean_with_bounds", setOf("result"));
+    RESULT_KEYS.put("subtract", setOf("sketch"));
+    RESULT_KEYS.put("mann_whitney", setOf("result"));
+    RESULT_KEYS.put("threshold_test", setOf("result"));
   }
 
   private ConformanceRunner() {}
@@ -311,9 +341,175 @@ final class ConformanceRunner {
       case "exp":
         return result("y",
             formatDouble(finite(c, StrictMath.exp(finite(c, parseDouble(string(c, "x")))))));
+      case "erfc": {
+        double x = finite(c, parseDouble(string(c, "x")));
+        if (x < 0.0) {
+          throw new IllegalArgumentException(c.get("id") + ": erfc vectors must not be negative");
+        }
+        return result("y", formatDouble(finite(c, Erfc.erfc(x))));
+      }
+      case "rank_bounds": {
+        EulerSketch sketch = EulerSketch.decode(parseBytes(string(c, "sketch")));
+        List<Object> bounds = new ArrayList<>();
+        try {
+          for (Object v : list(c, "values")) {
+            Optional<RankBounds> r = sketch.rankBounds(parseDouble((String) v));
+            bounds.add(r.isPresent() ? pair(formatDouble(r.get().lower()), formatDouble(r.get().upper())) : null);
+          }
+        } catch (IllegalArgumentException e) {
+          return error("invalid_value");
+        }
+        return result("bounds", bounds);
+      }
+      case "count_between_bounds": {
+        EulerSketch sketch = EulerSketch.decode(parseBytes(string(c, "sketch")));
+        List<Object> counts = new ArrayList<>();
+        for (Object o : list(c, "ranges")) {
+          Map<?, ?> range = (Map<?, ?>) o;
+          if (!range.keySet().equals(setOf("low", "high"))) {
+            throw new IllegalArgumentException(c.get("id") + ": bad range object " + range);
+          }
+          double low = parseDouble((String) range.get("low"));
+          double high = parseDouble((String) range.get("high"));
+          try {
+            CountBounds r = sketch.countBetweenBounds(low, high);
+            counts.add(pair(Long.toString(r.lower()), Long.toString(r.upper())));
+          } catch (IllegalArgumentException e) {
+            return error(Double.isNaN(low) || Double.isNaN(high) ? "invalid_value" : "invalid_range");
+          }
+        }
+        return result("counts", counts);
+      }
+      case "quantile_with_bounds": {
+        EulerSketch sketch = EulerSketch.decode(parseBytes(string(c, "sketch")));
+        List<Object> results = new ArrayList<>();
+        try {
+          for (Object q : list(c, "quantiles")) {
+            double quantile = parseDouble((String) q);
+            Optional<QuantileWithBounds> r = sketch.quantileWithBounds(quantile);
+            if (!r.isPresent()) {
+              results.add(null);
+              continue;
+            }
+            Map<String, Object> one = new LinkedHashMap<>();
+            one.put("value", formatDouble(r.get().value()));
+            one.put("value_lower", formatDouble(r.get().valueLower()));
+            one.put("value_upper", formatDouble(r.get().valueUpper()));
+            one.put("rank_lower", formatDouble(r.get().rankLower()));
+            one.put("rank_upper", formatDouble(r.get().rankUpper()));
+            results.add(one);
+            // The value must be the plain quantile, bit for bit.
+            double plain = sketch.quantile(quantile).getAsDouble();
+            if (Double.doubleToRawLongBits(plain) != Double.doubleToRawLongBits(r.get().value())) {
+              throw new AssertionError(c.get("id") + ": quantileWithBounds disagrees with quantile");
+            }
+          }
+        } catch (IllegalArgumentException e) {
+          return error("invalid_quantile");
+        }
+        return result("results", results);
+      }
+      case "sum": {
+        EulerSketch sketch = EulerSketch.decode(parseBytes(string(c, "sketch")));
+        try {
+          OptionalDouble v = sketch.sum();
+          return result("sum", v.isPresent() ? formatDouble(v.getAsDouble()) : null);
+        } catch (ArithmeticException e) {
+          return error("sum_too_large");
+        }
+      }
+      case "mean": {
+        OptionalDouble v = EulerSketch.decode(parseBytes(string(c, "sketch"))).mean();
+        return result("mean", v.isPresent() ? formatDouble(v.getAsDouble()) : null);
+      }
+      case "sum_with_bounds": {
+        EulerSketch sketch = EulerSketch.decode(parseBytes(string(c, "sketch")));
+        try {
+          return result("result", withBounds(sketch.sumWithBounds()));
+        } catch (ArithmeticException e) {
+          return error("sum_too_large");
+        }
+      }
+      case "mean_with_bounds":
+        return result("result",
+            withBounds(EulerSketch.decode(parseBytes(string(c, "sketch"))).meanWithBounds()));
+      case "subtract": {
+        EulerSketch a = EulerSketch.decode(parseBytes(string(c, "a")));
+        EulerSketch b = EulerSketch.decode(parseBytes(string(c, "b")));
+        try {
+          a.subtract(b);
+        } catch (ArithmeticException e) {
+          return error("negative_count");
+        } catch (IllegalArgumentException e) {
+          return error("incompatible_factors");
+        }
+        return result("sketch", formatBytes(a.encode()));
+      }
+      case "mann_whitney": {
+        EulerSketch a = EulerSketch.decode(parseBytes(string(c, "a")));
+        EulerSketch b = EulerSketch.decode(parseBytes(string(c, "b")));
+        Optional<MannWhitneyResult> r;
+        try {
+          r = a.mannWhitney(b);
+        } catch (IllegalArgumentException e) {
+          return error("incompatible_factors");
+        }
+        if (!r.isPresent()) {
+          return result("result", null);
+        }
+        Map<String, Object> one = new LinkedHashMap<>();
+        one.put("probability", formatDouble(r.get().probability()));
+        one.put("probability_lower", formatDouble(r.get().probabilityLower()));
+        one.put("probability_upper", formatDouble(r.get().probabilityUpper()));
+        one.put("p_value", optional(r.get().pValue()));
+        return result("result", one);
+      }
+      case "threshold_test": {
+        EulerSketch a = EulerSketch.decode(parseBytes(string(c, "a")));
+        EulerSketch b = EulerSketch.decode(parseBytes(string(c, "b")));
+        double threshold = parseDouble(string(c, "threshold"));
+        Optional<ThresholdTestResult> r;
+        try {
+          r = a.thresholdTest(b, threshold);
+        } catch (IllegalArgumentException e) {
+          boolean factors = a.scalingFactor() % b.scalingFactor() != 0
+              && b.scalingFactor() % a.scalingFactor() != 0;
+          return error(factors ? "incompatible_factors" : "invalid_value");
+        }
+        if (!r.isPresent()) {
+          return result("result", null);
+        }
+        Map<String, Object> one = new LinkedHashMap<>();
+        one.put("share_a", formatDouble(r.get().shareA()));
+        one.put("share_b", formatDouble(r.get().shareB()));
+        one.put("p_value", optional(r.get().pValue()));
+        return result("result", one);
+      }
       default:
         throw new IllegalArgumentException(c.get("id") + ": unknown op \"" + op + "\"");
     }
+  }
+
+  private static Map<String, Object> pair(String lower, String upper) {
+    Map<String, Object> out = new LinkedHashMap<>();
+    out.put("lower", lower);
+    out.put("upper", upper);
+    return out;
+  }
+
+  private static String optional(OptionalDouble d) {
+    return d.isPresent() ? formatDouble(d.getAsDouble()) : null;
+  }
+
+  private static Map<String, Object> withBounds(Optional<ValueWithBounds> r) {
+    if (!r.isPresent()) {
+      return null;
+    }
+    Map<String, Object> out = new LinkedHashMap<>();
+    out.put("value", formatDouble(r.get().value()));
+    out.put("lower", formatDouble(r.get().lower()));
+    out.put("upper", formatDouble(r.get().upper()));
+    return out;
   }
 
   private static Map<String, Object> merge(EulerSketch into, EulerSketch other) {

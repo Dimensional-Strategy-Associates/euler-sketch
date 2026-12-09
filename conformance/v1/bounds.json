@@ -1,0 +1,2453 @@
+{
+  "suite": "eulersketch-conformance",
+  "format": 3,
+  "sketch_version": 1,
+  "cases": [
+    {
+      "id": "bounds/rank-spec-worked-example",
+      "op": "rank_bounds",
+      "note": "the worked example: -1.5, 0, 1.0 x3, 1.01, 1.03 x2, 1.05, 2.0. The rank of 1.0 is from 2/10 to 6/10, because 1.0 and 1.01 share bucket 0",
+      "sketch": "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00",
+      "values": [
+        "-Infinity", "-0x1.0p1", "-0x1.8p0", "-0x1.0p0", "0x0.0p0", "0x1.0p-1", "0x1.0p0",
+        "0x1.028f5c28f5c29p0", "0x1.051eb851eb852p0", "0x1.07ae147ae147bp0", "0x1.0cccccccccccdp0",
+        "0x1.8p0", "0x1.0p1", "0x1.9p6", "Infinity"
+      ],
+      "expect": {
+        "bounds": [
+          { "lower": "0x0.0p0", "upper": "0x0.0p0" }, { "lower": "0x0.0p0", "upper": "0x0.0p0" },
+          { "lower": "0x0.0p0", "upper": "0x1.999999999999ap-4" },
+          { "lower": "0x1.9999999999999p-4", "upper": "0x1.999999999999ap-4" },
+          { "lower": "0x1.9999999999999p-4", "upper": "0x1.999999999999ap-3" },
+          { "lower": "0x1.9999999999999p-3", "upper": "0x1.999999999999ap-3" },
+          { "lower": "0x1.9999999999999p-3", "upper": "0x1.3333333333334p-1" },
+          { "lower": "0x1.9999999999999p-3", "upper": "0x1.3333333333334p-1" },
+          { "lower": "0x1.9999999999999p-3", "upper": "0x1.3333333333334p-1" },
+          { "lower": "0x1.3333333333333p-1", "upper": "0x1.999999999999ap-1" },
+          { "lower": "0x1.9999999999999p-1", "upper": "0x1.ccccccccccccdp-1" },
+          { "lower": "0x1.cccccccccccccp-1", "upper": "0x1.ccccccccccccdp-1" },
+          { "lower": "0x1.cccccccccccccp-1", "upper": "0x1.0p0" },
+          { "lower": "0x1.0p0", "upper": "0x1.0p0" }, { "lower": "0x1.0p0", "upper": "0x1.0p0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/rank-empty",
+      "op": "rank_bounds",
+      "note": "an empty sketch has no rank: NULL for every value, the infinities included",
+      "sketch": "01 00 10",
+      "values": [
+        "0x1.0p0", "0x0.0p0", "-Infinity", "Infinity"
+      ],
+      "expect": {
+        "bounds": [
+          null, null, null, null
+        ]
+      }
+    },
+    {
+      "id": "bounds/rank-nan",
+      "op": "rank_bounds",
+      "note": "a NaN value is an error",
+      "sketch": "01 02 10 01 00 00",
+      "values": [
+        "NaN"
+      ],
+      "expect": {
+        "error": "invalid_value"
+      }
+    },
+    {
+      "id": "bounds/rank-empty-nan",
+      "op": "rank_bounds",
+      "note": "a NaN value is an error even on an empty sketch",
+      "sketch": "01 00 10",
+      "values": [
+        "NaN"
+      ],
+      "expect": {
+        "error": "invalid_value"
+      }
+    },
+    {
+      "id": "bounds/rank-rounds-outward",
+      "op": "rank_bounds",
+      "note": "three values: 1/3 rounds down as a lower bound and up as an upper bound, and so does 2/3",
+      "sketch": "01 2a 10 01 01 c2 01 00 01 a0 01 00",
+      "values": [
+        "-0x1.4p2", "0x0.0p0", "0x1.cp2", "-0x1.8p2", "0x1.0p0"
+      ],
+      "expect": {
+        "bounds": [
+          { "lower": "0x0.0p0", "upper": "0x1.5555555555556p-2" },
+          { "lower": "0x1.5555555555555p-2", "upper": "0x1.5555555555556p-1" },
+          { "lower": "0x1.5555555555555p-1", "upper": "0x1.0p0" },
+          { "lower": "0x0.0p0", "upper": "0x0.0p0" },
+          { "lower": "0x1.5555555555555p-1", "upper": "0x1.5555555555556p-1" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/rank-no-bucket-at-value",
+      "op": "rank_bounds",
+      "note": "a value whose bucket is empty has equal bounds",
+      "sketch": "01 32 10 01 03 00 06 e1 04 01 02 01 6c 02 02",
+      "values": [
+        "-0x1.4p3", "-0x1.0p1", "0x1.0p-1", "0x1.8p0", "0x1.4p1", "0x1.4p3"
+      ],
+      "expect": {
+        "bounds": [
+          { "lower": "0x0.0p0", "upper": "0x0.0p0" },
+          { "lower": "0x1.2492492492492p-2", "upper": "0x1.2492492492493p-2" },
+          { "lower": "0x1.b6db6db6db6dbp-2", "upper": "0x1.b6db6db6db6dcp-2" },
+          { "lower": "0x1.2492492492492p-1", "upper": "0x1.2492492492493p-1" },
+          { "lower": "0x1.b6db6db6db6dbp-1", "upper": "0x1.b6db6db6db6dcp-1" },
+          { "lower": "0x1.0p0", "upper": "0x1.0p0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/rank-zero-threshold",
+      "op": "rank_bounds",
+      "note": "at m=16 the zero count takes |x| up to t; one ulp further is the lowest bucket, which is empty here",
+      "sketch": "01 32 10 01 03 00 06 e1 04 01 02 01 6c 02 02",
+      "values": [
+        "0x1.052bea3ec0132p-1022", "0x1.052bea3ec0133p-1022", "-0x1.052bea3ec0132p-1022",
+        "-0x1.052bea3ec0133p-1022", "0x0.0000000000001p-1022", "-0x0.0000000000001p-1022",
+        "-0x0.0p0"
+      ],
+      "expect": {
+        "bounds": [
+          { "lower": "0x1.2492492492492p-2", "upper": "0x1.b6db6db6db6dcp-2" },
+          { "lower": "0x1.b6db6db6db6dbp-2", "upper": "0x1.b6db6db6db6dcp-2" },
+          { "lower": "0x1.2492492492492p-2", "upper": "0x1.b6db6db6db6dcp-2" },
+          { "lower": "0x1.2492492492492p-2", "upper": "0x1.2492492492493p-2" },
+          { "lower": "0x1.2492492492492p-2", "upper": "0x1.b6db6db6db6dcp-2" },
+          { "lower": "0x1.2492492492492p-2", "upper": "0x1.b6db6db6db6dcp-2" },
+          { "lower": "0x1.2492492492492p-2", "upper": "0x1.b6db6db6db6dcp-2" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/rank-bucket-edges",
+      "op": "rank_bounds",
+      "note": "the first double of buckets 1 and 2 at m=16, and the double below each",
+      "sketch": "01 04 10 03 00 01 07",
+      "values": [
+        "0x1.052bea3ec0132p0", "0x1.052bea3ec0133p0", "0x1.0a72932c7b125p0", "0x1.0a72932c7b126p0"
+      ],
+      "expect": {
+        "bounds": [
+          { "lower": "0x0.0p0", "upper": "0x1.5555555555556p-2" },
+          { "lower": "0x1.5555555555555p-2", "upper": "0x1.5555555555556p-1" },
+          { "lower": "0x1.5555555555555p-2", "upper": "0x1.5555555555556p-1" },
+          { "lower": "0x1.5555555555555p-1", "upper": "0x1.0p0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/rank-largest-doubles",
+      "op": "rank_bounds",
+      "note": "the largest finite doubles of both signs sit in the outermost buckets",
+      "sketch": "01 2a 10 02 09 ad a8 04 10 2b 03 90 85 59 01 21 00 50 00 d6 01 9f 84 b6 03 02 80 00 00 03 45 10 60 00 62 8a 00",
+      "values": [
+        "0x1.fffffffffffffp1023", "-0x1.fffffffffffffp1023", "0x1.1ccf385ebc8ap1023",
+        "-0x1.1ccf385ebc8ap1023", "0x1.0p-1022"
+      ],
+      "expect": {
+        "bounds": [
+          { "lower": "0x1.ep-1", "upper": "0x1.0p0" }, { "lower": "0x0.0p0", "upper": "0x1.0p-4" },
+          { "lower": "0x1.ep-1", "upper": "0x1.ep-1" },
+          { "lower": "0x1.0p-4", "upper": "0x1.0p-4" }, { "lower": "0x1.8p-3", "upper": "0x1.4p-2" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/rank-total-2-pow-63-minus-1",
+      "op": "rank_bounds",
+      "note": "the largest total: the quotients need more than 64 bits to round",
+      "sketch": "01 22 10 7f 80 01 00 06 a1 18 8a 62 28 8a a1 28 86 a2 18 8a 06 62 28 8a a1 28 86 a2 18 8a 62 28 8a 06 a1 28 86 62 28 8a a1 28 86 a2 18 8a 06 62 28 8a a1 28 86 a2 18 8a 62 28 8a 06 a1 28 86 a2 18 8a a1 28 86 a2 18 8a 06 62 28 8a a1 28 86 a2 18 8a 62 28 8a 06 a1 28 86 a2 18 8a 62 28 86 a2 18 8a 06 62 28 8a a1 28 86 a2 18 8a 62 28 02 38 fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff 38 fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff 38 fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff 38 fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff 38 fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff 38 fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff 38 fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff 38 fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff",
+      "values": [
+        "-0x1.0p0", "0x0.0p0", "0x1.0p0", "0x1.0p1", "0x1.0p63", "0x1.0p126", "0x1.0p127",
+        "Infinity"
+      ],
+      "expect": {
+        "bounds": [
+          { "lower": "0x0.0p0", "upper": "0x0.0p0" },
+          { "lower": "0x0.0p0", "upper": "0x1.fc00000000001p-57" },
+          { "lower": "0x1.fcp-57", "upper": "0x1.0000000000008p-7" },
+          { "lower": "0x1.0000000000007p-7", "upper": "0x1.0000000000004p-6" },
+          { "lower": "0x1.f8p-2", "upper": "0x1.0000000000001p-1" },
+          { "lower": "0x1.f8p-1", "upper": "0x1.fc00000000001p-1" },
+          { "lower": "0x1.fcp-1", "upper": "0x1.0p0" }, { "lower": "0x1.0p0", "upper": "0x1.0p0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/rank-large-counts",
+      "op": "rank_bounds",
+      "note": "counts of 2^40 and 3 x 2^40",
+      "sketch": "01 02 10 02 00 06 21 2a ff ff ff ff ff fc ff ff ff ff 0b",
+      "values": [
+        "0x1.0p-1", "0x1.0p0", "0x1.8p0", "0x1.0p1", "0x1.8p1"
+      ],
+      "expect": {
+        "bounds": [
+          { "lower": "0x0.0p0", "upper": "0x0.0p0" }, { "lower": "0x0.0p0", "upper": "0x1.0p-2" },
+          { "lower": "0x1.0p-2", "upper": "0x1.0p-2" }, { "lower": "0x1.0p-2", "upper": "0x1.0p0" },
+          { "lower": "0x1.0p0", "upper": "0x1.0p0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/rank-spread-m1",
+      "op": "rank_bounds",
+      "note": "the fixed spread at m = 1",
+      "sketch": "01 2a 01 02 09 c3 22 0c 32 80 85 15 10 00 04 c0 01 49 b8 03 02 80 00 00 03 05 0c 05 60 8a 00",
+      "values": [
+        "-0x1.7e43c8800759cp996", "-0x1.cp1", "-0x1.0p-1", "0x0.0p0", "0x1.56e1fc2f8f359p-997",
+        "0x1.0624dd2f1a9fcp-10", "0x1.0p0", "0x1.0p1", "0x1.4p3", "0x1.e240c9fbe76c9p16",
+        "0x1.7e43c8800759cp996"
+      ],
+      "expect": {
+        "bounds": [
+          { "lower": "0x1.0p-4", "upper": "0x1.0p-4" },
+          { "lower": "0x1.0p-4", "upper": "0x1.0p-3" },
+          { "lower": "0x1.0p-3", "upper": "0x1.8p-3" },
+          { "lower": "0x1.8p-3", "upper": "0x1.4p-2" },
+          { "lower": "0x1.8p-2", "upper": "0x1.cp-2" },
+          { "lower": "0x1.cp-2", "upper": "0x1.0p-1" },
+          { "lower": "0x1.0p-1", "upper": "0x1.6p-1" },
+          { "lower": "0x1.6p-1", "upper": "0x1.8p-1" },
+          { "lower": "0x1.8p-1", "upper": "0x1.ap-1" },
+          { "lower": "0x1.ap-1", "upper": "0x1.cp-1" }, { "lower": "0x1.cp-1", "upper": "0x1.ep-1" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/rank-spread-m2",
+      "op": "rank_bounds",
+      "note": "the fixed spread at m = 2",
+      "sketch": "01 2a 02 02 09 85 45 0d 64 20 16 ae 80 01 90 00 74 c0 24 b4 03 02 80 00 00 03 09 0d 0b 80 29 02 00",
+      "values": [
+        "-0x1.7e43c8800759cp996", "-0x1.cp1", "-0x1.0p-1", "0x0.0p0", "0x1.56e1fc2f8f359p-997",
+        "0x1.0624dd2f1a9fcp-10", "0x1.0p0", "0x1.0p1", "0x1.4p3", "0x1.e240c9fbe76c9p16",
+        "0x1.7e43c8800759cp996"
+      ],
+      "expect": {
+        "bounds": [
+          { "lower": "0x1.0p-4", "upper": "0x1.0p-4" },
+          { "lower": "0x1.0p-4", "upper": "0x1.0p-3" },
+          { "lower": "0x1.0p-3", "upper": "0x1.8p-3" },
+          { "lower": "0x1.8p-3", "upper": "0x1.4p-2" },
+          { "lower": "0x1.8p-2", "upper": "0x1.cp-2" },
+          { "lower": "0x1.cp-2", "upper": "0x1.0p-1" },
+          { "lower": "0x1.0p-1", "upper": "0x1.6p-1" },
+          { "lower": "0x1.6p-1", "upper": "0x1.8p-1" },
+          { "lower": "0x1.8p-1", "upper": "0x1.ap-1" },
+          { "lower": "0x1.ap-1", "upper": "0x1.cp-1" }, { "lower": "0x1.cp-1", "upper": "0x1.ep-1" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/rank-spread-m4",
+      "op": "rank_bounds",
+      "note": "the fixed spread at m = 4",
+      "sketch": "01 2a 04 02 09 8b 8a 01 0e ca c0 58 68 05 1c 00 13 40 1d 70 12 b6 03 02 80 00 00 03 11 0e 17 00 a6 08 00",
+      "values": [
+        "-0x1.7e43c8800759cp996", "-0x1.cp1", "-0x1.0p-1", "0x0.0p0", "0x1.56e1fc2f8f359p-997",
+        "0x1.0624dd2f1a9fcp-10", "0x1.0p0", "0x1.0p1", "0x1.4p3", "0x1.e240c9fbe76c9p16",
+        "0x1.7e43c8800759cp996"
+      ],
+      "expect": {
+        "bounds": [
+          { "lower": "0x1.0p-4", "upper": "0x1.0p-4" },
+          { "lower": "0x1.0p-4", "upper": "0x1.0p-3" },
+          { "lower": "0x1.0p-3", "upper": "0x1.8p-3" },
+          { "lower": "0x1.8p-3", "upper": "0x1.4p-2" },
+          { "lower": "0x1.8p-2", "upper": "0x1.cp-2" },
+          { "lower": "0x1.cp-2", "upper": "0x1.0p-1" },
+          { "lower": "0x1.0p-1", "upper": "0x1.6p-1" },
+          { "lower": "0x1.6p-1", "upper": "0x1.8p-1" },
+          { "lower": "0x1.8p-1", "upper": "0x1.ap-1" },
+          { "lower": "0x1.ap-1", "upper": "0x1.cp-1" }, { "lower": "0x1.cp-1", "upper": "0x1.ep-1" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/rank-spread-m8",
+      "op": "rank_bounds",
+      "note": "the fixed spread at m = 8",
+      "sketch": "01 2a 08 02 09 97 94 02 0f 95 01 64 21 2b 00 02 70 02 58 07 3c 09 b5 03 02 80 00 00 03 23 0f 30 00 98 22 00",
+      "values": [
+        "-0x1.7e43c8800759cp996", "-0x1.cp1", "-0x1.0p-1", "0x0.0p0", "0x1.56e1fc2f8f359p-997",
+        "0x1.0624dd2f1a9fcp-10", "0x1.0p0", "0x1.0p1", "0x1.4p3", "0x1.e240c9fbe76c9p16",
+        "0x1.7e43c8800759cp996"
+      ],
+      "expect": {
+        "bounds": [
+          { "lower": "0x1.0p-4", "upper": "0x1.0p-4" },
+          { "lower": "0x1.0p-4", "upper": "0x1.0p-3" },
+          { "lower": "0x1.0p-3", "upper": "0x1.8p-3" },
+          { "lower": "0x1.8p-3", "upper": "0x1.4p-2" },
+          { "lower": "0x1.8p-2", "upper": "0x1.cp-2" },
+          { "lower": "0x1.cp-2", "upper": "0x1.0p-1" },
+          { "lower": "0x1.0p-1", "upper": "0x1.6p-1" },
+          { "lower": "0x1.6p-1", "upper": "0x1.8p-1" },
+          { "lower": "0x1.8p-1", "upper": "0x1.ap-1" },
+          { "lower": "0x1.ap-1", "upper": "0x1.cp-1" }, { "lower": "0x1.cp-1", "upper": "0x1.ep-1" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/rank-spread-m16",
+      "op": "rank_bounds",
+      "note": "the fixed spread at m = 16",
+      "sketch": "01 2a 10 02 09 ad a8 04 10 2b 03 90 85 59 01 21 00 50 00 d6 01 9f 84 b6 03 02 80 00 00 03 45 10 60 00 62 8a 00",
+      "values": [
+        "-0x1.7e43c8800759cp996", "-0x1.cp1", "-0x1.0p-1", "0x0.0p0", "0x1.56e1fc2f8f359p-997",
+        "0x1.0624dd2f1a9fcp-10", "0x1.0p0", "0x1.0p1", "0x1.4p3", "0x1.e240c9fbe76c9p16",
+        "0x1.7e43c8800759cp996"
+      ],
+      "expect": {
+        "bounds": [
+          { "lower": "0x1.0p-4", "upper": "0x1.0p-4" },
+          { "lower": "0x1.0p-4", "upper": "0x1.0p-3" },
+          { "lower": "0x1.0p-3", "upper": "0x1.8p-3" },
+          { "lower": "0x1.8p-3", "upper": "0x1.4p-2" },
+          { "lower": "0x1.8p-2", "upper": "0x1.cp-2" },
+          { "lower": "0x1.cp-2", "upper": "0x1.0p-1" },
+          { "lower": "0x1.0p-1", "upper": "0x1.6p-1" },
+          { "lower": "0x1.6p-1", "upper": "0x1.8p-1" },
+          { "lower": "0x1.8p-1", "upper": "0x1.ap-1" },
+          { "lower": "0x1.ap-1", "upper": "0x1.cp-1" }, { "lower": "0x1.cp-1", "upper": "0x1.ep-1" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/rank-spread-m32",
+      "op": "rank_bounds",
+      "note": "the fixed spread at m = 32",
+      "sketch": "01 2a 20 02 09 db d0 08 11 57 06 44 16 ca 0a 20 02 00 0a a0 75 00 50 42 b6 03 02 80 00 00 03 8b 01 11 c2 00 88 29 02 00",
+      "values": [
+        "-0x1.7e43c8800759cp996", "-0x1.cp1", "-0x1.0p-1", "0x0.0p0", "0x1.56e1fc2f8f359p-997",
+        "0x1.0624dd2f1a9fcp-10", "0x1.0p0", "0x1.0p1", "0x1.4p3", "0x1.e240c9fbe76c9p16",
+        "0x1.7e43c8800759cp996"
+      ],
+      "expect": {
+        "bounds": [
+          { "lower": "0x1.0p-4", "upper": "0x1.0p-4" },
+          { "lower": "0x1.0p-4", "upper": "0x1.0p-3" },
+          { "lower": "0x1.0p-3", "upper": "0x1.8p-3" },
+          { "lower": "0x1.8p-3", "upper": "0x1.4p-2" },
+          { "lower": "0x1.8p-2", "upper": "0x1.cp-2" },
+          { "lower": "0x1.cp-2", "upper": "0x1.0p-1" },
+          { "lower": "0x1.0p-1", "upper": "0x1.6p-1" },
+          { "lower": "0x1.6p-1", "upper": "0x1.8p-1" },
+          { "lower": "0x1.8p-1", "upper": "0x1.ap-1" },
+          { "lower": "0x1.ap-1", "upper": "0x1.cp-1" }, { "lower": "0x1.cp-1", "upper": "0x1.ep-1" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/rank-spread-m64",
+      "op": "rank_bounds",
+      "note": "the fixed spread at m = 64",
+      "sketch": "01 2a 40 02 09 b5 a1 11 12 ae 0c 14 59 58 56 40 22 00 41 01 6c 1d 20 28 21 b6 03 02 80 00 00 03 95 02 12 84 01 24 a6 08 00",
+      "values": [
+        "-0x1.7e43c8800759cp996", "-0x1.cp1", "-0x1.0p-1", "0x0.0p0", "0x1.56e1fc2f8f359p-997",
+        "0x1.0624dd2f1a9fcp-10", "0x1.0p0", "0x1.0p1", "0x1.4p3", "0x1.e240c9fbe76c9p16",
+        "0x1.7e43c8800759cp996"
+      ],
+      "expect": {
+        "bounds": [
+          { "lower": "0x1.0p-4", "upper": "0x1.0p-4" },
+          { "lower": "0x1.0p-4", "upper": "0x1.0p-3" },
+          { "lower": "0x1.0p-3", "upper": "0x1.8p-3" },
+          { "lower": "0x1.8p-3", "upper": "0x1.4p-2" },
+          { "lower": "0x1.8p-2", "upper": "0x1.cp-2" },
+          { "lower": "0x1.cp-2", "upper": "0x1.0p-1" },
+          { "lower": "0x1.0p-1", "upper": "0x1.6p-1" },
+          { "lower": "0x1.6p-1", "upper": "0x1.8p-1" },
+          { "lower": "0x1.8p-1", "upper": "0x1.ap-1" },
+          { "lower": "0x1.ap-1", "upper": "0x1.cp-1" }, { "lower": "0x1.cp-1", "upper": "0x1.ep-1" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/rank-spread-m128",
+      "op": "rank_bounds",
+      "note": "the fixed spread at m = 128",
+      "sketch": "01 2a 80 01 02 09 e9 c2 22 13 5d 19 50 64 e1 b2 02 28 02 30 28 80 5b 07 10 94 50 b6 03 02 80 00 00 03 ab 04 13 0a 03 98 98 22 00",
+      "values": [
+        "-0x1.7e43c8800759cp996", "-0x1.cp1", "-0x1.0p-1", "0x0.0p0", "0x1.56e1fc2f8f359p-997",
+        "0x1.0624dd2f1a9fcp-10", "0x1.0p0", "0x1.0p1", "0x1.4p3", "0x1.e240c9fbe76c9p16",
+        "0x1.7e43c8800759cp996"
+      ],
+      "expect": {
+        "bounds": [
+          { "lower": "0x1.0p-4", "upper": "0x1.0p-4" },
+          { "lower": "0x1.0p-4", "upper": "0x1.0p-3" },
+          { "lower": "0x1.0p-3", "upper": "0x1.8p-3" },
+          { "lower": "0x1.8p-3", "upper": "0x1.4p-2" },
+          { "lower": "0x1.8p-2", "upper": "0x1.cp-2" },
+          { "lower": "0x1.cp-2", "upper": "0x1.0p-1" },
+          { "lower": "0x1.0p-1", "upper": "0x1.6p-1" },
+          { "lower": "0x1.6p-1", "upper": "0x1.8p-1" },
+          { "lower": "0x1.8p-1", "upper": "0x1.ap-1" },
+          { "lower": "0x1.ap-1", "upper": "0x1.cp-1" }, { "lower": "0x1.cp-1", "upper": "0x1.ep-1" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/rank-spread-m256",
+      "op": "rank_bounds",
+      "note": "the fixed spread at m = 256",
+      "sketch": "01 2a 80 02 02 09 d1 85 45 14 bb 32 50 91 85 96 15 90 22 00 07 05 f0 d6 01 09 4a 58 b6 03 02 80 00 00 03 d5 08 14 14 06 70 62 8a 00",
+      "values": [
+        "-0x1.7e43c8800759cp996", "-0x1.cp1", "-0x1.0p-1", "0x0.0p0", "0x1.56e1fc2f8f359p-997",
+        "0x1.0624dd2f1a9fcp-10", "0x1.0p0", "0x1.0p1", "0x1.4p3", "0x1.e240c9fbe76c9p16",
+        "0x1.7e43c8800759cp996"
+      ],
+      "expect": {
+        "bounds": [
+          { "lower": "0x1.0p-4", "upper": "0x1.0p-4" },
+          { "lower": "0x1.0p-4", "upper": "0x1.0p-3" },
+          { "lower": "0x1.0p-3", "upper": "0x1.8p-3" },
+          { "lower": "0x1.8p-3", "upper": "0x1.4p-2" },
+          { "lower": "0x1.8p-2", "upper": "0x1.cp-2" },
+          { "lower": "0x1.cp-2", "upper": "0x1.0p-1" },
+          { "lower": "0x1.0p-1", "upper": "0x1.6p-1" },
+          { "lower": "0x1.6p-1", "upper": "0x1.8p-1" },
+          { "lower": "0x1.8p-1", "upper": "0x1.ap-1" },
+          { "lower": "0x1.ap-1", "upper": "0x1.cp-1" }, { "lower": "0x1.cp-1", "upper": "0x1.ep-1" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/rank-spread-m512",
+      "op": "rank_bounds",
+      "note": "the fixed spread at m = 512",
+      "sketch": "01 2a 80 04 02 09 a1 8b 8a 01 15 77 65 60 45 16 b2 ac 00 2a 02 e0 a0 00 c0 75 80 04 25 5c b6 03 02 80 00 00 03 ab 11 15 29 0c e0 89 29 02 00",
+      "values": [
+        "-0x1.7e43c8800759cp996", "-0x1.cp1", "-0x1.0p-1", "0x0.0p0", "0x1.56e1fc2f8f359p-997",
+        "0x1.0624dd2f1a9fcp-10", "0x1.0p0", "0x1.0p1", "0x1.4p3", "0x1.e240c9fbe76c9p16",
+        "0x1.7e43c8800759cp996"
+      ],
+      "expect": {
+        "bounds": [
+          { "lower": "0x1.0p-4", "upper": "0x1.0p-4" },
+          { "lower": "0x1.0p-4", "upper": "0x1.0p-3" },
+          { "lower": "0x1.0p-3", "upper": "0x1.8p-3" },
+          { "lower": "0x1.8p-3", "upper": "0x1.4p-2" },
+          { "lower": "0x1.8p-2", "upper": "0x1.cp-2" },
+          { "lower": "0x1.cp-2", "upper": "0x1.0p-1" },
+          { "lower": "0x1.0p-1", "upper": "0x1.6p-1" },
+          { "lower": "0x1.6p-1", "upper": "0x1.8p-1" },
+          { "lower": "0x1.8p-1", "upper": "0x1.ap-1" },
+          { "lower": "0x1.ap-1", "upper": "0x1.cp-1" }, { "lower": "0x1.cp-1", "upper": "0x1.ep-1" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/rank-spread-m1024",
+      "op": "rank_bounds",
+      "note": "the fixed spread at m = 1024",
+      "sketch": "01 2a 80 08 02 09 c1 96 94 02 16 ee ca 00 16 59 88 65 05 a4 22 00 1d 14 80 70 1d 50 82 12 5a b6 03 02 80 00 00 03 d5 22 16 52 18 c0 27 a6 08 00",
+      "values": [
+        "-0x1.7e43c8800759cp996", "-0x1.cp1", "-0x1.0p-1", "0x0.0p0", "0x1.56e1fc2f8f359p-997",
+        "0x1.0624dd2f1a9fcp-10", "0x1.0p0", "0x1.0p1", "0x1.4p3", "0x1.e240c9fbe76c9p16",
+        "0x1.7e43c8800759cp996"
+      ],
+      "expect": {
+        "bounds": [
+          { "lower": "0x1.0p-4", "upper": "0x1.0p-4" },
+          { "lower": "0x1.0p-4", "upper": "0x1.0p-3" },
+          { "lower": "0x1.0p-3", "upper": "0x1.8p-3" },
+          { "lower": "0x1.8p-3", "upper": "0x1.4p-2" },
+          { "lower": "0x1.8p-2", "upper": "0x1.cp-2" },
+          { "lower": "0x1.cp-2", "upper": "0x1.0p-1" },
+          { "lower": "0x1.0p-1", "upper": "0x1.6p-1" },
+          { "lower": "0x1.6p-1", "upper": "0x1.8p-1" },
+          { "lower": "0x1.8p-1", "upper": "0x1.ap-1" },
+          { "lower": "0x1.ap-1", "upper": "0x1.cp-1" }, { "lower": "0x1.cp-1", "upper": "0x1.ep-1" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/rank-spread-m2048",
+      "op": "rank_bounds",
+      "note": "the fixed spread at m = 2048",
+      "sketch": "01 2a 80 10 02 09 81 ad a8 04 17 dc 95 81 58 64 61 2c 2b 60 2a 02 b0 83 02 30 5c 07 2c 41 09 5b b6 03 02 80 00 00 03 a9 45 17 a5 30 80 9f 98 22 00",
+      "values": [
+        "-0x1.7e43c8800759cp996", "-0x1.cp1", "-0x1.0p-1", "0x0.0p0", "0x1.56e1fc2f8f359p-997",
+        "0x1.0624dd2f1a9fcp-10", "0x1.0p0", "0x1.0p1", "0x1.4p3", "0x1.e240c9fbe76c9p16",
+        "0x1.7e43c8800759cp996"
+      ],
+      "expect": {
+        "bounds": [
+          { "lower": "0x1.0p-4", "upper": "0x1.0p-4" },
+          { "lower": "0x1.0p-4", "upper": "0x1.0p-3" },
+          { "lower": "0x1.0p-3", "upper": "0x1.8p-3" },
+          { "lower": "0x1.8p-3", "upper": "0x1.4p-2" },
+          { "lower": "0x1.8p-2", "upper": "0x1.cp-2" },
+          { "lower": "0x1.cp-2", "upper": "0x1.0p-1" },
+          { "lower": "0x1.0p-1", "upper": "0x1.6p-1" },
+          { "lower": "0x1.6p-1", "upper": "0x1.8p-1" },
+          { "lower": "0x1.8p-1", "upper": "0x1.ap-1" },
+          { "lower": "0x1.ap-1", "upper": "0x1.cp-1" }, { "lower": "0x1.cp-1", "upper": "0x1.ep-1" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/rank-spread-m4096",
+      "op": "rank_bounds",
+      "note": "the fixed spread at m = 4096",
+      "sketch": "01 2a 80 20 02 09 83 da d0 08 18 ba 2b 03 62 91 85 63 59 01 a7 22 00 78 50 00 0c d7 01 97 a0 84 5b b6 03 02 80 00 00 03 d1 8a 01 18 4b 61 00 7e 62 8a 00",
+      "values": [
+        "-0x1.7e43c8800759cp996", "-0x1.cp1", "-0x1.0p-1", "0x0.0p0", "0x1.56e1fc2f8f359p-997",
+        "0x1.0624dd2f1a9fcp-10", "0x1.0p0", "0x1.0p1", "0x1.4p3", "0x1.e240c9fbe76c9p16",
+        "0x1.7e43c8800759cp996"
+      ],
+      "expect": {
+        "bounds": [
+          { "lower": "0x1.0p-4", "upper": "0x1.0p-4" },
+          { "lower": "0x1.0p-4", "upper": "0x1.0p-3" },
+          { "lower": "0x1.0p-3", "upper": "0x1.8p-3" },
+          { "lower": "0x1.8p-3", "upper": "0x1.4p-2" },
+          { "lower": "0x1.8p-2", "upper": "0x1.cp-2" },
+          { "lower": "0x1.cp-2", "upper": "0x1.0p-1" },
+          { "lower": "0x1.0p-1", "upper": "0x1.6p-1" },
+          { "lower": "0x1.6p-1", "upper": "0x1.8p-1" },
+          { "lower": "0x1.8p-1", "upper": "0x1.ap-1" },
+          { "lower": "0x1.ap-1", "upper": "0x1.cp-1" }, { "lower": "0x1.cp-1", "upper": "0x1.ep-1" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/rank-spread-m8192",
+      "op": "rank_bounds",
+      "note": "the fixed spread at m = 8192",
+      "sketch": "01 2a 80 40 02 09 87 b4 a1 11 19 75 57 06 8c 45 16 1a cb 0a 78 2a 02 10 0f 0a 40 c3 75 c0 4b 50 c2 5b b6 03 02 80 00 00 03 a1 95 02 19 96 c2 00 fc 89 29 02 00",
+      "values": [
+        "-0x1.7e43c8800759cp996", "-0x1.cp1", "-0x1.0p-1", "0x0.0p0", "0x1.56e1fc2f8f359p-997",
+        "0x1.0624dd2f1a9fcp-10", "0x1.0p0", "0x1.0p1", "0x1.4p3", "0x1.e240c9fbe76c9p16",
+        "0x1.7e43c8800759cp996"
+      ],
+      "expect": {
+        "bounds": [
+          { "lower": "0x1.0p-4", "upper": "0x1.0p-4" },
+          { "lower": "0x1.0p-4", "upper": "0x1.0p-3" },
+          { "lower": "0x1.0p-3", "upper": "0x1.8p-3" },
+          { "lower": "0x1.8p-3", "upper": "0x1.4p-2" },
+          { "lower": "0x1.8p-2", "upper": "0x1.cp-2" },
+          { "lower": "0x1.cp-2", "upper": "0x1.0p-1" },
+          { "lower": "0x1.0p-1", "upper": "0x1.6p-1" },
+          { "lower": "0x1.6p-1", "upper": "0x1.8p-1" },
+          { "lower": "0x1.8p-1", "upper": "0x1.ap-1" },
+          { "lower": "0x1.ap-1", "upper": "0x1.cp-1" }, { "lower": "0x1.cp-1", "upper": "0x1.ep-1" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/rank-spread-m16384",
+      "op": "rank_bounds",
+      "note": "the fixed spread at m = 16384",
+      "sketch": "01 2a 80 80 01 02 09 8d e8 c2 22 1a ea ae 0c 34 16 59 d8 58 56 00 a8 22 00 e2 41 01 d4 70 1d 00 26 28 a1 5b b6 03 02 80 00 00 03 c3 aa 04 1a 2e 85 01 f0 27 a6 08 00",
+      "values": [
+        "-0x1.7e43c8800759cp996", "-0x1.cp1", "-0x1.0p-1", "0x0.0p0", "0x1.56e1fc2f8f359p-997",
+        "0x1.0624dd2f1a9fcp-10", "0x1.0p0", "0x1.0p1", "0x1.4p3", "0x1.e240c9fbe76c9p16",
+        "0x1.7e43c8800759cp996"
+      ],
+      "expect": {
+        "bounds": [
+          { "lower": "0x1.0p-4", "upper": "0x1.0p-4" },
+          { "lower": "0x1.0p-4", "upper": "0x1.0p-3" },
+          { "lower": "0x1.0p-3", "upper": "0x1.8p-3" },
+          { "lower": "0x1.8p-3", "upper": "0x1.4p-2" },
+          { "lower": "0x1.8p-2", "upper": "0x1.cp-2" },
+          { "lower": "0x1.cp-2", "upper": "0x1.0p-1" },
+          { "lower": "0x1.0p-1", "upper": "0x1.6p-1" },
+          { "lower": "0x1.6p-1", "upper": "0x1.8p-1" },
+          { "lower": "0x1.8p-1", "upper": "0x1.ap-1" },
+          { "lower": "0x1.ap-1", "upper": "0x1.cp-1" }, { "lower": "0x1.cp-1", "upper": "0x1.ep-1" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/rank-spread-m32768",
+      "op": "rank_bounds",
+      "note": "the fixed spread at m = 32768",
+      "sketch": "01 2a 80 80 02 02 09 99 d0 85 45 1b d5 5d 19 d8 58 64 a1 c6 b2 02 82 2a 02 50 3c 28 00 36 5c 07 00 13 94 d0 5b b6 03 02 80 00 00 03 85 d5 08 1b 5c 0a 03 d0 9f 98 22 00",
+      "values": [
+        "-0x1.7e43c8800759cp996", "-0x1.cp1", "-0x1.0p-1", "0x0.0p0", "0x1.56e1fc2f8f359p-997",
+        "0x1.0624dd2f1a9fcp-10", "0x1.0p0", "0x1.0p1", "0x1.4p3", "0x1.e240c9fbe76c9p16",
+        "0x1.7e43c8800759cp996"
+      ],
+      "expect": {
+        "bounds": [
+          { "lower": "0x1.0p-4", "upper": "0x1.0p-4" },
+          { "lower": "0x1.0p-4", "upper": "0x1.0p-3" },
+          { "lower": "0x1.0p-3", "upper": "0x1.8p-3" },
+          { "lower": "0x1.8p-3", "upper": "0x1.4p-2" },
+          { "lower": "0x1.8p-2", "upper": "0x1.cp-2" },
+          { "lower": "0x1.cp-2", "upper": "0x1.0p-1" },
+          { "lower": "0x1.0p-1", "upper": "0x1.6p-1" },
+          { "lower": "0x1.6p-1", "upper": "0x1.8p-1" },
+          { "lower": "0x1.8p-1", "upper": "0x1.ap-1" },
+          { "lower": "0x1.ap-1", "upper": "0x1.cp-1" }, { "lower": "0x1.cp-1", "upper": "0x1.ep-1" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/rank-off-ladder-m21",
+      "op": "rank_bounds",
+      "note": "the fixed spread at m = 21",
+      "sketch": "01 2a 15 02 09 fb d4 05 10 28 04 4e af c5 01 2c 00 69 00 69 02 12 ae de 04 02 80 00 00 03 5b 10 7f 00 a0 b5 00",
+      "values": [
+        "-0x1.cp1", "0x0.0p0", "0x1.0p0", "0x1.4p3"
+      ],
+      "expect": {
+        "bounds": [
+          { "lower": "0x1.0p-4", "upper": "0x1.0p-3" },
+          { "lower": "0x1.8p-3", "upper": "0x1.4p-2" },
+          { "lower": "0x1.0p-1", "upper": "0x1.6p-1" }, { "lower": "0x1.8p-1", "upper": "0x1.ap-1" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/count-small",
+      "op": "count_between_bounds",
+      "note": "-3 x2, 0, 1, 2 x2, 3: counts of low < v <= high as certain ranges",
+      "sketch": "01 32 10 01 03 00 06 e1 04 01 02 01 6c 02 02",
+      "ranges": [
+        { "low": "0x1.0p0", "high": "0x1.8p1" }, { "low": "0x1.8p0", "high": "0x1.4p1" },
+        { "low": "-0x1.8p1", "high": "0x1.0p-1" }, { "low": "0x0.0p0", "high": "Infinity" },
+        { "low": "-Infinity", "high": "0x0.0p0" }, { "low": "-Infinity", "high": "-0x1.8p1" },
+        { "low": "-Infinity", "high": "Infinity" }, { "low": "0x1.4p3", "high": "0x1.4p4" },
+        { "low": "-0x1.4p3", "high": "-0x1.4p2" }
+      ],
+      "expect": {
+        "counts": [
+          { "lower": "2", "upper": "4" }, { "lower": "2", "upper": "2" },
+          { "lower": "1", "upper": "3" }, { "lower": "4", "upper": "5" },
+          { "lower": "2", "upper": "3" }, { "lower": "0", "upper": "2" },
+          { "lower": "7", "upper": "7" }, { "lower": "0", "upper": "0" },
+          { "lower": "0", "upper": "0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/count-low-equals-high",
+      "op": "count_between_bounds",
+      "note": "equal thresholds give 0 and 0, also for -0 and 0 and for an infinity",
+      "sketch": "01 32 10 01 03 00 06 e1 04 01 02 01 6c 02 02",
+      "ranges": [
+        { "low": "0x1.0p1", "high": "0x1.0p1" }, { "low": "-0x0.0p0", "high": "0x0.0p0" },
+        { "low": "0x0.0p0", "high": "-0x0.0p0" }, { "low": "Infinity", "high": "Infinity" },
+        { "low": "-Infinity", "high": "-Infinity" }
+      ],
+      "expect": {
+        "counts": [
+          { "lower": "0", "upper": "0" }, { "lower": "0", "upper": "0" },
+          { "lower": "0", "upper": "0" }, { "lower": "0", "upper": "0" },
+          { "lower": "0", "upper": "0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/count-same-bucket",
+      "op": "count_between_bounds",
+      "note": "different thresholds in one bucket give 0 and that bucket's count",
+      "sketch": "01 32 10 01 03 00 06 e1 04 01 02 01 6c 02 02",
+      "ranges": [
+        { "low": "0x1.0p1", "high": "0x1.0000000000001p1" },
+        { "low": "-0x0.0p0", "high": "0x0.0000000000001p-1022" },
+        { "low": "-0x0.0000000000001p-1022", "high": "0x0.0000000000001p-1022" },
+        { "low": "-0x1.8000000000001p1", "high": "-0x1.8p1" },
+        { "low": "0x1.4p2", "high": "0x1.4000000000001p2" }
+      ],
+      "expect": {
+        "counts": [
+          { "lower": "0", "upper": "2" }, { "lower": "0", "upper": "1" },
+          { "lower": "0", "upper": "1" }, { "lower": "0", "upper": "2" },
+          { "lower": "0", "upper": "0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/count-adjacent-buckets",
+      "op": "count_between_bounds",
+      "note": "thresholds in neighbouring buckets: nothing is certain between them",
+      "sketch": "01 04 10 03 00 02 19",
+      "ranges": [
+        { "low": "0x1.0p0", "high": "0x1.052bea3ec0133p0" },
+        { "low": "0x1.052bea3ec0133p0", "high": "0x1.0a72932c7b126p0" }
+      ],
+      "expect": {
+        "counts": [
+          { "lower": "0", "upper": "3" }, { "lower": "0", "upper": "3" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/count-negative-to-positive",
+      "op": "count_between_bounds",
+      "note": "a range across the zero count",
+      "sketch": "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00",
+      "ranges": [
+        { "low": "-0x1.8p0", "high": "0x1.0p0" }, { "low": "-0x1.0p1", "high": "0x1.0p1" },
+        { "low": "-0x1.0p0", "high": "0x1.0a3d70a3d70a4p0" },
+        { "low": "-0x1.8p0", "high": "0x0.0p0" }, { "low": "0x0.0p0", "high": "0x1.0p1" }
+      ],
+      "expect": {
+        "counts": [
+          { "lower": "1", "upper": "6" }, { "lower": "9", "upper": "10" },
+          { "lower": "5", "upper": "7" }, { "lower": "0", "upper": "2" },
+          { "lower": "7", "upper": "9" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/count-empty",
+      "op": "count_between_bounds",
+      "note": "an empty sketch gives 0 and 0",
+      "sketch": "01 00 10",
+      "ranges": [
+        { "low": "0x1.0p0", "high": "0x1.0p1" }, { "low": "-Infinity", "high": "Infinity" },
+        { "low": "0x1.8p1", "high": "0x1.8p1" }
+      ],
+      "expect": {
+        "counts": [
+          { "lower": "0", "upper": "0" }, { "lower": "0", "upper": "0" },
+          { "lower": "0", "upper": "0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/count-nan-low",
+      "op": "count_between_bounds",
+      "note": "a NaN threshold is an error",
+      "sketch": "01 32 10 01 03 00 06 e1 04 01 02 01 6c 02 02",
+      "ranges": [
+        { "low": "NaN", "high": "0x1.0p0" }
+      ],
+      "expect": {
+        "error": "invalid_value"
+      }
+    },
+    {
+      "id": "bounds/count-nan-high",
+      "op": "count_between_bounds",
+      "note": "a NaN threshold is an error",
+      "sketch": "01 32 10 01 03 00 06 e1 04 01 02 01 6c 02 02",
+      "ranges": [
+        { "low": "0x1.0p0", "high": "NaN" }
+      ],
+      "expect": {
+        "error": "invalid_value"
+      }
+    },
+    {
+      "id": "bounds/count-empty-nan",
+      "op": "count_between_bounds",
+      "note": "a NaN threshold is an error even on an empty sketch",
+      "sketch": "01 00 10",
+      "ranges": [
+        { "low": "NaN", "high": "NaN" }
+      ],
+      "expect": {
+        "error": "invalid_value"
+      }
+    },
+    {
+      "id": "bounds/count-low-above-high",
+      "op": "count_between_bounds",
+      "note": "low above high is an error",
+      "sketch": "01 32 10 01 03 00 06 e1 04 01 02 01 6c 02 02",
+      "ranges": [
+        { "low": "0x1.0p1", "high": "0x1.0p0" }
+      ],
+      "expect": {
+        "error": "invalid_range"
+      }
+    },
+    {
+      "id": "bounds/count-low-above-high-infinite",
+      "op": "count_between_bounds",
+      "note": "+Infinity above -Infinity is an error",
+      "sketch": "01 32 10 01 03 00 06 e1 04 01 02 01 6c 02 02",
+      "ranges": [
+        { "low": "Infinity", "high": "-Infinity" }
+      ],
+      "expect": {
+        "error": "invalid_range"
+      }
+    },
+    {
+      "id": "bounds/count-empty-low-above-high",
+      "op": "count_between_bounds",
+      "note": "low above high is an error even on an empty sketch",
+      "sketch": "01 00 10",
+      "ranges": [
+        { "low": "0x1.0p0", "high": "0x0.0p0" }
+      ],
+      "expect": {
+        "error": "invalid_range"
+      }
+    },
+    {
+      "id": "bounds/count-total-2-pow-63-minus-1",
+      "op": "count_between_bounds",
+      "note": "the largest total: the counts are exact 64-bit whole numbers",
+      "sketch": "01 22 10 7f 80 01 00 06 a1 18 8a 62 28 8a a1 28 86 a2 18 8a 06 62 28 8a a1 28 86 a2 18 8a 62 28 8a 06 a1 28 86 62 28 8a a1 28 86 a2 18 8a 06 62 28 8a a1 28 86 a2 18 8a 62 28 8a 06 a1 28 86 a2 18 8a a1 28 86 a2 18 8a 06 62 28 8a a1 28 86 a2 18 8a 62 28 8a 06 a1 28 86 a2 18 8a 62 28 86 a2 18 8a 06 62 28 8a a1 28 86 a2 18 8a 62 28 02 38 fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff 38 fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff 38 fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff 38 fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff 38 fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff 38 fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff 38 fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff 38 fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff",
+      "ranges": [
+        { "low": "-Infinity", "high": "Infinity" }, { "low": "0x0.0p0", "high": "Infinity" },
+        { "low": "0x1.0p0", "high": "0x1.0p126" }, { "low": "-0x1.0p0", "high": "0x1.0p0" },
+        { "low": "0x1.0p63", "high": "Infinity" }
+      ],
+      "expect": {
+        "counts": [
+          { "lower": "9223372036854775807", "upper": "9223372036854775807" },
+          { "lower": "9223372036854775680", "upper": "9223372036854775807" },
+          { "lower": "9007199254740991875", "upper": "9151314442816847745" },
+          { "lower": "127", "upper": "72057594037928062" },
+          { "lower": "4611686018427387840", "upper": "4683743612465315775" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/count-spread-m1",
+      "op": "count_between_bounds",
+      "note": "the fixed spread at m = 1",
+      "sketch": "01 2a 01 02 09 c3 22 0c 32 80 85 15 10 00 04 c0 01 49 b8 03 02 80 00 00 03 05 0c 05 60 8a 00",
+      "ranges": [
+        { "low": "-Infinity", "high": "0x0.0p0" }, { "low": "-0x1.cp1", "high": "0x1.0p0" },
+        { "low": "0x0.0p0", "high": "0x1.0p0" }, { "low": "0x1.0p0", "high": "0x1.0p1" },
+        { "low": "0x1.0624dd2f1a9fcp-10", "high": "0x1.e240c9fbe76c9p16" },
+        { "low": "0x1.56e1fc2f8f359p-997", "high": "0x1.7e43c8800759cp996" },
+        { "low": "-0x1.1ccf385ebc8ap1023", "high": "0x1.1ccf385ebc8ap1023" }
+      ],
+      "expect": {
+        "counts": [
+          { "lower": "3", "upper": "5" }, { "lower": "6", "upper": "10" },
+          { "lower": "3", "upper": "8" }, { "lower": "0", "upper": "4" },
+          { "lower": "5", "upper": "7" }, { "lower": "7", "upper": "9" },
+          { "lower": "14", "upper": "14" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/count-spread-m16",
+      "op": "count_between_bounds",
+      "note": "the fixed spread at m = 16",
+      "sketch": "01 2a 10 02 09 ad a8 04 10 2b 03 90 85 59 01 21 00 50 00 d6 01 9f 84 b6 03 02 80 00 00 03 45 10 60 00 62 8a 00",
+      "ranges": [
+        { "low": "-Infinity", "high": "0x0.0p0" }, { "low": "-0x1.cp1", "high": "0x1.0p0" },
+        { "low": "0x0.0p0", "high": "0x1.0p0" }, { "low": "0x1.0p0", "high": "0x1.0p1" },
+        { "low": "0x1.0624dd2f1a9fcp-10", "high": "0x1.e240c9fbe76c9p16" },
+        { "low": "0x1.56e1fc2f8f359p-997", "high": "0x1.7e43c8800759cp996" },
+        { "low": "-0x1.1ccf385ebc8ap1023", "high": "0x1.1ccf385ebc8ap1023" }
+      ],
+      "expect": {
+        "counts": [
+          { "lower": "3", "upper": "5" }, { "lower": "6", "upper": "10" },
+          { "lower": "3", "upper": "8" }, { "lower": "0", "upper": "4" },
+          { "lower": "5", "upper": "7" }, { "lower": "7", "upper": "9" },
+          { "lower": "14", "upper": "14" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/count-spread-m21",
+      "op": "count_between_bounds",
+      "note": "the fixed spread at m = 21",
+      "sketch": "01 2a 15 02 09 fb d4 05 10 28 04 4e af c5 01 2c 00 69 00 69 02 12 ae de 04 02 80 00 00 03 5b 10 7f 00 a0 b5 00",
+      "ranges": [
+        { "low": "-Infinity", "high": "0x0.0p0" }, { "low": "-0x1.cp1", "high": "0x1.0p0" },
+        { "low": "0x0.0p0", "high": "0x1.0p0" }, { "low": "0x1.0p0", "high": "0x1.0p1" },
+        { "low": "0x1.0624dd2f1a9fcp-10", "high": "0x1.e240c9fbe76c9p16" },
+        { "low": "0x1.56e1fc2f8f359p-997", "high": "0x1.7e43c8800759cp996" },
+        { "low": "-0x1.1ccf385ebc8ap1023", "high": "0x1.1ccf385ebc8ap1023" }
+      ],
+      "expect": {
+        "counts": [
+          { "lower": "3", "upper": "5" }, { "lower": "6", "upper": "10" },
+          { "lower": "3", "upper": "8" }, { "lower": "0", "upper": "4" },
+          { "lower": "5", "upper": "7" }, { "lower": "7", "upper": "9" },
+          { "lower": "14", "upper": "14" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/count-spread-m32768",
+      "op": "count_between_bounds",
+      "note": "the fixed spread at m = 32768",
+      "sketch": "01 2a 80 80 02 02 09 99 d0 85 45 1b d5 5d 19 d8 58 64 a1 c6 b2 02 82 2a 02 50 3c 28 00 36 5c 07 00 13 94 d0 5b b6 03 02 80 00 00 03 85 d5 08 1b 5c 0a 03 d0 9f 98 22 00",
+      "ranges": [
+        { "low": "-Infinity", "high": "0x0.0p0" }, { "low": "-0x1.cp1", "high": "0x1.0p0" },
+        { "low": "0x0.0p0", "high": "0x1.0p0" }, { "low": "0x1.0p0", "high": "0x1.0p1" },
+        { "low": "0x1.0624dd2f1a9fcp-10", "high": "0x1.e240c9fbe76c9p16" },
+        { "low": "0x1.56e1fc2f8f359p-997", "high": "0x1.7e43c8800759cp996" },
+        { "low": "-0x1.1ccf385ebc8ap1023", "high": "0x1.1ccf385ebc8ap1023" }
+      ],
+      "expect": {
+        "counts": [
+          { "lower": "3", "upper": "5" }, { "lower": "6", "upper": "10" },
+          { "lower": "3", "upper": "8" }, { "lower": "0", "upper": "4" },
+          { "lower": "5", "upper": "7" }, { "lower": "7", "upper": "9" },
+          { "lower": "14", "upper": "14" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/quantile-spec-worked-example",
+      "op": "quantile_with_bounds",
+      "note": "the worked example: each quantile with its bucket's value bounds and rank bounds",
+      "sketch": "01 2a 10 01 04 00 05 00 7c 02 07 01 28 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.0p-2", "0x1.0p-1", "0x1.ccccccccccccdp-1", "0x1.0p0"
+      ],
+      "expect": {
+        "results": [
+          { "value": "-0x1.81b9df7eeaed8p0", "value_lower": "-0x1.859f45c33f16bp0", "value_upper": "-0x1.7de8392fa41f8p0", "rank_lower": "0x0.0p0", "rank_upper": "0x1.999999999999ap-4" },
+          { "value": "0x1.028f56915c8b3p0", "value_lower": "0x1.ffffffffep-1", "value_upper": "0x1.052bea3ed065ep0", "rank_lower": "0x1.9999999999999p-3", "rank_upper": "0x1.3333333333334p-1" },
+          { "value": "0x1.028f56915c8b3p0", "value_lower": "0x1.ffffffffep-1", "value_upper": "0x1.052bea3ed065ep0", "rank_lower": "0x1.9999999999999p-3", "rank_upper": "0x1.3333333333334p-1" },
+          { "value": "0x1.0d1ca86cd2899p0", "value_lower": "0x1.0a72932c6a6b2p0", "value_upper": "0x1.0fd485192d1fdp0", "rank_lower": "0x1.9999999999999p-1", "rank_upper": "0x1.ccccccccccccdp-1" },
+          { "value": "0x1.fe5d9bc37e8dp0", "value_lower": "0x1.f9500d121beacp0", "value_upper": "0x1.01c2a61278b4ap1", "rank_lower": "0x1.cccccccccccccp-1", "rank_upper": "0x1.0p0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/quantile-empty",
+      "op": "quantile_with_bounds",
+      "note": "no values: NULL for every quantile",
+      "sketch": "01 00 10",
+      "quantiles": [
+        "0x0.0p0", "0x1.0p-1", "0x1.0p0"
+      ],
+      "expect": {
+        "results": [
+          null, null, null
+        ]
+      }
+    },
+    {
+      "id": "bounds/quantile-q-nan",
+      "op": "quantile_with_bounds",
+      "note": "q = NaN",
+      "sketch": "01 02 10 01 00 00",
+      "quantiles": [
+        "NaN"
+      ],
+      "expect": {
+        "error": "invalid_quantile"
+      }
+    },
+    {
+      "id": "bounds/quantile-q-above-1",
+      "op": "quantile_with_bounds",
+      "note": "q = 1 + one ulp",
+      "sketch": "01 02 10 01 00 00",
+      "quantiles": [
+        "0x1.0000000000001p0"
+      ],
+      "expect": {
+        "error": "invalid_quantile"
+      }
+    },
+    {
+      "id": "bounds/quantile-empty-q-negative",
+      "op": "quantile_with_bounds",
+      "note": "an invalid q is an error even on an empty sketch",
+      "sketch": "01 00 10",
+      "quantiles": [
+        "-0x1.0p-1"
+      ],
+      "expect": {
+        "error": "invalid_quantile"
+      }
+    },
+    {
+      "id": "bounds/quantile-zero-count",
+      "op": "quantile_with_bounds",
+      "note": "the zero count's value bounds are -t and t",
+      "sketch": "01 2a 10 02 01 a0 01 00 01 a0 01 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.999999999999ap-2", "0x1.3333333333333p-1", "0x1.0p0"
+      ],
+      "expect": {
+        "results": [
+          { "value": "-0x1.4029f605b5affp2", "value_lower": "-0x1.4365d4ed6c486p2", "value_upper": "-0x1.3cfe7bb59faeep2", "rank_lower": "0x0.0p0", "rank_upper": "0x1.0p-2" },
+          { "value": "0x0.0p0", "value_lower": "-0x1.052bea3ec0132p-1022", "value_upper": "0x1.052bea3ec0132p-1022", "rank_lower": "0x1.0p-2", "rank_upper": "0x1.8p-1" },
+          { "value": "0x0.0p0", "value_lower": "-0x1.052bea3ec0132p-1022", "value_upper": "0x1.052bea3ec0132p-1022", "rank_lower": "0x1.0p-2", "rank_upper": "0x1.8p-1" },
+          { "value": "0x1.4029f605b5affp2", "value_lower": "0x1.3cfe7bb59faeep2", "value_upper": "0x1.4365d4ed6c486p2", "rank_lower": "0x1.8p-1", "rank_upper": "0x1.0p0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/quantile-negative-bucket",
+      "op": "quantile_with_bounds",
+      "note": "a negative bucket's bounds are the positive bucket's, negated and swapped",
+      "sketch": "01 0a 10 01 44 00 01 44 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.0p0"
+      ],
+      "expect": {
+        "results": [
+          { "value": "-0x1.fe5d9bc37e8dp0", "value_lower": "-0x1.01c2a61278b4ap1", "value_upper": "-0x1.f9500d121beacp0", "rank_lower": "0x0.0p0", "rank_upper": "0x1.0p-1" },
+          { "value": "0x1.fe5d9bc37e8dp0", "value_lower": "0x1.f9500d121beacp0", "value_upper": "0x1.01c2a61278b4ap1", "rank_lower": "0x1.0p-1", "rank_upper": "0x1.0p0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/quantile-total-above-2-pow-53-last-bucket",
+      "op": "quantile_with_bounds",
+      "note": "at q = 1 no running total exceeds the rank and the walk falls back to its last bucket, whose rank bounds end at exactly 1",
+      "sketch": "01 02 10 02 00 09 58 01 37 01 00 00 00 00 00 40 00 00 00 00 00 00 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.0p-1", "0x1.0p0"
+      ],
+      "expect": {
+        "results": [
+          { "value": "0x1.028f56915c8b3p0", "value_lower": "0x1.ffffffffep-1", "value_upper": "0x1.052bea3ed065ep0", "rank_lower": "0x0.0p0", "rank_upper": "0x1.0p0" },
+          { "value": "0x1.028f56915c8b3p0", "value_lower": "0x1.ffffffffep-1", "value_upper": "0x1.052bea3ed065ep0", "rank_lower": "0x0.0p0", "rank_upper": "0x1.0p0" },
+          { "value": "0x1.f5193b9f3500cp9", "value_lower": "0x1.f02329e166a2cp9", "value_upper": "0x1.fa28f594d6d0bp9", "rank_lower": "0x1.fffffffffffffp-1", "rank_upper": "0x1.0p0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/quantile-total-above-2-pow-53-zero-last",
+      "op": "quantile_with_bounds",
+      "note": "the same fallback when the zero count is last",
+      "sketch": "01 30 10 01 01 00 37 02 00 00 00 00 00 40",
+      "quantiles": [
+        "0x1.0p0"
+      ],
+      "expect": {
+        "results": [
+          { "value": "0x0.0p0", "value_lower": "-0x1.052bea3ec0132p-1022", "value_upper": "0x1.052bea3ec0132p-1022", "rank_lower": "0x1.fffffffffffffp-1", "rank_upper": "0x1.0p0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/quantile-total-above-2-pow-53-negative-last",
+      "op": "quantile_with_bounds",
+      "note": "the same fallback inside the negative store",
+      "sketch": "01 08 10 02 00 09 58 01 37 00 00 00 00 00 00 80 00 00 00 00 00 00 20",
+      "quantiles": [
+        "0x1.0p0"
+      ],
+      "expect": {
+        "results": [
+          { "value": "-0x1.028f56915c8b3p0", "value_lower": "-0x1.052bea3ed065ep0", "value_upper": "-0x1.ffffffffep-1", "rank_lower": "0x1.fffffffffffffp-1", "rank_upper": "0x1.0p0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/quantile-total-2-pow-63-minus-1",
+      "op": "quantile_with_bounds",
+      "note": "the largest total",
+      "sketch": "01 22 10 7f 80 01 00 06 a1 18 8a 62 28 8a a1 28 86 a2 18 8a 06 62 28 8a a1 28 86 a2 18 8a 62 28 8a 06 a1 28 86 62 28 8a a1 28 86 a2 18 8a 06 62 28 8a a1 28 86 a2 18 8a 62 28 8a 06 a1 28 86 a2 18 8a a1 28 86 a2 18 8a 06 62 28 8a a1 28 86 a2 18 8a 62 28 8a 06 a1 28 86 a2 18 8a 62 28 86 a2 18 8a 06 62 28 8a a1 28 86 a2 18 8a 62 28 02 38 fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff 38 fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff 38 fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff 38 fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff 38 fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff 38 fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff 38 fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff 38 fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff fe ff ff ff ff ff ff",
+      "quantiles": [
+        "0x0.0p0", "0x1.999999999999ap-4", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1",
+        "0x1.ccccccccccccdp-1", "0x1.0p0"
+      ],
+      "expect": {
+        "results": [
+          { "value": "0x0.0p0", "value_lower": "-0x1.052bea3ec0132p-1022", "value_upper": "0x1.052bea3ec0132p-1022", "rank_lower": "0x0.0p0", "rank_upper": "0x1.fc00000000001p-57" },
+          { "value": "0x1.fc03834a0e3a3p11", "value_lower": "0x1.f6fbeaa653926p11", "value_upper": "0x1.00928f64e6151p12", "rank_lower": "0x1.8p-4", "rank_upper": "0x1.a000000000001p-4" },
+          { "value": "0x1.02605fa9218f5p32", "value_lower": "0x1.ffa30041359cap31", "value_upper": "0x1.04fc79e617b8ep32", "rank_lower": "0x1.0p-2", "rank_upper": "0x1.0800000000001p-2" },
+          { "value": "0x1.02317148b9c4p64", "value_lower": "0x1.ff461166f37d4p63", "value_upper": "0x1.04cd122b411cep64", "rank_lower": "0x1.0p-1", "rank_upper": "0x1.0400000000001p-1" },
+          { "value": "0x1.02028b6e98807p96", "value_lower": "0x1.fee9336e082bp95", "value_upper": "0x1.049db30cbbe34p96", "rank_lower": "0x1.8p-1", "rank_upper": "0x1.8400000000001p-1" },
+          { "value": "0x1.fefd49d33944ap114", "value_lower": "0x1.f9ee2669899ddp114", "value_upper": "0x1.02134b8cfff66p115", "rank_lower": "0x1.ccp-1", "rank_upper": "0x1.d000000000001p-1" },
+          { "value": "0x1.0010ea400b124p127", "value_lower": "0x1.fb0fcb9ec14adp126", "value_upper": "0x1.02a70b1c84e7cp127", "rank_lower": "0x1.fcp-1", "rank_upper": "0x1.0p0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/quantile-extremes-m1",
+      "op": "quantile_with_bounds",
+      "note": "the outermost buckets at m = 1: the upper bound of the top bucket is the largest finite double, and the lowest bucket starts just above t",
+      "sketch": "01 2a 01 01 02 c9 22 0d 4e 11 00 02 c9 22 0d 4e 11 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1", "0x1.0p0"
+      ],
+      "expect": {
+        "results": [
+          { "value": "-0x1.fffffffffffffp1023", "value_lower": "-0x1.fffffffffffffp1023", "value_upper": "-0x1.f480878fe6118p1023", "rank_lower": "0x0.0p0", "rank_upper": "0x1.999999999999ap-3" },
+          { "value": "-0x1.77b8e685746e8p-1022", "value_lower": "-0x1.be91e6122c6eep-1022", "value_upper": "-0x1.4446bc9620f22p-1022", "rank_lower": "0x1.9999999999999p-3", "rank_upper": "0x1.999999999999ap-2" },
+          { "value": "0x0.0p0", "value_lower": "-0x1.608b71f63c8d4p-1022", "value_upper": "0x1.608b71f63c8d4p-1022", "rank_lower": "0x1.9999999999999p-2", "rank_upper": "0x1.3333333333334p-1" },
+          { "value": "0x1.77b8e685746e8p-1022", "value_lower": "0x1.4446bc9620f22p-1022", "value_upper": "0x1.be91e6122c6eep-1022", "rank_lower": "0x1.3333333333333p-1", "rank_upper": "0x1.999999999999ap-1" },
+          { "value": "0x1.fffffffffffffp1023", "value_lower": "0x1.f480878fe6118p1023", "value_upper": "0x1.fffffffffffffp1023", "rank_lower": "0x1.9999999999999p-1", "rank_upper": "0x1.0p0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/quantile-spread-m1",
+      "op": "quantile_with_bounds",
+      "note": "the fixed spread at m = 1",
+      "sketch": "01 2a 01 02 09 c3 22 0c 32 80 85 15 10 00 04 c0 01 49 b8 03 02 80 00 00 03 05 0c 05 60 8a 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.999999999999ap-4", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1",
+        "0x1.ccccccccccccdp-1", "0x1.0p0"
+      ],
+      "expect": {
+        "results": [
+          { "value": "-0x1.fffffffffffffp1023", "value_lower": "-0x1.fffffffffffffp1023", "value_upper": "-0x1.f480878fe6118p1023", "rank_lower": "0x0.0p0", "rank_upper": "0x1.0p-4" },
+          { "value": "-0x1.8355385bce02bp1", "value_lower": "-0x1.cc5eb0c68506dp1", "value_upper": "-0x1.4e4c11ee22408p1", "rank_lower": "0x1.0p-4", "rank_upper": "0x1.0p-3" },
+          { "value": "0x0.0p0", "value_lower": "-0x1.608b71f63c8d4p-1022", "value_upper": "0x1.608b71f63c8d4p-1022", "rank_lower": "0x1.8p-3", "rank_upper": "0x1.4p-2" },
+          { "value": "0x1.0a1bbbb92278ap-10", "value_lower": "0x1.cb57b774bd18bp-11", "value_upper": "0x1.3c4968ae7d311p-10", "rank_lower": "0x1.cp-2", "rank_upper": "0x1.0p-1" },
+          { "value": "0x1.1942eb80a047cp1", "value_lower": "0x1.e57fc559fc4dap0", "value_upper": "0x1.4e4c11ee4c0ap1", "rank_lower": "0x1.6p-1", "rank_upper": "0x1.8p-1" },
+          { "value": "0x1.c7cf7259f2c47p16", "value_lower": "0x1.8965f63cd1086p16", "value_upper": "0x1.0ee13e087e71p17", "rank_lower": "0x1.ap-1", "rank_upper": "0x1.cp-1" },
+          { "value": "0x1.fffffffffffffp1023", "value_lower": "0x1.f480878fe6118p1023", "value_upper": "0x1.fffffffffffffp1023", "rank_lower": "0x1.ep-1", "rank_upper": "0x1.0p0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/quantile-extremes-m2",
+      "op": "quantile_with_bounds",
+      "note": "the outermost buckets at m = 2: the upper bound of the top bucket is the largest finite double, and the lowest bucket starts just above t",
+      "sketch": "01 2a 02 01 02 95 45 0e 9e 22 00 02 95 45 0e 9e 22 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1", "0x1.0p0"
+      ],
+      "expect": {
+        "results": [
+          { "value": "-0x1.fffffffffffffp1023", "value_lower": "-0x1.fffffffffffffp1023", "value_upper": "-0x1.f480878fe6118p1023", "rank_lower": "0x0.0p0", "rank_upper": "0x1.999999999999ap-3" },
+          { "value": "-0x1.2a63b07ce9fd3p-1022", "value_lower": "-0x1.4446bc96497bp-1022", "value_upper": "-0x1.14547e03992bap-1022", "rank_lower": "0x1.9999999999999p-3", "rank_upper": "0x1.999999999999ap-2" },
+          { "value": "0x0.0p0", "value_lower": "-0x1.2c6b355c69097p-1022", "value_upper": "0x1.2c6b355c69097p-1022", "rank_lower": "0x1.9999999999999p-2", "rank_upper": "0x1.3333333333334p-1" },
+          { "value": "0x1.2a63b07ce9fd3p-1022", "value_lower": "0x1.14547e03992bap-1022", "value_upper": "0x1.4446bc96497bp-1022", "rank_lower": "0x1.3333333333333p-1", "rank_upper": "0x1.999999999999ap-1" },
+          { "value": "0x1.fffffffffffffp1023", "value_lower": "0x1.f480878fe6118p1023", "value_upper": "0x1.fffffffffffffp1023", "rank_lower": "0x1.9999999999999p-1", "rank_upper": "0x1.0p0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/quantile-spread-m2",
+      "op": "quantile_with_bounds",
+      "note": "the fixed spread at m = 2",
+      "sketch": "01 2a 02 02 09 85 45 0d 64 20 16 ae 80 01 90 00 74 c0 24 b4 03 02 80 00 00 03 09 0d 0b 80 29 02 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.999999999999ap-4", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1",
+        "0x1.ccccccccccccdp-1", "0x1.0p0"
+      ],
+      "expect": {
+        "results": [
+          { "value": "-0x1.fffffffffffffp1023", "value_lower": "-0x1.fffffffffffffp1023", "value_upper": "-0x1.f480878fe6118p1023", "rank_lower": "0x0.0p0", "rank_upper": "0x1.0p-4" },
+          { "value": "-0x1.a79e60b71b44bp1", "value_lower": "-0x1.cc5eb0c68506dp1", "value_upper": "-0x1.884d247cfae23p1", "rank_lower": "0x1.0p-4", "rank_upper": "0x1.0p-3" },
+          { "value": "0x0.0p0", "value_lower": "-0x1.2c6b355c69097p-1022", "value_upper": "0x1.2c6b355c69097p-1022", "rank_lower": "0x1.8p-3", "rank_upper": "0x1.4p-2" },
+          { "value": "0x1.f003094559993p-11", "value_lower": "0x1.cb57b774bd18bp-11", "value_upper": "0x1.0d859432dbdf4p-10", "rank_lower": "0x1.cp-2", "rank_upper": "0x1.0p-1" },
+          { "value": "0x1.0620d146661bep1", "value_lower": "0x1.e57fc559fc4dap0", "value_upper": "0x1.1cde866ff63c8p1", "rank_lower": "0x1.6p-1", "rank_upper": "0x1.8p-1" },
+          { "value": "0x1.f282daf2b8091p16", "value_lower": "0x1.cda83c2d4e69bp16", "value_upper": "0x1.0ee13e087e71p17", "rank_lower": "0x1.ap-1", "rank_upper": "0x1.cp-1" },
+          { "value": "0x1.fffffffffffffp1023", "value_lower": "0x1.f480878fe6118p1023", "value_upper": "0x1.fffffffffffffp1023", "rank_lower": "0x1.ep-1", "rank_upper": "0x1.0p0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/quantile-extremes-m4",
+      "op": "quantile_with_bounds",
+      "note": "the outermost buckets at m = 4: the upper bound of the top bucket is the largest finite double, and the lowest bucket starts just above t",
+      "sketch": "01 2a 04 01 02 ab 8a 01 0f 3d 45 00 02 ab 8a 01 0f 3d 45 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1", "0x1.0p0"
+      ],
+      "expect": {
+        "results": [
+          { "value": "-0x1.fffffffffffffp1023", "value_lower": "-0x1.fffffffffffffp1023", "value_upper": "-0x1.f480878fe6118p1023", "rank_lower": "0x0.0p0", "rank_upper": "0x1.999999999999ap-3" },
+          { "value": "-0x1.1f609a90884e6p-1022", "value_lower": "-0x1.2b5842aa30a0dp-1022", "value_upper": "-0x1.14547e03992bap-1022", "rank_lower": "0x1.9999999999999p-3", "rank_upper": "0x1.999999999999ap-2" },
+          { "value": "0x0.0p0", "value_lower": "-0x1.15524d1fd7fbdp-1022", "value_upper": "0x1.15524d1fd7fbdp-1022", "rank_lower": "0x1.9999999999999p-2", "rank_upper": "0x1.3333333333334p-1" },
+          { "value": "0x1.1f609a90884e6p-1022", "value_lower": "0x1.14547e03992bap-1022", "value_upper": "0x1.2b5842aa30a0dp-1022", "rank_lower": "0x1.3333333333333p-1", "rank_upper": "0x1.999999999999ap-1" },
+          { "value": "0x1.fffffffffffffp1023", "value_lower": "0x1.f480878fe6118p1023", "value_upper": "0x1.fffffffffffffp1023", "rank_lower": "0x1.9999999999999p-1", "rank_upper": "0x1.0p0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/quantile-spread-m4",
+      "op": "quantile_with_bounds",
+      "note": "the fixed spread at m = 4",
+      "sketch": "01 2a 04 02 09 8b 8a 01 0e ca c0 58 68 05 1c 00 13 40 1d 70 12 b6 03 02 80 00 00 03 11 0e 17 00 a6 08 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.999999999999ap-4", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1",
+        "0x1.ccccccccccccdp-1", "0x1.0p0"
+      ],
+      "expect": {
+        "results": [
+          { "value": "-0x1.fffffffffffffp1023", "value_lower": "-0x1.fffffffffffffp1023", "value_upper": "-0x1.f480878fe6118p1023", "rank_lower": "0x0.0p0", "rank_upper": "0x1.0p-4" },
+          { "value": "-0x1.b9f703f9e2737p1", "value_lower": "-0x1.cc5eb0c68506dp1", "value_upper": "-0x1.a8f99760ebcaap1", "rank_lower": "0x1.0p-4", "rank_upper": "0x1.0p-3" },
+          { "value": "0x0.0p0", "value_lower": "-0x1.15524d1fd7fbdp-1022", "value_upper": "0x1.15524d1fd7fbdp-1022", "rank_lower": "0x1.8p-3", "rank_upper": "0x1.4p-2" },
+          { "value": "0x1.02bf2591786a9p-10", "value_lower": "0x1.f19995fc99582p-11", "value_upper": "0x1.0d859432dbdf4p-10", "rank_lower": "0x1.cp-2", "rank_upper": "0x1.0p-1" },
+          { "value": "0x1.f8e8a1c882458p0", "value_lower": "0x1.e57fc559fc4dap0", "value_upper": "0x1.06f7aaddd480cp1", "rank_lower": "0x1.6p-1", "rank_upper": "0x1.8p-1" },
+          { "value": "0x1.e01d15b6bd7b8p16", "value_lower": "0x1.cda83c2d4e69bp16", "value_upper": "0x1.f41b741591d63p16", "rank_lower": "0x1.ap-1", "rank_upper": "0x1.cp-1" },
+          { "value": "0x1.fffffffffffffp1023", "value_lower": "0x1.f480878fe6118p1023", "value_upper": "0x1.fffffffffffffp1023", "rank_lower": "0x1.ep-1", "rank_upper": "0x1.0p0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/quantile-extremes-m8",
+      "op": "quantile_with_bounds",
+      "note": "the outermost buckets at m = 8: the upper bound of the top bucket is the largest finite double, and the lowest bucket starts just above t",
+      "sketch": "01 2a 08 01 02 d9 94 02 10 7c 8a 00 02 d9 94 02 10 7c 8a 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1", "0x1.0p0"
+      ],
+      "expect": {
+        "results": [
+          { "value": "-0x1.fe82c22dc28d8p1023", "value_lower": "-0x1.fffffffffffffp1023", "value_upper": "-0x1.f480878fe6118p1023", "rank_lower": "0x0.0p0", "rank_upper": "0x1.999999999999ap-3" },
+          { "value": "-0x1.0ecddefa7df2p-1022", "value_lower": "-0x1.14547e03bbb62p-1022", "value_upper": "-0x1.097eb7c620c33p-1022", "rank_lower": "0x1.9999999999999p-3", "rank_upper": "0x1.999999999999ap-2" },
+          { "value": "0x0.0p0", "value_lower": "-0x1.0a72932c7b125p-1022", "value_upper": "0x1.0a72932c7b125p-1022", "rank_lower": "0x1.9999999999999p-2", "rank_upper": "0x1.3333333333334p-1" },
+          { "value": "0x1.0ecddefa7df2p-1022", "value_lower": "0x1.097eb7c620c33p-1022", "value_upper": "0x1.14547e03bbb62p-1022", "rank_lower": "0x1.3333333333333p-1", "rank_upper": "0x1.999999999999ap-1" },
+          { "value": "0x1.fe82c22dc28d8p1023", "value_lower": "0x1.f480878fe6118p1023", "value_upper": "0x1.fffffffffffffp1023", "rank_lower": "0x1.9999999999999p-1", "rank_upper": "0x1.0p0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/quantile-spread-m8",
+      "op": "quantile_with_bounds",
+      "note": "the fixed spread at m = 8",
+      "sketch": "01 2a 08 02 09 97 94 02 0f 95 01 64 21 2b 00 02 70 02 58 07 3c 09 b5 03 02 80 00 00 03 23 0f 30 00 98 22 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.999999999999ap-4", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1",
+        "0x1.ccccccccccccdp-1", "0x1.0p0"
+      ],
+      "expect": {
+        "results": [
+          { "value": "-0x1.fe82c22dc28d8p1023", "value_lower": "-0x1.fffffffffffffp1023", "value_upper": "-0x1.f480878fe6118p1023", "rank_lower": "0x0.0p0", "rank_upper": "0x1.0p-4" },
+          { "value": "-0x1.c329e933be81dp1", "value_lower": "-0x1.cc5eb0c68506dp1", "value_upper": "-0x1.ba518ac1474a9p1", "rank_lower": "0x1.0p-4", "rank_upper": "0x1.0p-3" },
+          { "value": "0x0.0p0", "value_lower": "-0x1.0a72932c7b125p-1022", "value_upper": "0x1.0a72932c7b125p-1022", "rank_lower": "0x1.8p-3", "rank_upper": "0x1.4p-2" },
+          { "value": "0x1.0821cfb072f7ep-10", "value_lower": "0x1.02f4252774481p-10", "value_upper": "0x1.0d859432dbdf4p-10", "rank_lower": "0x1.cp-2", "rank_upper": "0x1.0p-1" },
+          { "value": "0x1.01b5741e5545p1", "value_lower": "0x1.f9500d121beacp0", "value_upper": "0x1.06f7aaddd480cp1", "rank_lower": "0x1.6p-1", "rank_upper": "0x1.8p-1" },
+          { "value": "0x1.ea1b3ee87f9c5p16", "value_lower": "0x1.e07f6cd9b1107p16", "value_upper": "0x1.f41b741591d63p16", "rank_lower": "0x1.ap-1", "rank_upper": "0x1.cp-1" },
+          { "value": "0x1.fe82c22dc28d8p1023", "value_lower": "0x1.f480878fe6118p1023", "value_upper": "0x1.fffffffffffffp1023", "rank_lower": "0x1.ep-1", "rank_upper": "0x1.0p0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/quantile-extremes-m16",
+      "op": "quantile_with_bounds",
+      "note": "the outermost buckets at m = 16: the upper bound of the top bucket is the largest finite double, and the lowest bucket starts just above t",
+      "sketch": "01 2a 10 01 02 b5 a9 04 11 fb 14 01 00 02 b5 a9 04 11 fb 14 01 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1", "0x1.0p0"
+      ],
+      "expect": {
+        "results": [
+          { "value": "-0x1.fffffffffffffp1023", "value_lower": "-0x1.fffffffffffffp1023", "value_upper": "-0x1.fe9ce5c4a5417p1023", "rank_lower": "0x0.0p0", "rank_upper": "0x1.999999999999ap-3" },
+          { "value": "-0x1.06d712c6aacbap-1022", "value_lower": "-0x1.097eb7c641f31p-1022", "value_upper": "-0x1.043ce2fd9aae4p-1022", "rank_lower": "0x1.9999999999999p-3", "rank_upper": "0x1.999999999999ap-2" },
+          { "value": "0x0.0p0", "value_lower": "-0x1.052bea3ec0132p-1022", "value_upper": "0x1.052bea3ec0132p-1022", "rank_lower": "0x1.9999999999999p-2", "rank_upper": "0x1.3333333333334p-1" },
+          { "value": "0x1.06d712c6aacbap-1022", "value_lower": "0x1.043ce2fd9aae4p-1022", "value_upper": "0x1.097eb7c641f31p-1022", "rank_lower": "0x1.3333333333333p-1", "rank_upper": "0x1.999999999999ap-1" },
+          { "value": "0x1.fffffffffffffp1023", "value_lower": "0x1.fe9ce5c4a5417p1023", "value_upper": "0x1.fffffffffffffp1023", "rank_lower": "0x1.9999999999999p-1", "rank_upper": "0x1.0p0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/quantile-spread-m16",
+      "op": "quantile_with_bounds",
+      "note": "the fixed spread at m = 16",
+      "sketch": "01 2a 10 02 09 ad a8 04 10 2b 03 90 85 59 01 21 00 50 00 d6 01 9f 84 b6 03 02 80 00 00 03 45 10 60 00 62 8a 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.999999999999ap-4", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1",
+        "0x1.ccccccccccccdp-1", "0x1.0p0"
+      ],
+      "expect": {
+        "results": [
+          { "value": "-0x1.fffffffffffffp1023", "value_lower": "-0x1.fffffffffffffp1023", "value_upper": "-0x1.fe9ce5c4a5417p1023", "rank_lower": "0x0.0p0", "rank_upper": "0x1.0p-4" },
+          { "value": "-0x1.bebdd6f5f46e3p1", "value_lower": "-0x1.c34102e48900bp1", "value_upper": "-0x1.ba518ac1474a9p1", "rank_lower": "0x1.0p-4", "rank_upper": "0x1.0p-3" },
+          { "value": "0x0.0p0", "value_lower": "-0x1.052bea3ec0132p-1022", "value_upper": "0x1.052bea3ec0132p-1022", "rank_lower": "0x1.8p-3", "rank_upper": "0x1.4p-2" },
+          { "value": "0x1.058b0b63a2f41p-10", "value_lower": "0x1.02f4252774481p-10", "value_upper": "0x1.082f55d63b955p-10", "rank_lower": "0x1.cp-2", "rank_upper": "0x1.0p-1" },
+          { "value": "0x1.fe5d9bc37e8dp0", "value_lower": "0x1.f9500d121beacp0", "value_upper": "0x1.01c2a61278b4ap1", "rank_lower": "0x1.6p-1", "rank_upper": "0x1.8p-1" },
+          { "value": "0x1.e54d755cf4d22p16", "value_lower": "0x1.e07f6cd9b1107p16", "value_upper": "0x1.ea34570bb83bap16", "rank_lower": "0x1.ap-1", "rank_upper": "0x1.cp-1" },
+          { "value": "0x1.fffffffffffffp1023", "value_lower": "0x1.fe9ce5c4a5417p1023", "value_upper": "0x1.fffffffffffffp1023", "rank_lower": "0x1.ep-1", "rank_upper": "0x1.0p0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/quantile-extremes-m32",
+      "op": "quantile_with_bounds",
+      "note": "the outermost buckets at m = 32: the upper bound of the top bucket is the largest finite double, and the lowest bucket starts just above t",
+      "sketch": "01 2a 20 01 02 ed d2 08 12 f8 29 02 00 02 ed d2 08 12 f8 29 02 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1", "0x1.0p0"
+      ],
+      "expect": {
+        "results": [
+          { "value": "-0x1.fffffffffffffp1023", "value_lower": "-0x1.fffffffffffffp1023", "value_upper": "-0x1.fe9ce5c4a5417p1023", "rank_lower": "0x0.0p0", "rank_upper": "0x1.999999999999ap-3" },
+          { "value": "-0x1.02efc8f76fe3ep-1022", "value_lower": "-0x1.043ce2fdbb35ep-1022", "value_upper": "-0x1.01a5ff6ec47c5p-1022", "rank_lower": "0x1.9999999999999p-3", "rank_upper": "0x1.999999999999ap-2" },
+          { "value": "0x0.0p0", "value_lower": "-0x1.0292a5d2f2226p-1022", "value_upper": "0x1.0292a5d2f2226p-1022", "rank_lower": "0x1.9999999999999p-2", "rank_upper": "0x1.3333333333334p-1" },
+          { "value": "0x1.02efc8f76fe3ep-1022", "value_lower": "0x1.01a5ff6ec47c5p-1022", "value_upper": "0x1.043ce2fdbb35ep-1022", "rank_lower": "0x1.3333333333333p-1", "rank_upper": "0x1.999999999999ap-1" },
+          { "value": "0x1.fffffffffffffp1023", "value_lower": "0x1.fe9ce5c4a5417p1023", "value_upper": "0x1.fffffffffffffp1023", "rank_lower": "0x1.9999999999999p-1", "rank_upper": "0x1.0p0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/quantile-spread-m32",
+      "op": "quantile_with_bounds",
+      "note": "the fixed spread at m = 32",
+      "sketch": "01 2a 20 02 09 db d0 08 11 57 06 44 16 ca 0a 20 02 00 0a a0 75 00 50 42 b6 03 02 80 00 00 03 8b 01 11 c2 00 88 29 02 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.999999999999ap-4", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1",
+        "0x1.ccccccccccccdp-1", "0x1.0p0"
+      ],
+      "expect": {
+        "results": [
+          { "value": "-0x1.fffffffffffffp1023", "value_lower": "-0x1.fffffffffffffp1023", "value_upper": "-0x1.fe9ce5c4a5417p1023", "rank_lower": "0x0.0p0", "rank_upper": "0x1.0p-4" },
+          { "value": "-0x1.c0ff693ae39b8p1", "value_lower": "-0x1.c34102e48900bp1", "value_upper": "-0x1.bec38edaf3c2cp1", "rank_lower": "0x1.0p-4", "rank_upper": "0x1.0p-3" },
+          { "value": "0x0.0p0", "value_lower": "-0x1.0292a5d2f2226p-1022", "value_upper": "0x1.0292a5d2f2226p-1022", "rank_lower": "0x1.8p-3", "rank_upper": "0x1.4p-2" },
+          { "value": "0x1.06dd2e72e4e9fp-10", "value_lower": "0x1.058e646bb0d77p-10", "value_upper": "0x1.082f55d63b955p-10", "rank_lower": "0x1.cp-2", "rank_upper": "0x1.0p-1" },
+          { "value": "0x1.0078b7dd8ad26p1", "value_lower": "0x1.fe642424ae7f7p0", "value_upper": "0x1.01c2a61278b4ap1", "rank_lower": "0x1.6p-1", "rank_upper": "0x1.8p-1" },
+          { "value": "0x1.e2e6750b0253ep16", "value_lower": "0x1.e07f6cd9b1107p16", "value_upper": "0x1.e553ab9dc56c8p16", "rank_lower": "0x1.ap-1", "rank_upper": "0x1.cp-1" },
+          { "value": "0x1.fffffffffffffp1023", "value_lower": "0x1.fe9ce5c4a5417p1023", "value_upper": "0x1.fffffffffffffp1023", "rank_lower": "0x1.ep-1", "rank_upper": "0x1.0p0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/quantile-extremes-m64",
+      "op": "quantile_with_bounds",
+      "note": "the outermost buckets at m = 64: the upper bound of the top bucket is the largest finite double, and the lowest bucket starts just above t",
+      "sketch": "01 2a 40 01 02 dd a5 11 13 f2 53 04 00 02 dd a5 11 13 f2 53 04 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1", "0x1.0p0"
+      ],
+      "expect": {
+        "results": [
+          { "value": "-0x1.ffe3b068a4e9fp1023", "value_lower": "-0x1.fffffffffffffp1023", "value_upper": "-0x1.fe9ce5c4a5417p1023", "rank_lower": "0x0.0p0", "rank_upper": "0x1.999999999999ap-3" },
+          { "value": "-0x1.01011a66fcaa7p-1022", "value_lower": "-0x1.01a5ff6ee4b11p-1022", "value_upper": "-0x1.005d07e8e73e2p-1022", "rank_lower": "0x1.9999999999999p-3", "rank_upper": "0x1.999999999999ap-2" },
+          { "value": "0x0.0p0", "value_lower": "-0x1.0148802529619p-1022", "value_upper": "0x1.0148802529619p-1022", "rank_lower": "0x1.9999999999999p-2", "rank_upper": "0x1.3333333333334p-1" },
+          { "value": "0x1.01011a66fcaa7p-1022", "value_lower": "0x1.005d07e8e73e2p-1022", "value_upper": "0x1.01a5ff6ee4b11p-1022", "rank_lower": "0x1.3333333333333p-1", "rank_upper": "0x1.999999999999ap-1" },
+          { "value": "0x1.ffe3b068a4e9fp1023", "value_lower": "0x1.fe9ce5c4a5417p1023", "value_upper": "0x1.fffffffffffffp1023", "rank_lower": "0x1.9999999999999p-1", "rank_upper": "0x1.0p0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/quantile-spread-m64",
+      "op": "quantile_with_bounds",
+      "note": "the fixed spread at m = 64",
+      "sketch": "01 2a 40 02 09 b5 a1 11 12 ae 0c 14 59 58 56 40 22 00 41 01 6c 1d 20 28 21 b6 03 02 80 00 00 03 95 02 12 84 01 24 a6 08 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.999999999999ap-4", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1",
+        "0x1.ccccccccccccdp-1", "0x1.0p0"
+      ],
+      "expect": {
+        "results": [
+          { "value": "-0x1.ffe3b068a4e9fp1023", "value_lower": "-0x1.fffffffffffffp1023", "value_upper": "-0x1.fe9ce5c4a5417p1023", "rank_lower": "0x0.0p0", "rank_upper": "0x1.0p-4" },
+          { "value": "-0x1.bfe17c801716bp1", "value_lower": "-0x1.c100d90cd653fp1", "value_upper": "-0x1.bec38edaf3c2cp1", "rank_lower": "0x1.0p-4", "rank_upper": "0x1.0p-3" },
+          { "value": "0x0.0p0", "value_lower": "-0x1.0148802529619p-1022", "value_upper": "0x1.0148802529619p-1022", "rank_lower": "0x1.8p-3", "rank_upper": "0x1.4p-2" },
+          { "value": "0x1.0635c9b3e392ap-10", "value_lower": "0x1.058e646bb0d77p-10", "value_upper": "0x1.06de05c9a5bf9p-10", "rank_lower": "0x1.cp-2", "rank_upper": "0x1.0p-1" },
+          { "value": "0x1.ffaaca75bd5d5p0", "value_lower": "0x1.fe642424ae7f7p0", "value_upper": "0x1.007989f7b354dp1", "rank_lower": "0x1.6p-1", "rank_upper": "0x1.8p-1" },
+          { "value": "0x1.e1b2f1705df79p16", "value_lower": "0x1.e07f6cd9b1107p16", "value_upper": "0x1.e2e800a2dadafp16", "rank_lower": "0x1.ap-1", "rank_upper": "0x1.cp-1" },
+          { "value": "0x1.ffe3b068a4e9fp1023", "value_lower": "0x1.fe9ce5c4a5417p1023", "value_upper": "0x1.fffffffffffffp1023", "rank_lower": "0x1.ep-1", "rank_upper": "0x1.0p0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/quantile-extremes-m128",
+      "op": "quantile_with_bounds",
+      "note": "the outermost buckets at m = 128: the upper bound of the top bucket is the largest finite double, and the lowest bucket starts just above t",
+      "sketch": "01 2a 80 01 01 02 bb cb 22 14 e6 a7 08 00 02 bb cb 22 14 e6 a7 08 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1", "0x1.0p0"
+      ],
+      "expect": {
+        "results": [
+          { "value": "-0x1.fffffffffffffp1023", "value_lower": "-0x1.fffffffffffffp1023", "value_upper": "-0x1.ffe4193e47fc6p1023", "rank_lower": "0x0.0p0", "rank_upper": "0x1.999999999999ap-3" },
+          { "value": "-0x1.00af1130607dbp-1022", "value_lower": "-0x1.01014f097be7cp-1022", "value_upper": "-0x1.005d07e8e73e2p-1022", "rank_lower": "0x1.9999999999999p-3", "rank_upper": "0x1.999999999999ap-2" },
+          { "value": "0x0.0p0", "value_lower": "-0x1.00a40b833461p-1022", "value_upper": "0x1.00a40b833461p-1022", "rank_lower": "0x1.9999999999999p-2", "rank_upper": "0x1.3333333333334p-1" },
+          { "value": "0x1.00af1130607dbp-1022", "value_lower": "0x1.005d07e8e73e2p-1022", "value_upper": "0x1.01014f097be7cp-1022", "rank_lower": "0x1.3333333333333p-1", "rank_upper": "0x1.999999999999ap-1" },
+          { "value": "0x1.fffffffffffffp1023", "value_lower": "0x1.ffe4193e47fc6p1023", "value_upper": "0x1.fffffffffffffp1023", "rank_lower": "0x1.9999999999999p-1", "rank_upper": "0x1.0p0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/quantile-spread-m128",
+      "op": "quantile_with_bounds",
+      "note": "the fixed spread at m = 128",
+      "sketch": "01 2a 80 01 02 09 e9 c2 22 13 5d 19 50 64 e1 b2 02 28 02 30 28 80 5b 07 10 94 50 b6 03 02 80 00 00 03 ab 04 13 0a 03 98 98 22 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.999999999999ap-4", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1",
+        "0x1.ccccccccccccdp-1", "0x1.0p0"
+      ],
+      "expect": {
+        "results": [
+          { "value": "-0x1.fffffffffffffp1023", "value_lower": "-0x1.fffffffffffffp1023", "value_upper": "-0x1.ffe4193e47fc6p1023", "rank_lower": "0x0.0p0", "rank_upper": "0x1.0p-4" },
+          { "value": "-0x1.c0712ab7b22dp1", "value_lower": "-0x1.c100d90cd653fp1", "value_upper": "-0x1.bfe1d839d8a56p1", "rank_lower": "0x1.0p-4", "rank_upper": "0x1.0p-3" },
+          { "value": "0x0.0p0", "value_lower": "-0x1.00a40b833461p-1022", "value_upper": "0x1.00a40b833461p-1022", "rank_lower": "0x1.8p-3", "rank_upper": "0x1.4p-2" },
+          { "value": "0x1.05e2171864777p-10", "value_lower": "0x1.058e646bb0d77p-10", "value_upper": "0x1.0635ff67524d9p-10", "rank_lower": "0x1.cp-2", "rank_upper": "0x1.0p-1" },
+          { "value": "0x1.00277790d9885p1", "value_lower": "0x1.ffab333fb939p0", "value_upper": "0x1.007989f7b354dp1", "rank_lower": "0x1.6p-1", "rank_upper": "0x1.8p-1" },
+          { "value": "0x1.e24d78f9ba6bfp16", "value_lower": "0x1.e1b3541729b79p16", "value_upper": "0x1.e2e800a2dadafp16", "rank_lower": "0x1.ap-1", "rank_upper": "0x1.cp-1" },
+          { "value": "0x1.fffffffffffffp1023", "value_lower": "0x1.ffe4193e47fc6p1023", "value_upper": "0x1.fffffffffffffp1023", "rank_lower": "0x1.ep-1", "rank_upper": "0x1.0p0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/quantile-extremes-m256",
+      "op": "quantile_with_bounds",
+      "note": "the outermost buckets at m = 256: the upper bound of the top bucket is the largest finite double, and the lowest bucket starts just above t",
+      "sketch": "01 2a 80 02 01 02 f9 96 45 15 ce 4f 11 00 02 f9 96 45 15 ce 4f 11 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1", "0x1.0p0"
+      ],
+      "expect": {
+        "results": [
+          { "value": "-0x1.fffffffffffffp1023", "value_lower": "-0x1.fffffffffffffp1023", "value_upper": "-0x1.ffe4193e47fc6p1023", "rank_lower": "0x0.0p0", "rank_upper": "0x1.999999999999ap-3" },
+          { "value": "-0x1.0034034435ce6p-1022", "value_lower": "-0x1.005d07e90749cp-1022", "value_upper": "-0x1.000b0bbd7faffp-1022", "rank_lower": "0x1.9999999999999p-3", "rank_upper": "0x1.999999999999ap-2" },
+          { "value": "0x0.0p0", "value_lower": "-0x1.0051f8a1f6348p-1022", "value_upper": "0x1.0051f8a1f6348p-1022", "rank_lower": "0x1.9999999999999p-2", "rank_upper": "0x1.3333333333334p-1" },
+          { "value": "0x1.0034034435ce6p-1022", "value_lower": "0x1.000b0bbd7faffp-1022", "value_upper": "0x1.005d07e90749cp-1022", "rank_lower": "0x1.3333333333333p-1", "rank_upper": "0x1.999999999999ap-1" },
+          { "value": "0x1.fffffffffffffp1023", "value_lower": "0x1.ffe4193e47fc6p1023", "value_upper": "0x1.fffffffffffffp1023", "rank_lower": "0x1.9999999999999p-1", "rank_upper": "0x1.0p0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/quantile-spread-m256",
+      "op": "quantile_with_bounds",
+      "note": "the fixed spread at m = 256",
+      "sketch": "01 2a 80 02 02 09 d1 85 45 14 bb 32 50 91 85 96 15 90 22 00 07 05 f0 d6 01 09 4a 58 b6 03 02 80 00 00 03 d5 08 14 14 06 70 62 8a 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.999999999999ap-4", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1",
+        "0x1.ccccccccccccdp-1", "0x1.0p0"
+      ],
+      "expect": {
+        "results": [
+          { "value": "-0x1.fffffffffffffp1023", "value_lower": "-0x1.fffffffffffffp1023", "value_upper": "-0x1.ffe4193e47fc6p1023", "rank_lower": "0x0.0p0", "rank_upper": "0x1.0p-4" },
+          { "value": "-0x1.c029817aa90bap1", "value_lower": "-0x1.c07141ada040fp1", "value_upper": "-0x1.bfe1d839d8a56p1", "rank_lower": "0x1.0p-4", "rank_upper": "0x1.0p-3" },
+          { "value": "0x0.0p0", "value_lower": "-0x1.0051f8a1f6348p-1022", "value_upper": "0x1.0051f8a1f6348p-1022", "rank_lower": "0x1.8p-3", "rank_upper": "0x1.4p-2" },
+          { "value": "0x1.060c0b3ec03ep-10", "value_lower": "0x1.05e22480e24c3p-10", "value_upper": "0x1.0635ff67524d9p-10", "rank_lower": "0x1.cp-2", "rank_upper": "0x1.0p-1" },
+          { "value": "0x1.fffd1132dea82p0", "value_lower": "0x1.ffab333fb939p0", "value_upper": "0x1.002784ae606a7p1", "rank_lower": "0x1.6p-1", "rank_upper": "0x1.8p-1" },
+          { "value": "0x1.e200668a7a38cp16", "value_lower": "0x1.e1b3541729b79p16", "value_upper": "0x1.e24d91ab7bd93p16", "rank_lower": "0x1.ap-1", "rank_upper": "0x1.cp-1" },
+          { "value": "0x1.fffffffffffffp1023", "value_lower": "0x1.ffe4193e47fc6p1023", "value_upper": "0x1.fffffffffffffp1023", "rank_lower": "0x1.ep-1", "rank_upper": "0x1.0p0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/quantile-extremes-m512",
+      "op": "quantile_with_bounds",
+      "note": "the outermost buckets at m = 512: the upper bound of the top bucket is the largest finite double, and the lowest bucket starts just above t",
+      "sketch": "01 2a 80 04 01 02 f3 ad 8a 01 16 9d 9f 22 00 02 f3 ad 8a 01 16 9d 9f 22 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1", "0x1.0p0"
+      ],
+      "expect": {
+        "results": [
+          { "value": "-0x1.fffffffffffffp1023", "value_lower": "-0x1.fffffffffffffp1023", "value_upper": "-0x1.ffe4193e47fc6p1023", "rank_lower": "0x0.0p0", "rank_upper": "0x1.999999999999ap-3" },
+          { "value": "-0x1.001f8781044efp-1022", "value_lower": "-0x1.0034068bcca42p-1022", "value_upper": "-0x1.000b0bbd7faffp-1022", "rank_lower": "0x1.9999999999999p-3", "rank_upper": "0x1.999999999999ap-2" },
+          { "value": "0x0.0p0", "value_lower": "-0x1.0028f90998789p-1022", "value_upper": "0x1.0028f90998789p-1022", "rank_lower": "0x1.9999999999999p-2", "rank_upper": "0x1.3333333333334p-1" },
+          { "value": "0x1.001f8781044efp-1022", "value_lower": "0x1.000b0bbd7faffp-1022", "value_upper": "0x1.0034068bcca42p-1022", "rank_lower": "0x1.3333333333333p-1", "rank_upper": "0x1.999999999999ap-1" },
+          { "value": "0x1.fffffffffffffp1023", "value_lower": "0x1.ffe4193e47fc6p1023", "value_upper": "0x1.fffffffffffffp1023", "rank_lower": "0x1.9999999999999p-1", "rank_upper": "0x1.0p0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/quantile-spread-m512",
+      "op": "quantile_with_bounds",
+      "note": "the fixed spread at m = 512",
+      "sketch": "01 2a 80 04 02 09 a1 8b 8a 01 15 77 65 60 45 16 b2 ac 00 2a 02 e0 a0 00 c0 75 80 04 25 5c b6 03 02 80 00 00 03 ab 11 15 29 0c e0 89 29 02 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.999999999999ap-4", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1",
+        "0x1.ccccccccccccdp-1", "0x1.0p0"
+      ],
+      "expect": {
+        "results": [
+          { "value": "-0x1.fffffffffffffp1023", "value_lower": "-0x1.fffffffffffffp1023", "value_upper": "-0x1.ffe4193e47fc6p1023", "rank_lower": "0x0.0p0", "rank_upper": "0x1.0p-4" },
+          { "value": "-0x1.c005acda898c1p1", "value_lower": "-0x1.c02987374eb67p1", "value_upper": "-0x1.bfe1d839d8a56p1", "rank_lower": "0x1.0p-4", "rank_upper": "0x1.0p-3" },
+          { "value": "0x0.0p0", "value_lower": "-0x1.0028f90998789p-1022", "value_upper": "0x1.0028f90998789p-1022", "rank_lower": "0x1.8p-3", "rank_upper": "0x1.4p-2" },
+          { "value": "0x1.06210552deb5dp-10", "value_lower": "0x1.060c0e995cddfp-10", "value_upper": "0x1.0635ff67524d9p-10", "rank_lower": "0x1.cp-2", "rank_upper": "0x1.0p-1" },
+          { "value": "0x1.001306a3be4afp1", "value_lower": "0x1.fffd17c06dca6p0", "value_upper": "0x1.002784ae606a7p1", "rank_lower": "0x1.6p-1", "rank_upper": "0x1.8p-1" },
+          { "value": "0x1.e226fc1aacbecp16", "value_lower": "0x1.e2006cb5c853ap16", "value_upper": "0x1.e24d91ab7bd93p16", "rank_lower": "0x1.ap-1", "rank_upper": "0x1.cp-1" },
+          { "value": "0x1.fffffffffffffp1023", "value_lower": "0x1.ffe4193e47fc6p1023", "value_upper": "0x1.fffffffffffffp1023", "rank_lower": "0x1.ep-1", "rank_upper": "0x1.0p0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/quantile-extremes-m1024",
+      "op": "quantile_with_bounds",
+      "note": "the outermost buckets at m = 1024: the upper bound of the top bucket is the largest finite double, and the lowest bucket starts just above t",
+      "sketch": "01 2a 80 08 01 02 e7 db 94 02 17 3b 3f 45 00 02 e7 db 94 02 17 3b 3f 45 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1", "0x1.0p0"
+      ],
+      "expect": {
+        "results": [
+          { "value": "-0x1.fff89301f70ap1023", "value_lower": "-0x1.fffffffffffffp1023", "value_upper": "-0x1.ffe4193e47fc6p1023", "rank_lower": "0x0.0p0", "rank_upper": "0x1.999999999999ap-3" },
+          { "value": "-0x1.0015499f4e31ap-1022", "value_lower": "-0x1.001f8852e54e8p-1022", "value_upper": "-0x1.000b0bbd7faffp-1022", "rank_lower": "0x1.9999999999999p-3", "rank_upper": "0x1.999999999999ap-2" },
+          { "value": "0x0.0p0", "value_lower": "-0x1.00147bb3045d3p-1022", "value_upper": "0x1.00147bb3045d3p-1022", "rank_lower": "0x1.9999999999999p-2", "rank_upper": "0x1.3333333333334p-1" },
+          { "value": "0x1.0015499f4e31ap-1022", "value_lower": "0x1.000b0bbd7faffp-1022", "value_upper": "0x1.001f8852e54e8p-1022", "rank_lower": "0x1.3333333333333p-1", "rank_upper": "0x1.999999999999ap-1" },
+          { "value": "0x1.fff89301f70ap1023", "value_lower": "0x1.ffe4193e47fc6p1023", "value_upper": "0x1.fffffffffffffp1023", "rank_lower": "0x1.9999999999999p-1", "rank_upper": "0x1.0p0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/quantile-spread-m1024",
+      "op": "quantile_with_bounds",
+      "note": "the fixed spread at m = 1024",
+      "sketch": "01 2a 80 08 02 09 c1 96 94 02 16 ee ca 00 16 59 88 65 05 a4 22 00 1d 14 80 70 1d 50 82 12 5a b6 03 02 80 00 00 03 d5 22 16 52 18 c0 27 a6 08 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.999999999999ap-4", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1",
+        "0x1.ccccccccccccdp-1", "0x1.0p0"
+      ],
+      "expect": {
+        "results": [
+          { "value": "-0x1.fff89301f70ap1023", "value_lower": "-0x1.fffffffffffffp1023", "value_upper": "-0x1.ffe4193e47fc6p1023", "rank_lower": "0x0.0p0", "rank_upper": "0x1.0p-4" },
+          { "value": "-0x1.bff3c28a466e3p1", "value_lower": "-0x1.c005ae49aa9bbp1", "value_upper": "-0x1.bfe1d839d8a56p1", "rank_lower": "0x1.0p-4", "rank_upper": "0x1.0p-3" },
+          { "value": "0x0.0p0", "value_lower": "-0x1.00147bb3045d3p-1022", "value_upper": "0x1.00147bb3045d3p-1022", "rank_lower": "0x1.8p-3", "rank_upper": "0x1.4p-2" },
+          { "value": "0x1.062b825d0c03fp-10", "value_lower": "0x1.062106298ac29p-10", "value_upper": "0x1.0635ff67524d9p-10", "rank_lower": "0x1.cp-2", "rank_upper": "0x1.0p-1" },
+          { "value": "0x1.0008c94206c9ap1", "value_lower": "0x1.fffd17c06dca6p0", "value_upper": "0x1.0013077594f99p1", "rank_lower": "0x1.6p-1", "rank_upper": "0x1.8p-1" },
+          { "value": "0x1.e23a46e2fd52p16", "value_lower": "0x1.e226fda58945fp16", "value_upper": "0x1.e24d91ab7bd93p16", "rank_lower": "0x1.ap-1", "rank_upper": "0x1.cp-1" },
+          { "value": "0x1.fff89301f70ap1023", "value_lower": "0x1.ffe4193e47fc6p1023", "value_upper": "0x1.fffffffffffffp1023", "rank_lower": "0x1.ep-1", "rank_upper": "0x1.0p0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/quantile-extremes-m2048",
+      "op": "quantile_with_bounds",
+      "note": "the outermost buckets at m = 2048: the upper bound of the top bucket is the largest finite double, and the lowest bucket starts just above t",
+      "sketch": "01 2a 80 10 01 02 d1 b7 a9 04 18 79 7e 8a 00 02 d1 b7 a9 04 18 79 7e 8a 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1", "0x1.0p0"
+      ],
+      "expect": {
+        "results": [
+          { "value": "-0x1.fffffffffffffp1023", "value_lower": "-0x1.fffffffffffffp1023", "value_upper": "-0x1.fff8936ab0e2ep1023", "rank_lower": "0x0.0p0", "rank_upper": "0x1.999999999999ap-3" },
+          { "value": "-0x1.0005ecccafe0fp-1022", "value_lower": "-0x1.000b0bbd9fb15p-1022", "value_upper": "-0x1.0000ce102f169p-1022", "rank_lower": "0x1.9999999999999p-3", "rank_upper": "0x1.999999999999ap-2" },
+          { "value": "0x0.0p0", "value_lower": "-0x1.000a3da5124fdp-1022", "value_upper": "0x1.000a3da5124fdp-1022", "rank_lower": "0x1.9999999999999p-2", "rank_upper": "0x1.3333333333334p-1" },
+          { "value": "0x1.0005ecccafe0fp-1022", "value_lower": "0x1.0000ce102f169p-1022", "value_upper": "0x1.000b0bbd9fb15p-1022", "rank_lower": "0x1.3333333333333p-1", "rank_upper": "0x1.999999999999ap-1" },
+          { "value": "0x1.fffffffffffffp1023", "value_lower": "0x1.fff8936ab0e2ep1023", "value_upper": "0x1.fffffffffffffp1023", "rank_lower": "0x1.9999999999999p-1", "rank_upper": "0x1.0p0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/quantile-spread-m2048",
+      "op": "quantile_with_bounds",
+      "note": "the fixed spread at m = 2048",
+      "sketch": "01 2a 80 10 02 09 81 ad a8 04 17 dc 95 81 58 64 61 2c 2b 60 2a 02 b0 83 02 30 5c 07 2c 41 09 5b b6 03 02 80 00 00 03 a9 45 17 a5 30 80 9f 98 22 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.999999999999ap-4", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1",
+        "0x1.ccccccccccccdp-1", "0x1.0p0"
+      ],
+      "expect": {
+        "results": [
+          { "value": "-0x1.fffffffffffffp1023", "value_lower": "-0x1.fffffffffffffp1023", "value_upper": "-0x1.fff8936ab0e2ep1023", "rank_lower": "0x0.0p0", "rank_upper": "0x1.0p-4" },
+          { "value": "-0x1.bffcb869e999fp1", "value_lower": "-0x1.c005ae49aa9bbp1", "value_upper": "-0x1.bff3c2e5e8079p1", "rank_lower": "0x1.0p-4", "rank_upper": "0x1.0p-3" },
+          { "value": "0x0.0p0", "value_lower": "-0x1.000a3da5124fdp-1022", "value_upper": "0x1.000a3da5124fdp-1022", "rank_lower": "0x1.8p-3", "rank_upper": "0x1.4p-2" },
+          { "value": "0x1.06264443541ddp-10", "value_lower": "0x1.062106298ac29p-10", "value_upper": "0x1.062b8292cda8ap-10", "rank_lower": "0x1.cp-2", "rank_upper": "0x1.0p-1" },
+          { "value": "0x1.0003aa91275dap1", "value_lower": "0x1.fffd17c06dca6p0", "value_upper": "0x1.0008c976865ccp1", "rank_lower": "0x1.6p-1", "rank_upper": "0x1.8p-1" },
+          { "value": "0x1.e243ec472c85fp16", "value_lower": "0x1.e23a4745a1cc5p16", "value_upper": "0x1.e24d91ab7bd93p16", "rank_lower": "0x1.ap-1", "rank_upper": "0x1.cp-1" },
+          { "value": "0x1.fffffffffffffp1023", "value_lower": "0x1.fff8936ab0e2ep1023", "value_upper": "0x1.fffffffffffffp1023", "rank_lower": "0x1.ep-1", "rank_upper": "0x1.0p0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/quantile-extremes-m4096",
+      "op": "quantile_with_bounds",
+      "note": "the outermost buckets at m = 4096: the upper bound of the top bucket is the largest finite double, and the lowest bucket starts just above t",
+      "sketch": "01 2a 80 20 01 02 a3 ef d2 08 19 f3 fc 14 01 00 02 a3 ef d2 08 19 f3 fc 14 01 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1", "0x1.0p0"
+      ],
+      "expect": {
+        "results": [
+          { "value": "-0x1.fffdb2102144ep1023", "value_lower": "-0x1.fffffffffffffp1023", "value_upper": "-0x1.fff8936ab0e2ep1023", "rank_lower": "0x0.0p0", "rank_upper": "0x1.999999999999ap-3" },
+          { "value": "-0x1.00035d6e778c9p-1022", "value_lower": "-0x1.0005ecd9dbb4ep-1022", "value_upper": "-0x1.0000ce102f169p-1022", "rank_lower": "0x1.9999999999999p-3", "rank_upper": "0x1.999999999999ap-2" },
+          { "value": "0x0.0p0", "value_lower": "-0x1.00051ec56d736p-1022", "value_upper": "0x1.00051ec56d736p-1022", "rank_lower": "0x1.9999999999999p-2", "rank_upper": "0x1.3333333333334p-1" },
+          { "value": "0x1.00035d6e778c9p-1022", "value_lower": "0x1.0000ce102f169p-1022", "value_upper": "0x1.0005ecd9dbb4ep-1022", "rank_lower": "0x1.3333333333333p-1", "rank_upper": "0x1.999999999999ap-1" },
+          { "value": "0x1.fffdb2102144ep1023", "value_lower": "0x1.fff8936ab0e2ep1023", "value_upper": "0x1.fffffffffffffp1023", "rank_lower": "0x1.9999999999999p-1", "rank_upper": "0x1.0p0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/quantile-spread-m4096",
+      "op": "quantile_with_bounds",
+      "note": "the fixed spread at m = 4096",
+      "sketch": "01 2a 80 20 02 09 83 da d0 08 18 ba 2b 03 62 91 85 63 59 01 a7 22 00 78 50 00 0c d7 01 97 a0 84 5b b6 03 02 80 00 00 03 d1 8a 01 18 4b 61 00 7e 62 8a 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.999999999999ap-4", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1",
+        "0x1.ccccccccccccdp-1", "0x1.0p0"
+      ],
+      "expect": {
+        "results": [
+          { "value": "-0x1.fffdb2102144ep1023", "value_lower": "-0x1.fffffffffffffp1023", "value_upper": "-0x1.fff8936ab0e2ep1023", "rank_lower": "0x0.0p0", "rank_upper": "0x1.0p-4" },
+          { "value": "-0x1.c0013359bbfd4p1", "value_lower": "-0x1.c005ae49aa9bbp1", "value_upper": "-0x1.bffcb880bd75ap1", "rank_lower": "0x1.0p-4", "rank_upper": "0x1.0p-3" },
+          { "value": "0x0.0p0", "value_lower": "-0x1.00051ec56d736p-1022", "value_upper": "0x1.00051ec56d736p-1022", "rank_lower": "0x1.8p-3", "rank_upper": "0x1.4p-2" },
+          { "value": "0x1.0623a53677b26p-10", "value_lower": "0x1.062106298ac29p-10", "value_upper": "0x1.06264450d08bdp-10", "rank_lower": "0x1.cp-2", "rank_upper": "0x1.0p-1" },
+          { "value": "0x1.00011b38b7322p1", "value_lower": "0x1.fffd17c06dca6p0", "value_upper": "0x1.0003aa9e52ff6p1", "rank_lower": "0x1.6p-1", "rank_upper": "0x1.8p-1" },
+          { "value": "0x1.e23f19c6765a9p16", "value_lower": "0x1.e23a4745a1cc5p16", "value_upper": "0x1.e243ec5ffbd0fp16", "rank_lower": "0x1.ap-1", "rank_upper": "0x1.cp-1" },
+          { "value": "0x1.fffdb2102144ep1023", "value_lower": "0x1.fff8936ab0e2ep1023", "value_upper": "0x1.fffffffffffffp1023", "rank_lower": "0x1.ep-1", "rank_upper": "0x1.0p0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/quantile-extremes-m8192",
+      "op": "quantile_with_bounds",
+      "note": "the outermost buckets at m = 8192: the upper bound of the top bucket is the largest finite double, and the lowest bucket starts just above t",
+      "sketch": "01 2a 80 40 01 02 c7 de a5 11 1a e8 f9 29 02 00 02 c7 de a5 11 1a e8 f9 29 02 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1", "0x1.0p0"
+      ],
+      "expect": {
+        "results": [
+          { "value": "-0x1.fffffffffffffp1023", "value_lower": "-0x1.fffffffffffffp1023", "value_upper": "-0x1.fffdb2168f0aap1023", "rank_lower": "0x0.0p0", "rank_upper": "0x1.999999999999ap-3" },
+          { "value": "-0x1.000215bf5b53bp-1022", "value_lower": "-0x1.00035d71ce7e6p-1022", "value_upper": "-0x1.0000ce102f169p-1022", "rank_lower": "0x1.9999999999999p-3", "rank_upper": "0x1.999999999999ap-2" },
+          { "value": "0x0.0p0", "value_lower": "-0x1.00028f5f6fd4fp-1022", "value_upper": "0x1.00028f5f6fd4fp-1022", "rank_lower": "0x1.9999999999999p-2", "rank_upper": "0x1.3333333333334p-1" },
+          { "value": "0x1.000215bf5b53bp-1022", "value_lower": "0x1.0000ce102f169p-1022", "value_upper": "0x1.00035d71ce7e6p-1022", "rank_lower": "0x1.3333333333333p-1", "rank_upper": "0x1.999999999999ap-1" },
+          { "value": "0x1.fffffffffffffp1023", "value_lower": "0x1.fffdb2168f0aap1023", "value_upper": "0x1.fffffffffffffp1023", "rank_lower": "0x1.9999999999999p-1", "rank_upper": "0x1.0p0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/quantile-spread-m8192",
+      "op": "quantile_with_bounds",
+      "note": "the fixed spread at m = 8192",
+      "sketch": "01 2a 80 40 02 09 87 b4 a1 11 19 75 57 06 8c 45 16 1a cb 0a 78 2a 02 10 0f 0a 40 c3 75 c0 4b 50 c2 5b b6 03 02 80 00 00 03 a1 95 02 19 96 c2 00 fc 89 29 02 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.999999999999ap-4", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1",
+        "0x1.ccccccccccccdp-1", "0x1.0p0"
+      ],
+      "expect": {
+        "results": [
+          { "value": "-0x1.fffffffffffffp1023", "value_lower": "-0x1.fffffffffffffp1023", "value_upper": "-0x1.fffdb2168f0aap1023", "rank_lower": "0x0.0p0", "rank_upper": "0x1.0p-4" },
+          { "value": "-0x1.bffef5ed4abdp1", "value_lower": "-0x1.c001335f9402dp1", "value_upper": "-0x1.bffcb880bd75ap1", "rank_lower": "0x1.0p-4", "rank_upper": "0x1.0p-3" },
+          { "value": "0x0.0p0", "value_lower": "-0x1.00028f5f6fd4fp-1022", "value_upper": "0x1.00028f5f6fd4fp-1022", "rank_lower": "0x1.8p-3", "rank_upper": "0x1.4p-2" },
+          { "value": "0x1.0624f4c39bebcp-10", "value_lower": "0x1.0623a539c24a7p-10", "value_upper": "0x1.06264450d08bdp-10", "rank_lower": "0x1.cp-2", "rank_upper": "0x1.0p-1" },
+          { "value": "0x1.ffffa718fe1b7p0", "value_lower": "0x1.fffd17c06dca6p0", "value_upper": "0x1.00011b3c0e123p1", "rank_lower": "0x1.6p-1", "rank_upper": "0x1.8p-1" },
+          { "value": "0x1.e241831329ffap16", "value_lower": "0x1.e23f19cc8470bp16", "value_upper": "0x1.e243ec5ffbd0fp16", "rank_lower": "0x1.ap-1", "rank_upper": "0x1.cp-1" },
+          { "value": "0x1.fffffffffffffp1023", "value_lower": "0x1.fffdb2168f0aap1023", "value_upper": "0x1.fffffffffffffp1023", "rank_lower": "0x1.ep-1", "rank_upper": "0x1.0p0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/quantile-extremes-m16384",
+      "op": "quantile_with_bounds",
+      "note": "the outermost buckets at m = 16384: the upper bound of the top bucket is the largest finite double, and the lowest bucket starts just above t",
+      "sketch": "01 2a 80 80 01 01 02 8f bd cb 22 1b d1 f3 53 04 00 02 8f bd cb 22 1b d1 f3 53 04 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1", "0x1.0p0"
+      ],
+      "expect": {
+        "results": [
+          { "value": "-0x1.fffef9c349fa3p1023", "value_lower": "-0x1.fffffffffffffp1023", "value_upper": "-0x1.fffdb2168f0aap1023", "rank_lower": "0x0.0p0", "rank_upper": "0x1.999999999999ap-3" },
+          { "value": "-0x1.000171e7cd357p-1022", "value_lower": "-0x1.000215c03d11cp-1022", "value_upper": "-0x1.0000ce102f169p-1022", "rank_lower": "0x1.9999999999999p-3", "rank_upper": "0x1.999999999999ap-2" },
+          { "value": "0x0.0p0", "value_lower": "-0x1.000147aee6325p-1022", "value_upper": "0x1.000147aee6325p-1022", "rank_lower": "0x1.9999999999999p-2", "rank_upper": "0x1.3333333333334p-1" },
+          { "value": "0x1.000171e7cd357p-1022", "value_lower": "0x1.0000ce102f169p-1022", "value_upper": "0x1.000215c03d11cp-1022", "rank_lower": "0x1.3333333333333p-1", "rank_upper": "0x1.999999999999ap-1" },
+          { "value": "0x1.fffef9c349fa3p1023", "value_lower": "0x1.fffdb2168f0aap1023", "value_upper": "0x1.fffffffffffffp1023", "rank_lower": "0x1.9999999999999p-1", "rank_upper": "0x1.0p0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/quantile-spread-m16384",
+      "op": "quantile_with_bounds",
+      "note": "the fixed spread at m = 16384",
+      "sketch": "01 2a 80 80 01 02 09 8d e8 c2 22 1a ea ae 0c 34 16 59 d8 58 56 00 a8 22 00 e2 41 01 d4 70 1d 00 26 28 a1 5b b6 03 02 80 00 00 03 c3 aa 04 1a 2e 85 01 f0 27 a6 08 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.999999999999ap-4", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1",
+        "0x1.ccccccccccccdp-1", "0x1.0p0"
+      ],
+      "expect": {
+        "results": [
+          { "value": "-0x1.fffef9c349fa3p1023", "value_lower": "-0x1.fffffffffffffp1023", "value_upper": "-0x1.fffdb2168f0aap1023", "rank_lower": "0x0.0p0", "rank_upper": "0x1.0p-4" },
+          { "value": "-0x1.c00014a6615f7p1", "value_lower": "-0x1.c001335f9402dp1", "value_upper": "-0x1.bffef5ee9dbc9p1", "rank_lower": "0x1.0p-4", "rank_upper": "0x1.0p-3" },
+          { "value": "0x0.0p0", "value_lower": "-0x1.000147aee6325p-1022", "value_upper": "0x1.000147aee6325p-1022", "rank_lower": "0x1.8p-3", "rank_upper": "0x1.4p-2" },
+          { "value": "0x1.06244cfeb74c8p-10", "value_lower": "0x1.0623a539c24a7p-10", "value_upper": "0x1.0624f4c4830dep-10", "rank_lower": "0x1.cp-2", "rank_upper": "0x1.0p-1" },
+          { "value": "0x1.000077643e8fbp1", "value_lower": "0x1.ffffa71a81895p0", "value_upper": "0x1.00011b3c0e123p1", "rank_lower": "0x1.6p-1", "rank_upper": "0x1.8p-1" },
+          { "value": "0x1.e2404e6fe64abp16", "value_lower": "0x1.e23f19cc8470bp16", "value_upper": "0x1.e2418314d3346p16", "rank_lower": "0x1.ap-1", "rank_upper": "0x1.cp-1" },
+          { "value": "0x1.fffef9c349fa3p1023", "value_lower": "0x1.fffdb2168f0aap1023", "value_upper": "0x1.fffffffffffffp1023", "rank_lower": "0x1.ep-1", "rank_upper": "0x1.0p0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/quantile-extremes-m32768",
+      "op": "quantile_with_bounds",
+      "note": "the outermost buckets at m = 32768: the upper bound of the top bucket is the largest finite double, and the lowest bucket starts just above t",
+      "sketch": "01 2a 80 80 02 01 02 a1 fa 96 45 1c a5 e7 a7 08 00 02 a1 fa 96 45 1c a5 e7 a7 08 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1", "0x1.0p0"
+      ],
+      "expect": {
+        "results": [
+          { "value": "-0x1.ffff9d9a692dap1023", "value_lower": "-0x1.fffffffffffffp1023", "value_upper": "-0x1.fffef9c392daap1023", "rank_lower": "0x0.0p0", "rank_upper": "0x1.999999999999ap-3" },
+          { "value": "-0x1.00007c247804ap-1022", "value_lower": "-0x1.0000ce104f16bp-1022", "value_upper": "-0x1.00002a38d5631p-1022", "rank_lower": "0x1.9999999999999p-3", "rank_upper": "0x1.999999999999ap-2" },
+          { "value": "0x0.0p0", "value_lower": "-0x1.0000a3d73eab4p-1022", "value_upper": "0x1.0000a3d73eab4p-1022", "rank_lower": "0x1.9999999999999p-2", "rank_upper": "0x1.3333333333334p-1" },
+          { "value": "0x1.00007c247804ap-1022", "value_lower": "0x1.00002a38d5631p-1022", "value_upper": "0x1.0000ce104f16bp-1022", "rank_lower": "0x1.3333333333333p-1", "rank_upper": "0x1.999999999999ap-1" },
+          { "value": "0x1.ffff9d9a692dap1023", "value_lower": "0x1.fffef9c392daap1023", "value_upper": "0x1.fffffffffffffp1023", "rank_lower": "0x1.9999999999999p-1", "rank_upper": "0x1.0p0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/quantile-spread-m32768",
+      "op": "quantile_with_bounds",
+      "note": "the fixed spread at m = 32768",
+      "sketch": "01 2a 80 80 02 02 09 99 d0 85 45 1b d5 5d 19 d8 58 64 a1 c6 b2 02 82 2a 02 50 3c 28 00 36 5c 07 00 13 94 d0 5b b6 03 02 80 00 00 03 85 d5 08 1b 5c 0a 03 d0 9f 98 22 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.999999999999ap-4", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1",
+        "0x1.ccccccccccccdp-1", "0x1.0p0"
+      ],
+      "expect": {
+        "results": [
+          { "value": "-0x1.ffff9d9a692dap1023", "value_lower": "-0x1.fffffffffffffp1023", "value_upper": "-0x1.fffef9c392daap1023", "rank_lower": "0x0.0p0", "rank_upper": "0x1.0p-4" },
+          { "value": "-0x1.bfff854a8d8dfp1", "value_lower": "-0x1.c00014a6d91f8p1", "value_upper": "-0x1.bffef5ee9dbc9p1", "rank_lower": "0x1.0p-4", "rank_upper": "0x1.0p-3" },
+          { "value": "0x0.0p0", "value_lower": "-0x1.0000a3d73eab4p-1022", "value_upper": "0x1.0000a3d73eab4p-1022", "rank_lower": "0x1.8p-3", "rank_upper": "0x1.4p-2" },
+          { "value": "0x1.0624a0e194fcp-10", "value_lower": "0x1.06244cfedc9a2p-10", "value_upper": "0x1.0624f4c4830dep-10", "rank_lower": "0x1.cp-2", "rank_upper": "0x1.0p-1" },
+          { "value": "0x1.00002578c7aa3p1", "value_lower": "0x1.ffffa71a81895p0", "value_upper": "0x1.0000776482fd8p1", "rank_lower": "0x1.6p-1", "rank_upper": "0x1.8p-1" },
+          { "value": "0x1.e240e8c24dad5p16", "value_lower": "0x1.e2404e702aea9p16", "value_upper": "0x1.e2418314d3346p16", "rank_lower": "0x1.ap-1", "rank_upper": "0x1.cp-1" },
+          { "value": "0x1.ffff9d9a692dap1023", "value_lower": "0x1.fffef9c392daap1023", "value_upper": "0x1.fffffffffffffp1023", "rank_lower": "0x1.ep-1", "rank_upper": "0x1.0p0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/quantile-off-ladder-m21",
+      "op": "quantile_with_bounds",
+      "note": "the fixed spread at m = 21",
+      "sketch": "01 2a 15 02 09 fb d4 05 10 28 04 4e af c5 01 2c 00 69 00 69 02 12 ae de 04 02 80 00 00 03 5b 10 7f 00 a0 b5 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.999999999999ap-4", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1",
+        "0x1.ccccccccccccdp-1", "0x1.0p0"
+      ],
+      "expect": {
+        "results": [
+          { "value": "-0x1.fffffffffffffp1023", "value_lower": "-0x1.fffffffffffffp1023", "value_upper": "-0x1.fc2fea72f0959p1023", "rank_lower": "0x0.0p0", "rank_upper": "0x1.0p-4" },
+          { "value": "-0x1.c1f414388919bp1", "value_lower": "-0x1.c5686c56a3113p1", "value_upper": "-0x1.be8d1bbca1163p1", "rank_lower": "0x1.0p-4", "rank_upper": "0x1.0p-3" },
+          { "value": "0x0.0p0", "value_lower": "-0x1.03ee4a93e82edp-1022", "value_upper": "0x1.03ee4a93e82edp-1022", "rank_lower": "0x1.8p-3", "rank_upper": "0x1.4p-2" },
+          { "value": "0x1.056c928a17e8fp-10", "value_lower": "0x1.03728945b96d3p-10", "value_upper": "0x1.076e60f24c1bcp-10", "rank_lower": "0x1.cp-2", "rank_upper": "0x1.0p-1" },
+          { "value": "0x1.000a4c611ebd3p1", "value_lower": "0x1.fc355e0c89126p0", "value_upper": "0x1.020185e8b5cbbp1", "rank_lower": "0x1.6p-1", "rank_upper": "0x1.8p-1" },
+          { "value": "0x1.e33cbf08e7722p16", "value_lower": "0x1.df95592cd4872p16", "value_upper": "0x1.e6f281c7c1109p16", "rank_lower": "0x1.ap-1", "rank_upper": "0x1.cp-1" },
+          { "value": "0x1.fffffffffffffp1023", "value_lower": "0x1.fc2fea72f0959p1023", "value_upper": "0x1.fffffffffffffp1023", "rank_lower": "0x1.ep-1", "rank_upper": "0x1.0p0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/quantile-random-0",
+      "op": "quantile_with_bounds",
+      "note": "a random sketch at m = 512",
+      "sketch": "01 2a 80 04 b8 f1 ec cf ac 13 12 af 70 0d 85 32 7d 58 83 63 21 34 32 c2 0f 18 17 23 42 23 18 08 ea 30 1f b6 46 3a 6a 04 0f 3b 57 03 3c 59 4f a7 55 b6 03 36 0d cf 9d 18 12 50 f1 4a 2f 10 27 80 27 01 63 03 64 01 00 37 40 63 00 20 08 a8 a1 40 20 8d 4c 0d 27 c3 aa 29 75 04 04 00 00 00 00 02 00 00 00 c0 00 00 00 00 40 00 00 00 00 f8 ab ef 9b 69 02 00 00 00 00 02 00 00 00 00 08 00 00 00 80 00 00 00 00 c0 98 bb 6e 03 60 da 84 8b 0d 70 ce b9 b1 07 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.999999999999ap-4", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1",
+        "0x1.ccccccccccccdp-1", "0x1.0p0"
+      ],
+      "expect": {
+        "results": [
+          { "value": "-0x1.2f3b332e4ba92p73", "value_lower": "-0x1.2f53774c57777p73", "value_upper": "-0x1.2f22f2f1e0aecp73", "rank_lower": "0x0.0p0", "rank_upper": "0x1.09800a9cfa979p-9" },
+          { "value": "-0x1.080b34b28e96fp0", "value_lower": "-0x1.082056012300dp0", "value_upper": "-0x1.07f616c53229ep0", "rank_lower": "0x1.08671b27fc50fp-8", "rank_upper": "0x1.511f596ddc43p-2" },
+          { "value": "-0x1.080b34b28e96fp0", "value_lower": "-0x1.082056012300dp0", "value_upper": "-0x1.07f616c53229ep0", "rank_lower": "0x1.08671b27fc50fp-8", "rank_upper": "0x1.511f596ddc43p-2" },
+          { "value": "0x0.0p0", "value_lower": "-0x1.0028f90998789p-1022", "value_upper": "0x1.0028f90998789p-1022", "rank_lower": "0x1.645984e19c0afp-2", "rank_upper": "0x1.ffffffff21dd9p-1" },
+          { "value": "0x0.0p0", "value_lower": "-0x1.0028f90998789p-1022", "value_upper": "0x1.0028f90998789p-1022", "rank_lower": "0x1.645984e19c0afp-2", "rank_upper": "0x1.ffffffff21dd9p-1" },
+          { "value": "0x0.0p0", "value_lower": "-0x1.0028f90998789p-1022", "value_upper": "0x1.0028f90998789p-1022", "rank_lower": "0x1.645984e19c0afp-2", "rank_upper": "0x1.ffffffff21dd9p-1" },
+          { "value": "0x1.5e0969a4c76e1p26", "value_lower": "0x1.5ded6b214d897p26", "value_upper": "0x1.5e256ca34177fp26", "rank_lower": "0x1.fffffffff0e74p-1", "rank_upper": "0x1.0p0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/rank-random-0",
+      "op": "rank_bounds",
+      "note": "a random sketch at m = 512",
+      "sketch": "01 2a 80 04 b8 f1 ec cf ac 13 12 af 70 0d 85 32 7d 58 83 63 21 34 32 c2 0f 18 17 23 42 23 18 08 ea 30 1f b6 46 3a 6a 04 0f 3b 57 03 3c 59 4f a7 55 b6 03 36 0d cf 9d 18 12 50 f1 4a 2f 10 27 80 27 01 63 03 64 01 00 37 40 63 00 20 08 a8 a1 40 20 8d 4c 0d 27 c3 aa 29 75 04 04 00 00 00 00 02 00 00 00 c0 00 00 00 00 40 00 00 00 00 f8 ab ef 9b 69 02 00 00 00 00 02 00 00 00 00 08 00 00 00 80 00 00 00 00 c0 98 bb 6e 03 60 da 84 8b 0d 70 ce b9 b1 07 00",
+      "values": [
+        "-0x1.2a05f2p33", "-0x1.0p0", "-0x1.999999999999ap-4", "0x0.0p0", "0x1.999999999999ap-4",
+        "0x1.0p0", "0x1.ep2", "0x1.2a05f2p33"
+      ],
+      "expect": {
+        "bounds": [
+          { "lower": "0x1.f331bf3ccc54ap-9", "upper": "0x1.f331bf3ccc54bp-9" },
+          { "lower": "0x1.511f596ddc42fp-2", "upper": "0x1.511f596ddc43p-2" },
+          { "lower": "0x1.511f596e36d73p-2", "upper": "0x1.511f596e36d74p-2" },
+          { "lower": "0x1.645984e19c0afp-2", "upper": "0x1.ffffffff21dd9p-1" },
+          { "lower": "0x1.ffffffff2ca6p-1", "upper": "0x1.ffffffff2ca61p-1" },
+          { "lower": "0x1.ffffffff60687p-1", "upper": "0x1.ffffffff60688p-1" },
+          { "lower": "0x1.ffffffffbd24dp-1", "upper": "0x1.ffffffffbd24ep-1" },
+          { "lower": "0x1.0p0", "upper": "0x1.0p0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/count-random-0",
+      "op": "count_between_bounds",
+      "note": "a random sketch at m = 512",
+      "sketch": "01 2a 80 04 b8 f1 ec cf ac 13 12 af 70 0d 85 32 7d 58 83 63 21 34 32 c2 0f 18 17 23 42 23 18 08 ea 30 1f b6 46 3a 6a 04 0f 3b 57 03 3c 59 4f a7 55 b6 03 36 0d cf 9d 18 12 50 f1 4a 2f 10 27 80 27 01 63 03 64 01 00 37 40 63 00 20 08 a8 a1 40 20 8d 4c 0d 27 c3 aa 29 75 04 04 00 00 00 00 02 00 00 00 c0 00 00 00 00 40 00 00 00 00 f8 ab ef 9b 69 02 00 00 00 00 02 00 00 00 00 08 00 00 00 80 00 00 00 00 c0 98 bb 6e 03 60 da 84 8b 0d 70 ce b9 b1 07 00",
+      "ranges": [
+        { "low": "-Infinity", "high": "Infinity" }, { "low": "-0x1.0p0", "high": "0x1.0p0" },
+        { "low": "0x0.0p0", "high": "0x1.4p3" }, { "low": "-0x1.2a05f2p33", "high": "-0x1.0p-1" },
+        { "low": "0x1.0p-1", "high": "0x1.3333333333333p-1" }
+      ],
+      "expect": {
+        "counts": [
+          { "lower": "1019649297327", "upper": "1019649297327" },
+          { "lower": "683959182263", "upper": "683959182263" },
+          { "lower": "72", "upper": "664813648128" },
+          { "lower": "331806729207", "upper": "331806729207" }, { "lower": "0", "upper": "0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/quantile-random-1",
+      "op": "quantile_with_bounds",
+      "note": "a random sketch at m = 16",
+      "sketch": "01 2a 10 f6 d4 80 a5 c4 14 09 93 32 0c 82 78 30 1c b1 02 09 c0 00 6e 85 a5 04 52 37 80 23 02 02 37 03 07 03 33",
+      "quantiles": [
+        "0x0.0p0", "0x1.999999999999ap-4", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1",
+        "0x1.ccccccccccccdp-1", "0x1.0p0"
+      ],
+      "expect": {
+        "results": [
+          { "value": "-0x1.5aa2c2fd67df4p-1", "value_lower": "-0x1.5e231527366abp-1", "value_upper": "-0x1.57343067119bap-1", "rank_lower": "0x0.0p0", "rank_upper": "0x1.5d168284d09afp-37" },
+          { "value": "0x0.0p0", "value_lower": "-0x1.052bea3ec0132p-1022", "value_upper": "0x1.052bea3ec0132p-1022", "rank_lower": "0x1.12488b1f36308p-36", "rank_upper": "0x1.ffffffff80358p-1" },
+          { "value": "0x0.0p0", "value_lower": "-0x1.052bea3ec0132p-1022", "value_upper": "0x1.052bea3ec0132p-1022", "rank_lower": "0x1.12488b1f36308p-36", "rank_upper": "0x1.ffffffff80358p-1" },
+          { "value": "0x0.0p0", "value_lower": "-0x1.052bea3ec0132p-1022", "value_upper": "0x1.052bea3ec0132p-1022", "rank_lower": "0x1.12488b1f36308p-36", "rank_upper": "0x1.ffffffff80358p-1" },
+          { "value": "0x0.0p0", "value_lower": "-0x1.052bea3ec0132p-1022", "value_upper": "0x1.052bea3ec0132p-1022", "rank_lower": "0x1.12488b1f36308p-36", "rank_upper": "0x1.ffffffff80358p-1" },
+          { "value": "0x0.0p0", "value_lower": "-0x1.052bea3ec0132p-1022", "value_upper": "0x1.052bea3ec0132p-1022", "rank_lower": "0x1.12488b1f36308p-36", "rank_upper": "0x1.ffffffff80358p-1" },
+          { "value": "0x1.4dd2dce546846p119", "value_lower": "0x1.4a84c370dd8a5p119", "value_upper": "0x1.51320dfd6ec61p119", "rank_lower": "0x1.fffffffff6a64p-1", "rank_upper": "0x1.0p0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/rank-random-1",
+      "op": "rank_bounds",
+      "note": "a random sketch at m = 16",
+      "sketch": "01 2a 10 f6 d4 80 a5 c4 14 09 93 32 0c 82 78 30 1c b1 02 09 c0 00 6e 85 a5 04 52 37 80 23 02 02 37 03 07 03 33",
+      "values": [
+        "-0x1.2a05f2p33", "-0x1.0p0", "-0x1.999999999999ap-4", "0x0.0p0", "0x1.999999999999ap-4",
+        "0x1.0p0", "0x1.ep2", "0x1.2a05f2p33"
+      ],
+      "expect": {
+        "bounds": [
+          { "lower": "0x0.0p0", "upper": "0x0.0p0" }, { "lower": "0x0.0p0", "upper": "0x0.0p0" },
+          { "lower": "0x1.12488b1f36308p-36", "upper": "0x1.12488b1f36309p-36" },
+          { "lower": "0x1.12488b1f36308p-36", "upper": "0x1.ffffffff80358p-1" },
+          { "lower": "0x1.ffffffffb532p-1", "upper": "0x1.ffffffffb5321p-1" },
+          { "lower": "0x1.ffffffffb532p-1", "upper": "0x1.ffffffffb5321p-1" },
+          { "lower": "0x1.ffffffffed4c8p-1", "upper": "0x1.ffffffffed4c9p-1" },
+          { "lower": "0x1.ffffffffed4c8p-1", "upper": "0x1.ffffffffed4c9p-1" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/count-random-1",
+      "op": "count_between_bounds",
+      "note": "a random sketch at m = 16",
+      "sketch": "01 2a 10 f6 d4 80 a5 c4 14 09 93 32 0c 82 78 30 1c b1 02 09 c0 00 6e 85 a5 04 52 37 80 23 02 02 37 03 07 03 33",
+      "ranges": [
+        { "low": "-Infinity", "high": "Infinity" }, { "low": "-0x1.0p0", "high": "0x1.0p0" },
+        { "low": "0x0.0p0", "high": "0x1.4p3" }, { "low": "-0x1.2a05f2p33", "high": "-0x1.0p-1" },
+        { "low": "0x1.0p-1", "high": "0x1.3333333333333p-1" }
+      ],
+      "expect": {
+        "counts": [
+          { "lower": "705525983914", "upper": "705525983914" },
+          { "lower": "705525983890", "upper": "705525983890" },
+          { "lower": "35", "upper": "705525983897" }, { "lower": "11", "upper": "11" },
+          { "lower": "0", "upper": "0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/quantile-random-2",
+      "op": "quantile_with_bounds",
+      "note": "a random sketch at m = 32",
+      "sketch": "01 2a 20 de 20 07 9f 23 0c 56 c8 02 20 20 0c 15 60 af 04 37 88 26 01 08 b7 17 0b 74 4b 11 02 00 50 80 0e 9c 1c 30 9a 3f c4 08 00 00 03 00 33 74 59 8c 07 00 00 00 00 00 07 00 00 00 00 00 04 00 00 00 00 00 02 00 00 00 00 00 05 00 00 00 00 00 2f 20 f8 01 00 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.999999999999ap-4", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1",
+        "0x1.ccccccccccccdp-1", "0x1.0p0"
+      ],
+      "expect": {
+        "results": [
+          { "value": "-0x1.2a5f05073c105p26", "value_lower": "-0x1.2bded9c7524cbp26", "value_upper": "-0x1.28e301fd1ceedp26", "rank_lower": "0x0.0p0", "rank_upper": "0x1.cbc451e0b3cdap-23" },
+          { "value": "-0x1.1909b470444efp-9", "value_lower": "-0x1.1a733ceea4c7dp-9", "value_upper": "-0x1.17a3c4db8a77fp-9", "rank_lower": "0x1.cbc46d3ced2afp-23", "rank_upper": "0x1.ffffe004abd04p-1" },
+          { "value": "-0x1.1909b470444efp-9", "value_lower": "-0x1.1a733ceea4c7dp-9", "value_upper": "-0x1.17a3c4db8a77fp-9", "rank_lower": "0x1.cbc46d3ced2afp-23", "rank_upper": "0x1.ffffe004abd04p-1" },
+          { "value": "-0x1.1909b470444efp-9", "value_lower": "-0x1.1a733ceea4c7dp-9", "value_upper": "-0x1.17a3c4db8a77fp-9", "rank_lower": "0x1.cbc46d3ced2afp-23", "rank_upper": "0x1.ffffe004abd04p-1" },
+          { "value": "-0x1.1909b470444efp-9", "value_lower": "-0x1.1a733ceea4c7dp-9", "value_upper": "-0x1.17a3c4db8a77fp-9", "rank_lower": "0x1.cbc46d3ced2afp-23", "rank_upper": "0x1.ffffe004abd04p-1" },
+          { "value": "-0x1.1909b470444efp-9", "value_lower": "-0x1.1a733ceea4c7dp-9", "value_upper": "-0x1.17a3c4db8a77fp-9", "rank_lower": "0x1.cbc46d3ced2afp-23", "rank_upper": "0x1.ffffe004abd04p-1" },
+          { "value": "0x1.027c0fcefda6dp43", "value_lower": "0x1.0132d9a98d93ap43", "value_upper": "0x1.03c894f6d9209p43", "rank_lower": "0x1.fffffffffff8bp-1", "rank_upper": "0x1.0p0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/rank-random-2",
+      "op": "rank_bounds",
+      "note": "a random sketch at m = 32",
+      "sketch": "01 2a 20 de 20 07 9f 23 0c 56 c8 02 20 20 0c 15 60 af 04 37 88 26 01 08 b7 17 0b 74 4b 11 02 00 50 80 0e 9c 1c 30 9a 3f c4 08 00 00 03 00 33 74 59 8c 07 00 00 00 00 00 07 00 00 00 00 00 04 00 00 00 00 00 02 00 00 00 00 00 05 00 00 00 00 00 2f 20 f8 01 00 00",
+      "values": [
+        "-0x1.2a05f2p33", "-0x1.0p0", "-0x1.999999999999ap-4", "0x0.0p0", "0x1.999999999999ap-4",
+        "0x1.0p0", "0x1.ep2", "0x1.2a05f2p33"
+      ],
+      "expect": {
+        "bounds": [
+          { "lower": "0x0.0p0", "upper": "0x0.0p0" },
+          { "lower": "0x1.cbc451e0b3cd9p-23", "upper": "0x1.cbc451e0b3cdap-23" },
+          { "lower": "0x1.cbc46d3ced2afp-23", "upper": "0x1.cbc46d3ced2bp-23" },
+          { "lower": "0x1.ffffffffc3b18p-1", "upper": "0x1.ffffffffff66dp-1" },
+          { "lower": "0x1.ffffffffff83fp-1", "upper": "0x1.ffffffffff84p-1" },
+          { "lower": "0x1.ffffffffffd43p-1", "upper": "0x1.ffffffffffd44p-1" },
+          { "lower": "0x1.fffffffffff8bp-1", "upper": "0x1.fffffffffff8cp-1" },
+          { "lower": "0x1.fffffffffff8bp-1", "upper": "0x1.fffffffffff8cp-1" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/count-random-2",
+      "op": "count_between_bounds",
+      "note": "a random sketch at m = 32",
+      "sketch": "01 2a 20 de 20 07 9f 23 0c 56 c8 02 20 20 0c 15 60 af 04 37 88 26 01 08 b7 17 0b 74 4b 11 02 00 50 80 0e 9c 1c 30 9a 3f c4 08 00 00 03 00 33 74 59 8c 07 00 00 00 00 00 07 00 00 00 00 00 04 00 00 00 00 00 02 00 00 00 00 00 05 00 00 00 00 00 2f 20 f8 01 00 00",
+      "ranges": [
+        { "low": "-Infinity", "high": "Infinity" }, { "low": "-0x1.0p0", "high": "0x1.0p0" },
+        { "low": "0x0.0p0", "high": "0x1.4p3" }, { "low": "-0x1.2a05f2p33", "high": "-0x1.0p-1" },
+        { "low": "0x1.0p-1", "high": "0x1.3333333333333p-1" }
+      ],
+      "expect": {
+        "counts": [
+          { "lower": "154316009599093", "upper": "154316009599093" },
+          { "lower": "154315976560697", "upper": "154315976560697" },
+          { "lower": "40", "upper": "4230" }, { "lower": "33038414", "upper": "33038414" },
+          { "lower": "0", "upper": "0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/quantile-random-3",
+      "op": "quantile_with_bounds",
+      "note": "a random sketch at m = 4096",
+      "sketch": "01 2a 80 20 88 3a 18 95 fa 47 13 01 75 13 8b 26 43 0a 46 1b 30 78 83 b5 01 6c 3a 00 d0 02 ce 02 e8 7b 80 98 01 46 22 c0 1c 80 64 01 60 07 c0 94 02 10 50 35 8d 0e 91 04 02 2f 1d 1d 05 00 85 ab 04 15 60 34 60 12 08 54 65 04 77 87 03 48 0f e5 f5 19 12 7d b5 b6 33 21 48 c2 bf 06 36 00 b0 3b b0 53 00 52 0e 13 04 b0 33 20 4e 80 1f 16 2b f6 87 fb 00 2c 70 4b 2b e3 3e e2 0b 00 00 00 00 00 00 00 00 00 70 00 00 00 00 00 00 00 00 00 00 80 00 00 00 00 00 07 00 00 00 00 20 00 00 00 00 00 04 00 00 00 00 80 00 00 00 00 00 07 00 00 00 00 50 00 00 00 00 00 03 00 00 00 00 a0 49 fe 0a 1d ed de 5d 01 00 00 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.999999999999ap-4", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1",
+        "0x1.ccccccccccccdp-1", "0x1.0p0"
+      ],
+      "expect": {
+        "results": [
+          { "value": "-0x1.8ce190328ec2bp36", "value_lower": "-0x1.8ce58840d1248p36", "value_upper": "-0x1.8cdd98389e62p36", "rank_lower": "0x0.0p0", "rank_upper": "0x1.48080f72f3326p-28" },
+          { "value": "-0x1.c35d45859bcfcp34", "value_lower": "-0x1.c361c90f68c7dp34", "value_upper": "-0x1.c358c212eaf87p34", "rank_lower": "0x1.48080f72f3325p-28", "rank_upper": "0x1.bc9ff0f64db1ep-1" },
+          { "value": "-0x1.c35d45859bcfcp34", "value_lower": "-0x1.c361c90f68c7dp34", "value_upper": "-0x1.c358c212eaf87p34", "rank_lower": "0x1.48080f72f3325p-28", "rank_upper": "0x1.bc9ff0f64db1ep-1" },
+          { "value": "-0x1.c35d45859bcfcp34", "value_lower": "-0x1.c361c90f68c7dp34", "value_upper": "-0x1.c358c212eaf87p34", "rank_lower": "0x1.48080f72f3325p-28", "rank_upper": "0x1.bc9ff0f64db1ep-1" },
+          { "value": "-0x1.c35d45859bcfcp34", "value_lower": "-0x1.c361c90f68c7dp34", "value_upper": "-0x1.c358c212eaf87p34", "rank_lower": "0x1.48080f72f3325p-28", "rank_upper": "0x1.bc9ff0f64db1ep-1" },
+          { "value": "-0x1.0c355cc485be9p-24", "value_lower": "-0x1.0c380b688aba4p-24", "value_upper": "-0x1.0c32ae2e3c38cp-24", "rank_lower": "0x1.bc9ff0f66b587p-1", "rank_upper": "0x1.fffffffc8a752p-1" },
+          { "value": "0x1.32d6c193986fep10", "value_lower": "0x1.32d3b019708d2p10", "value_upper": "0x1.32d9d31d761f6p10", "rank_lower": "0x1.ffffffffff69fp-1", "rank_upper": "0x1.0p0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/rank-random-3",
+      "op": "rank_bounds",
+      "note": "a random sketch at m = 4096",
+      "sketch": "01 2a 80 20 88 3a 18 95 fa 47 13 01 75 13 8b 26 43 0a 46 1b 30 78 83 b5 01 6c 3a 00 d0 02 ce 02 e8 7b 80 98 01 46 22 c0 1c 80 64 01 60 07 c0 94 02 10 50 35 8d 0e 91 04 02 2f 1d 1d 05 00 85 ab 04 15 60 34 60 12 08 54 65 04 77 87 03 48 0f e5 f5 19 12 7d b5 b6 33 21 48 c2 bf 06 36 00 b0 3b b0 53 00 52 0e 13 04 b0 33 20 4e 80 1f 16 2b f6 87 fb 00 2c 70 4b 2b e3 3e e2 0b 00 00 00 00 00 00 00 00 00 70 00 00 00 00 00 00 00 00 00 00 80 00 00 00 00 00 07 00 00 00 00 20 00 00 00 00 00 04 00 00 00 00 80 00 00 00 00 00 07 00 00 00 00 50 00 00 00 00 00 03 00 00 00 00 a0 49 fe 0a 1d ed de 5d 01 00 00 00",
+      "values": [
+        "-0x1.2a05f2p33", "-0x1.0p0", "-0x1.999999999999ap-4", "0x0.0p0", "0x1.999999999999ap-4",
+        "0x1.0p0", "0x1.ep2", "0x1.2a05f2p33"
+      ],
+      "expect": {
+        "bounds": [
+          { "lower": "0x1.bc9ff0f64db1dp-1", "upper": "0x1.bc9ff0f64db1ep-1" },
+          { "lower": "0x1.bc9ff0f653e7fp-1", "upper": "0x1.bc9ff0f653e8p-1" },
+          { "lower": "0x1.bc9ff0f654f6p-1", "upper": "0x1.bc9ff0f654f61p-1" },
+          { "lower": "0x1.fffffffc8a751p-1", "upper": "0x1.fffffffff177cp-1" },
+          { "lower": "0x1.fffffffff3edbp-1", "upper": "0x1.fffffffff3edcp-1" },
+          { "lower": "0x1.fffffffff717cp-1", "upper": "0x1.fffffffff717dp-1" },
+          { "lower": "0x1.fffffffffbc7ep-1", "upper": "0x1.fffffffffbc7fp-1" },
+          { "lower": "0x1.0p0", "upper": "0x1.0p0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/count-random-3",
+      "op": "count_between_bounds",
+      "note": "a random sketch at m = 4096",
+      "sketch": "01 2a 80 20 88 3a 18 95 fa 47 13 01 75 13 8b 26 43 0a 46 1b 30 78 83 b5 01 6c 3a 00 d0 02 ce 02 e8 7b 80 98 01 46 22 c0 1c 80 64 01 60 07 c0 94 02 10 50 35 8d 0e 91 04 02 2f 1d 1d 05 00 85 ab 04 15 60 34 60 12 08 54 65 04 77 87 03 48 0f e5 f5 19 12 7d b5 b6 33 21 48 c2 bf 06 36 00 b0 3b b0 53 00 52 0e 13 04 b0 33 20 4e 80 1f 16 2b f6 87 fb 00 2c 70 4b 2b e3 3e e2 0b 00 00 00 00 00 00 00 00 00 70 00 00 00 00 00 00 00 00 00 00 80 00 00 00 00 00 07 00 00 00 00 20 00 00 00 00 00 04 00 00 00 00 80 00 00 00 00 00 07 00 00 00 00 50 00 00 00 00 00 03 00 00 00 00 a0 49 fe 0a 1d ed de 5d 01 00 00 00",
+      "ranges": [
+        { "low": "-Infinity", "high": "Infinity" }, { "low": "-0x1.0p0", "high": "0x1.0p0" },
+        { "low": "0x0.0p0", "high": "0x1.4p3" }, { "low": "-0x1.2a05f2p33", "high": "-0x1.0p-1" },
+        { "low": "0x1.0p-1", "high": "0x1.3333333333333p-1" }
+      ],
+      "expect": {
+        "counts": [
+          { "lower": "18763434732652", "upper": "18763434732652" },
+          { "lower": "2469122500977", "upper": "2469122500977" },
+          { "lower": "105", "upper": "7537" }, { "lower": "61", "upper": "61" },
+          { "lower": "5", "upper": "5" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/quantile-random-4",
+      "op": "quantile_with_bounds",
+      "note": "a random sketch at m = 4096",
+      "sketch": "01 2a 80 20 fc b6 dd 97 e4 1f 13 fb 81 41 12 5f 9a 43 99 bf 93 00 68 04 08 4b 74 66 20 1c 00 a8 08 41 0b d8 22 60 68 c1 ab 02 b7 07 a0 65 50 7d 01 a0 00 12 c5 12 18 a1 0e 04 48 30 32 57 32 85 00 83 03 f4 01 08 f3 ff 74 14 45 56 7e 9e 00 77 38 20 49 00 eb 42 a0 f2 56 68 b7 04 31 66 61 c1 e9 52 02 00 00 00 00 00 00 08 00 00 00 00 00 28 00 00 00 00 00 60 00 00 00 00 00 a0 00 00 00 00 00 c0 11 90 00 00 00 80 06 59 41 e7 c0 9f",
+      "quantiles": [
+        "0x0.0p0", "0x1.999999999999ap-4", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1",
+        "0x1.ccccccccccccdp-1", "0x1.0p0"
+      ],
+      "expect": {
+        "results": [
+          { "value": "-0x1.c74c58eab8cadp76", "value_lower": "-0x1.c750e686bcf5dp76", "value_upper": "-0x1.c747cb6604509p76", "rank_lower": "0x0.0p0", "rank_upper": "0x1.fabd34dd5820fp-1" },
+          { "value": "-0x1.c74c58eab8cadp76", "value_lower": "-0x1.c750e686bcf5dp76", "value_upper": "-0x1.c747cb6604509p76", "rank_lower": "0x0.0p0", "rank_upper": "0x1.fabd34dd5820fp-1" },
+          { "value": "-0x1.c74c58eab8cadp76", "value_lower": "-0x1.c750e686bcf5dp76", "value_upper": "-0x1.c747cb6604509p76", "rank_lower": "0x0.0p0", "rank_upper": "0x1.fabd34dd5820fp-1" },
+          { "value": "-0x1.c74c58eab8cadp76", "value_lower": "-0x1.c750e686bcf5dp76", "value_upper": "-0x1.c747cb6604509p76", "rank_lower": "0x0.0p0", "rank_upper": "0x1.fabd34dd5820fp-1" },
+          { "value": "-0x1.c74c58eab8cadp76", "value_lower": "-0x1.c750e686bcf5dp76", "value_upper": "-0x1.c747cb6604509p76", "rank_lower": "0x0.0p0", "rank_upper": "0x1.fabd34dd5820fp-1" },
+          { "value": "-0x1.c74c58eab8cadp76", "value_lower": "-0x1.c750e686bcf5dp76", "value_upper": "-0x1.c747cb6604509p76", "rank_lower": "0x0.0p0", "rank_upper": "0x1.fabd34dd5820fp-1" },
+          { "value": "0x1.e668dc402d7adp30", "value_lower": "0x1.e663ff171bb08p30", "value_upper": "0x1.e66db98226bc9p30", "rank_lower": "0x1.fffffffffff34p-1", "rank_upper": "0x1.0p0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/rank-random-4",
+      "op": "rank_bounds",
+      "note": "a random sketch at m = 4096",
+      "sketch": "01 2a 80 20 fc b6 dd 97 e4 1f 13 fb 81 41 12 5f 9a 43 99 bf 93 00 68 04 08 4b 74 66 20 1c 00 a8 08 41 0b d8 22 60 68 c1 ab 02 b7 07 a0 65 50 7d 01 a0 00 12 c5 12 18 a1 0e 04 48 30 32 57 32 85 00 83 03 f4 01 08 f3 ff 74 14 45 56 7e 9e 00 77 38 20 49 00 eb 42 a0 f2 56 68 b7 04 31 66 61 c1 e9 52 02 00 00 00 00 00 00 08 00 00 00 00 00 28 00 00 00 00 00 60 00 00 00 00 00 a0 00 00 00 00 00 c0 11 90 00 00 00 80 06 59 41 e7 c0 9f",
+      "values": [
+        "-0x1.2a05f2p33", "-0x1.0p0", "-0x1.999999999999ap-4", "0x0.0p0", "0x1.999999999999ap-4",
+        "0x1.0p0", "0x1.ep2", "0x1.2a05f2p33"
+      ],
+      "expect": {
+        "bounds": [
+          { "lower": "0x1.fabd34e0ea1cbp-1", "upper": "0x1.fabd34e0ea1ccp-1" },
+          { "lower": "0x1.fabd34e0ea263p-1", "upper": "0x1.fabd34e0ea264p-1" },
+          { "lower": "0x1.fabd34e0ea413p-1", "upper": "0x1.fabd34e0ea414p-1" },
+          { "lower": "0x1.fe6cbd8b932a2p-1", "upper": "0x1.ffffffffff663p-1" },
+          { "lower": "0x1.ffffffffff89p-1", "upper": "0x1.ffffffffff891p-1" },
+          { "lower": "0x1.ffffffffffa59p-1", "upper": "0x1.ffffffffffa5ap-1" },
+          { "lower": "0x1.ffffffffffd2p-1", "upper": "0x1.ffffffffffd21p-1" },
+          { "lower": "0x1.0p0", "upper": "0x1.0p0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/count-random-4",
+      "op": "count_between_bounds",
+      "note": "a random sketch at m = 4096",
+      "sketch": "01 2a 80 20 fc b6 dd 97 e4 1f 13 fb 81 41 12 5f 9a 43 99 bf 93 00 68 04 08 4b 74 66 20 1c 00 a8 08 41 0b d8 22 60 68 c1 ab 02 b7 07 a0 65 50 7d 01 a0 00 12 c5 12 18 a1 0e 04 48 30 32 57 32 85 00 83 03 f4 01 08 f3 ff 74 14 45 56 7e 9e 00 77 38 20 49 00 eb 42 a0 f2 56 68 b7 04 31 66 61 c1 e9 52 02 00 00 00 00 00 00 08 00 00 00 00 00 28 00 00 00 00 00 60 00 00 00 00 00 a0 00 00 00 00 00 c0 11 90 00 00 00 80 06 59 41 e7 c0 9f",
+      "ranges": [
+        { "low": "-Infinity", "high": "Infinity" }, { "low": "-0x1.0p0", "high": "0x1.0p0" },
+        { "low": "0x0.0p0", "high": "0x1.4p3" }, { "low": "-0x1.2a05f2p33", "high": "-0x1.0p-1" },
+        { "low": "0x1.0p-1", "high": "0x1.3333333333333p-1" }
+      ],
+      "expect": {
+        "counts": [
+          { "lower": "354948902399921", "upper": "354948902399921" },
+          { "lower": "3647177538844", "upper": "3647177538844" },
+          { "lower": "77", "upper": "1092045200329" }, { "lower": "19", "upper": "19" },
+          { "lower": "14", "upper": "14" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/quantile-random-5",
+      "op": "quantile_with_bounds",
+      "note": "a random sketch at m = 2048",
+      "sketch": "01 2a 80 10 e4 ab f3 e2 28 0a f3 ca 02 11 0a 0e 60 14 d0 7f 58 2b 70 b5 01 f5 80 3c 07 0a 55 3c 20 01 04 81 26 55 25 67 08 bb a8 02 13 1d 28 20 94 00 2b 05 82 0e d0 87 81 cf 06 94 f0 12 14 05 00 20 00 00 04 00 20 00 00 06 00 60 00 00 08 00 50 ac f3",
+      "quantiles": [
+        "0x0.0p0", "0x1.999999999999ap-4", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1",
+        "0x1.ccccccccccccdp-1", "0x1.0p0"
+      ],
+      "expect": {
+        "results": [
+          { "value": "-0x1.d3811a677ae9cp72", "value_lower": "-0x1.d38a7436b7a24p72", "value_upper": "-0x1.d377c0f7fce4ap72", "rank_lower": "0x0.0p0", "rank_upper": "0x1.7e743dd712206p-14" },
+          { "value": "0x0.0p0", "value_lower": "-0x1.000a3da5124fdp-1022", "value_upper": "0x1.000a3da5124fdp-1022", "rank_lower": "0x1.7e782a57d78b8p-14", "rank_upper": "0x1.ffffffd344aa7p-1" },
+          { "value": "0x0.0p0", "value_lower": "-0x1.000a3da5124fdp-1022", "value_upper": "0x1.000a3da5124fdp-1022", "rank_lower": "0x1.7e782a57d78b8p-14", "rank_upper": "0x1.ffffffd344aa7p-1" },
+          { "value": "0x0.0p0", "value_lower": "-0x1.000a3da5124fdp-1022", "value_upper": "0x1.000a3da5124fdp-1022", "rank_lower": "0x1.7e782a57d78b8p-14", "rank_upper": "0x1.ffffffd344aa7p-1" },
+          { "value": "0x0.0p0", "value_lower": "-0x1.000a3da5124fdp-1022", "value_upper": "0x1.000a3da5124fdp-1022", "rank_lower": "0x1.7e782a57d78b8p-14", "rank_upper": "0x1.ffffffd344aa7p-1" },
+          { "value": "0x0.0p0", "value_lower": "-0x1.000a3da5124fdp-1022", "value_upper": "0x1.000a3da5124fdp-1022", "rank_lower": "0x1.7e782a57d78b8p-14", "rank_upper": "0x1.ffffffd344aa7p-1" },
+          { "value": "0x1.e4b4847b84f76p28", "value_lower": "0x1.e4aad2fc4d7a1p28", "value_upper": "0x1.e4be365e00f81p28", "rank_lower": "0x1.fffffffa81b21p-1", "rank_upper": "0x1.0p0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/rank-random-5",
+      "op": "rank_bounds",
+      "note": "a random sketch at m = 2048",
+      "sketch": "01 2a 80 10 e4 ab f3 e2 28 0a f3 ca 02 11 0a 0e 60 14 d0 7f 58 2b 70 b5 01 f5 80 3c 07 0a 55 3c 20 01 04 81 26 55 25 67 08 bb a8 02 13 1d 28 20 94 00 2b 05 82 0e d0 87 81 cf 06 94 f0 12 14 05 00 20 00 00 04 00 20 00 00 06 00 60 00 00 08 00 50 ac f3",
+      "values": [
+        "-0x1.2a05f2p33", "-0x1.0p0", "-0x1.999999999999ap-4", "0x0.0p0", "0x1.999999999999ap-4",
+        "0x1.0p0", "0x1.ep2", "0x1.2a05f2p33"
+      ],
+      "expect": {
+        "bounds": [
+          { "lower": "0x1.7e743dd712205p-14", "upper": "0x1.7e743dd712206p-14" },
+          { "lower": "0x1.7e76cac45f3fap-14", "upper": "0x1.7e76cac45f3fbp-14" },
+          { "lower": "0x1.7e7793aaed21dp-14", "upper": "0x1.7e7793aaed21ep-14" },
+          { "lower": "0x1.7e782a57d78b8p-14", "upper": "0x1.ffffffd344aa7p-1" },
+          { "lower": "0x1.ffffffe164e06p-1", "upper": "0x1.ffffffe164e07p-1" },
+          { "lower": "0x1.ffffffe874fb5p-1", "upper": "0x1.ffffffe874fb6p-1" },
+          { "lower": "0x1.fffffff43a7dap-1", "upper": "0x1.fffffff43a7dbp-1" },
+          { "lower": "0x1.0p0", "upper": "0x1.0p0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/count-random-5",
+      "op": "count_between_bounds",
+      "note": "a random sketch at m = 2048",
+      "sketch": "01 2a 80 10 e4 ab f3 e2 28 0a f3 ca 02 11 0a 0e 60 14 d0 7f 58 2b 70 b5 01 f5 80 3c 07 0a 55 3c 20 01 04 81 26 55 25 67 08 bb a8 02 13 1d 28 20 94 00 2b 05 82 0e d0 87 81 cf 06 94 f0 12 14 05 00 20 00 00 04 00 20 00 00 06 00 60 00 00 08 00 50 ac f3",
+      "ranges": [
+        { "low": "-Infinity", "high": "Infinity" }, { "low": "-0x1.0p0", "high": "0x1.0p0" },
+        { "low": "0x0.0p0", "high": "0x1.4p3" }, { "low": "-0x1.2a05f2p33", "high": "-0x1.0p-1" },
+        { "low": "0x1.0p-1", "high": "0x1.3333333333333p-1" }
+      ],
+      "expect": {
+        "counts": [
+          { "lower": "10945827083", "upper": "10945827083" },
+          { "lower": "10944828941", "upper": "10944828941" },
+          { "lower": "42", "upper": "10944828942" }, { "lower": "31", "upper": "31" },
+          { "lower": "0", "upper": "0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/quantile-random-6",
+      "op": "quantile_with_bounds",
+      "note": "a random sketch at m = 77",
+      "sketch": "01 2a 4d a4 ba 9e c7 9f 3d 13 d9 85 01 0d d3 9b 79 78 00 1c e0 0d 94 40 1b 38 01 1a 00 01 b0 81 13 80 11 4a 80 05 68 2a 0e 98 86 97 08 04 51 22 20 22 80 22 82 15 04 38 07 0d bf 99 02 0f 9b c3 af 80 3f 00 07 40 03 e8 00 b4 01 90 00 eb 82 15 c0 16 64 74 02 2f 8b 66 03 00 00 00 04 00 00 00 00 40 01 00 00 00 00 80 00 00 00 00 00 20 00 00 00 00 00 40 00 00 00 00 00 14 00 00 00 00 00 10 00 00 00 00 00 03 00 00 00 00 00 04 00 00 00 00 00 01 00 00 00 00 20 48 de c1 15 22 aa df 93 c2 01 00 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.999999999999ap-4", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1",
+        "0x1.ccccccccccccdp-1", "0x1.0p0"
+      ],
+      "expect": {
+        "results": [
+          { "value": "-0x1.439df7bdea83ep61", "value_lower": "-0x1.444a79319df9ep61", "value_upper": "-0x1.42f22d6feb5fap61", "rank_lower": "0x0.0p0", "rank_upper": "0x1.5b84de7f1f0fcp-18" },
+          { "value": "-0x1.247a8d56c6e7ap31", "value_lower": "-0x1.25167596a6f3ep31", "value_upper": "-0x1.23df4a9d46e29p31", "rank_lower": "0x1.5b84de7f1f0fbp-18", "rank_upper": "0x1.f430c659b6c1bp-1" },
+          { "value": "-0x1.247a8d56c6e7ap31", "value_lower": "-0x1.25167596a6f3ep31", "value_upper": "-0x1.23df4a9d46e29p31", "rank_lower": "0x1.5b84de7f1f0fbp-18", "rank_upper": "0x1.f430c659b6c1bp-1" },
+          { "value": "-0x1.247a8d56c6e7ap31", "value_lower": "-0x1.25167596a6f3ep31", "value_upper": "-0x1.23df4a9d46e29p31", "rank_lower": "0x1.5b84de7f1f0fbp-18", "rank_upper": "0x1.f430c659b6c1bp-1" },
+          { "value": "-0x1.247a8d56c6e7ap31", "value_lower": "-0x1.25167596a6f3ep31", "value_upper": "-0x1.23df4a9d46e29p31", "rank_lower": "0x1.5b84de7f1f0fbp-18", "rank_upper": "0x1.f430c659b6c1bp-1" },
+          { "value": "-0x1.247a8d56c6e7ap31", "value_lower": "-0x1.25167596a6f3ep31", "value_upper": "-0x1.23df4a9d46e29p31", "rank_lower": "0x1.5b84de7f1f0fbp-18", "rank_upper": "0x1.f430c659b6c1bp-1" },
+          { "value": "0x1.8f99c601067a4p74", "value_lower": "0x1.8ec5a5d201946p74", "value_upper": "0x1.906ec856452bdp74", "rank_lower": "0x1.ffffffffffceap-1", "rank_upper": "0x1.0p0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/rank-random-6",
+      "op": "rank_bounds",
+      "note": "a random sketch at m = 77",
+      "sketch": "01 2a 4d a4 ba 9e c7 9f 3d 13 d9 85 01 0d d3 9b 79 78 00 1c e0 0d 94 40 1b 38 01 1a 00 01 b0 81 13 80 11 4a 80 05 68 2a 0e 98 86 97 08 04 51 22 20 22 80 22 82 15 04 38 07 0d bf 99 02 0f 9b c3 af 80 3f 00 07 40 03 e8 00 b4 01 90 00 eb 82 15 c0 16 64 74 02 2f 8b 66 03 00 00 00 04 00 00 00 00 40 01 00 00 00 00 80 00 00 00 00 00 20 00 00 00 00 00 40 00 00 00 00 00 14 00 00 00 00 00 10 00 00 00 00 00 03 00 00 00 00 00 04 00 00 00 00 00 01 00 00 00 00 20 48 de c1 15 22 aa df 93 c2 01 00 00",
+      "values": [
+        "-0x1.2a05f2p33", "-0x1.0p0", "-0x1.999999999999ap-4", "0x0.0p0", "0x1.999999999999ap-4",
+        "0x1.0p0", "0x1.ep2", "0x1.2a05f2p33"
+      ],
+      "expect": {
+        "bounds": [
+          { "lower": "0x1.5b84de7f1f0fbp-18", "upper": "0x1.5b84de7f1f0fcp-18" },
+          { "lower": "0x1.f430c659b7c4cp-1", "upper": "0x1.f430c659b7c4dp-1" },
+          { "lower": "0x1.f430c659b81b2p-1", "upper": "0x1.f430c659b81b3p-1" },
+          { "lower": "0x1.f430c66eb3c48p-1", "upper": "0x1.fffffffffe0c4p-1" },
+          { "lower": "0x1.fffffffffe3d9p-1", "upper": "0x1.fffffffffe3dap-1" },
+          { "lower": "0x1.fffffffffe8dcp-1", "upper": "0x1.fffffffffe8ddp-1" },
+          { "lower": "0x1.ffffffffff158p-1", "upper": "0x1.ffffffffff159p-1" },
+          { "lower": "0x1.ffffffffffceap-1", "upper": "0x1.ffffffffffcebp-1" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/count-random-6",
+      "op": "count_between_bounds",
+      "note": "a random sketch at m = 77",
+      "sketch": "01 2a 4d a4 ba 9e c7 9f 3d 13 d9 85 01 0d d3 9b 79 78 00 1c e0 0d 94 40 1b 38 01 1a 00 01 b0 81 13 80 11 4a 80 05 68 2a 0e 98 86 97 08 04 51 22 20 22 80 22 82 15 04 38 07 0d bf 99 02 0f 9b c3 af 80 3f 00 07 40 03 e8 00 b4 01 90 00 eb 82 15 c0 16 64 74 02 2f 8b 66 03 00 00 00 04 00 00 00 00 40 01 00 00 00 00 80 00 00 00 00 00 20 00 00 00 00 00 40 00 00 00 00 00 14 00 00 00 00 00 10 00 00 00 00 00 03 00 00 00 00 00 04 00 00 00 00 00 01 00 00 00 00 20 48 de c1 15 22 aa df 93 c2 01 00 00",
+      "ranges": [
+        { "low": "-Infinity", "high": "Infinity" }, { "low": "-0x1.0p0", "high": "0x1.0p0" },
+        { "low": "0x0.0p0", "high": "0x1.4p3" }, { "low": "-0x1.2a05f2p33", "high": "-0x1.0p-1" },
+        { "low": "0x1.0p-1", "high": "0x1.3333333333333p-1" }
+      ],
+      "expect": {
+        "counts": [
+          { "lower": "91236969165951", "upper": "91236969165951" },
+          { "lower": "2104415159260", "upper": "2104415159260" },
+          { "lower": "52", "upper": "2104414936408" },
+          { "lower": "89132081541748", "upper": "89132081541748" }, { "lower": "3", "upper": "3" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/quantile-random-7",
+      "op": "quantile_with_bounds",
+      "note": "a random sketch at m = 70",
+      "sketch": "01 2a 46 9f 2c 19 a1 c9 01 0e a3 6e 3f a0 04 d4 00 28 40 15 20 04 44 00 8c 00 17 20 00 48 00 29 40 12 20 01 4c 00 09 1c d6 08 08 35 47 42 81 b5 04 57 40 64 60 88 42 44 76 04 14 36 75 84 05 0d b5 0a 0e c2 40 13 f0 11 74 01 e4 00 23 e0 00 10 02 46 40 e8 40 df fe 1c 2a 02 00 00 00 00 14 00 00 00 00 70 00 00 00 00 00 00 00 00 00 00 06 00 00 00 00 00 00 00 00 00 70 00 00 00 00 c0 00 00 00 00 00 01 00 00 00 00 20 00 00 00 00 90 84 8c f6 e7 2a b7 7b 72 00 00 63 4e 01 07 69 00",
+      "quantiles": [
+        "0x0.0p0", "0x1.999999999999ap-4", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1",
+        "0x1.ccccccccccccdp-1", "0x1.0p0"
+      ],
+      "expect": {
+        "results": [
+          { "value": "-0x1.b61b28d43fc94p99", "value_lower": "-0x1.b71c19da58ab6p99", "value_upper": "-0x1.b51b63d061b2dp99", "rank_lower": "0x0.0p0", "rank_upper": "0x1.0fbf18cb8fd38p-3" },
+          { "value": "-0x1.b61b28d43fc94p99", "value_lower": "-0x1.b71c19da58ab6p99", "value_upper": "-0x1.b51b63d061b2dp99", "rank_lower": "0x0.0p0", "rank_upper": "0x1.0fbf18cb8fd38p-3" },
+          { "value": "-0x1.ebe6d1e7cbad4p9", "value_lower": "-0x1.ed074fc3ed4cp9", "value_upper": "-0x1.eac7a4e48710ep9", "rank_lower": "0x1.0fc3b9a536e28p-3", "rank_upper": "0x1.fffffff134b64p-1" },
+          { "value": "-0x1.ebe6d1e7cbad4p9", "value_lower": "-0x1.ed074fc3ed4cp9", "value_upper": "-0x1.eac7a4e48710ep9", "rank_lower": "0x1.0fc3b9a536e28p-3", "rank_upper": "0x1.fffffff134b64p-1" },
+          { "value": "-0x1.ebe6d1e7cbad4p9", "value_lower": "-0x1.ed074fc3ed4cp9", "value_upper": "-0x1.eac7a4e48710ep9", "rank_lower": "0x1.0fc3b9a536e28p-3", "rank_upper": "0x1.fffffff134b64p-1" },
+          { "value": "-0x1.ebe6d1e7cbad4p9", "value_lower": "-0x1.ed074fc3ed4cp9", "value_upper": "-0x1.eac7a4e48710ep9", "rank_lower": "0x1.0fc3b9a536e28p-3", "rank_upper": "0x1.fffffff134b64p-1" },
+          { "value": "0x1.afd216a0c0e19p5", "value_lower": "0x1.aed5fd002059ep5", "value_upper": "0x1.b0cf57f5bdd3fp5", "rank_lower": "0x1.fffffffffc1e7p-1", "rank_upper": "0x1.0p0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/rank-random-7",
+      "op": "rank_bounds",
+      "note": "a random sketch at m = 70",
+      "sketch": "01 2a 46 9f 2c 19 a1 c9 01 0e a3 6e 3f a0 04 d4 00 28 40 15 20 04 44 00 8c 00 17 20 00 48 00 29 40 12 20 01 4c 00 09 1c d6 08 08 35 47 42 81 b5 04 57 40 64 60 88 42 44 76 04 14 36 75 84 05 0d b5 0a 0e c2 40 13 f0 11 74 01 e4 00 23 e0 00 10 02 46 40 e8 40 df fe 1c 2a 02 00 00 00 00 14 00 00 00 00 70 00 00 00 00 00 00 00 00 00 00 06 00 00 00 00 00 00 00 00 00 70 00 00 00 00 c0 00 00 00 00 00 01 00 00 00 00 20 00 00 00 00 90 84 8c f6 e7 2a b7 7b 72 00 00 63 4e 01 07 69 00",
+      "values": [
+        "-0x1.2a05f2p33", "-0x1.0p0", "-0x1.999999999999ap-4", "0x0.0p0", "0x1.999999999999ap-4",
+        "0x1.0p0", "0x1.ep2", "0x1.2a05f2p33"
+      ],
+      "expect": {
+        "bounds": [
+          { "lower": "0x1.0fc3b9a536e28p-3", "upper": "0x1.0fc3b9a536e29p-3" },
+          { "lower": "0x1.fffffff1443c7p-1", "upper": "0x1.fffffff1443c8p-1" },
+          { "lower": "0x1.fffffff152777p-1", "upper": "0x1.fffffff152778p-1" },
+          { "lower": "0x1.fffffff154684p-1", "upper": "0x1.ffffffffa3804p-1" },
+          { "lower": "0x1.ffffffffb8333p-1", "upper": "0x1.ffffffffb8334p-1" },
+          { "lower": "0x1.ffffffffd4a94p-1", "upper": "0x1.ffffffffd4a95p-1" },
+          { "lower": "0x1.ffffffffede36p-1", "upper": "0x1.ffffffffede37p-1" },
+          { "lower": "0x1.0p0", "upper": "0x1.0p0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/count-random-7",
+      "op": "count_between_bounds",
+      "note": "a random sketch at m = 70",
+      "sketch": "01 2a 46 9f 2c 19 a1 c9 01 0e a3 6e 3f a0 04 d4 00 28 40 15 20 04 44 00 8c 00 17 20 00 48 00 29 40 12 20 01 4c 00 09 1c d6 08 08 35 47 42 81 b5 04 57 40 64 60 88 42 44 76 04 14 36 75 84 05 0d b5 0a 0e c2 40 13 f0 11 74 01 e4 00 23 e0 00 10 02 46 40 e8 40 df fe 1c 2a 02 00 00 00 00 14 00 00 00 00 70 00 00 00 00 00 00 00 00 00 00 06 00 00 00 00 00 00 00 00 00 70 00 00 00 00 c0 00 00 00 00 00 01 00 00 00 00 20 00 00 00 00 90 84 8c f6 e7 2a b7 7b 72 00 00 63 4e 01 07 69 00",
+      "ranges": [
+        { "low": "-Infinity", "high": "Infinity" }, { "low": "-0x1.0p0", "high": "0x1.0p0" },
+        { "low": "0x0.0p0", "high": "0x1.4p3" }, { "low": "-0x1.2a05f2p33", "high": "-0x1.0p-1" },
+        { "low": "0x1.0p-1", "high": "0x1.3333333333333p-1" }
+      ],
+      "expect": {
+        "counts": [
+          { "lower": "3399604247658", "upper": "3399604247658" },
+          { "lower": "5764", "upper": "5764" }, { "lower": "128", "upper": "5791" },
+          { "lower": "2948485138538", "upper": "2948485138538" }, { "lower": "0", "upper": "3" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/quantile-random-8",
+      "op": "quantile_with_bounds",
+      "note": "a random sketch at m = 161",
+      "sketch": "01 32 a1 01 aa ad 8f 0f 0f 99 92 04 0f b7 49 ed 59 54 e0 16 b0 17 20 00 94 04 30 07 cf 01 13 80 07 e0 02 c0 01 38 f6 01 04 18 31 64 75 06 12 83 08 01 de 04 02 03",
+      "quantiles": [
+        "0x0.0p0", "0x1.999999999999ap-4", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1",
+        "0x1.ccccccccccccdp-1", "0x1.0p0"
+      ],
+      "expect": {
+        "results": [
+          { "value": "-0x1.d3f8a0d51019bp0", "value_lower": "-0x1.d46fcd9cc3644p0", "value_upper": "-0x1.d381b0a16b5d1p0", "rank_lower": "0x0.0p0", "rank_upper": "0x1.96597262f1c3p-24" },
+          { "value": "0x0.0p0", "value_lower": "-0x1.0082632e24a12p-1022", "value_upper": "0x1.0082632e24a12p-1022", "rank_lower": "0x1.96597262f1c2fp-24", "rank_upper": "0x1.ffffad75d4c3fp-1" },
+          { "value": "0x0.0p0", "value_lower": "-0x1.0082632e24a12p-1022", "value_upper": "0x1.0082632e24a12p-1022", "rank_lower": "0x1.96597262f1c2fp-24", "rank_upper": "0x1.ffffad75d4c3fp-1" },
+          { "value": "0x0.0p0", "value_lower": "-0x1.0082632e24a12p-1022", "value_upper": "0x1.0082632e24a12p-1022", "rank_lower": "0x1.96597262f1c2fp-24", "rank_upper": "0x1.ffffad75d4c3fp-1" },
+          { "value": "0x0.0p0", "value_lower": "-0x1.0082632e24a12p-1022", "value_upper": "0x1.0082632e24a12p-1022", "rank_lower": "0x1.96597262f1c2fp-24", "rank_upper": "0x1.ffffad75d4c3fp-1" },
+          { "value": "0x0.0p0", "value_lower": "-0x1.0082632e24a12p-1022", "value_upper": "0x1.0082632e24a12p-1022", "rank_lower": "0x1.96597262f1c2fp-24", "rank_upper": "0x1.ffffad75d4c3fp-1" },
+          { "value": "0x1.a9cecbafa68d6p48", "value_lower": "0x1.a96292d0c690cp48", "value_upper": "0x1.aa3b3bad55384p48", "rank_lower": "0x1.fffff679e751ap-1", "rank_upper": "0x1.0p0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/rank-random-8",
+      "op": "rank_bounds",
+      "note": "a random sketch at m = 161",
+      "sketch": "01 32 a1 01 aa ad 8f 0f 0f 99 92 04 0f b7 49 ed 59 54 e0 16 b0 17 20 00 94 04 30 07 cf 01 13 80 07 e0 02 c0 01 38 f6 01 04 18 31 64 75 06 12 83 08 01 de 04 02 03",
+      "values": [
+        "-0x1.2a05f2p33", "-0x1.0p0", "-0x1.999999999999ap-4", "0x0.0p0", "0x1.999999999999ap-4",
+        "0x1.0p0", "0x1.ep2", "0x1.2a05f2p33"
+      ],
+      "expect": {
+        "bounds": [
+          { "lower": "0x0.0p0", "upper": "0x0.0p0" },
+          { "lower": "0x1.96597262f1c2fp-24", "upper": "0x1.96597262f1c3p-24" },
+          { "lower": "0x1.96597262f1c2fp-24", "upper": "0x1.96597262f1c3p-24" },
+          { "lower": "0x1.96597262f1c2fp-24", "upper": "0x1.ffffad75d4c3fp-1" },
+          { "lower": "0x1.ffffc4bd9f519p-1", "upper": "0x1.ffffc4bd9f51ap-1" },
+          { "lower": "0x1.ffffdaf68392fp-1", "upper": "0x1.ffffdaf68393p-1" },
+          { "lower": "0x1.fffff679e751ap-1", "upper": "0x1.fffff679e751bp-1" },
+          { "lower": "0x1.fffff679e751ap-1", "upper": "0x1.fffff679e751bp-1" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/count-random-8",
+      "op": "count_between_bounds",
+      "note": "a random sketch at m = 161",
+      "sketch": "01 32 a1 01 aa ad 8f 0f 0f 99 92 04 0f b7 49 ed 59 54 e0 16 b0 17 20 00 94 04 30 07 cf 01 13 80 07 e0 02 c0 01 38 f6 01 04 18 31 64 75 06 12 83 08 01 de 04 02 03",
+      "ranges": [
+        { "low": "-Infinity", "high": "Infinity" }, { "low": "-0x1.0p0", "high": "0x1.0p0" },
+        { "low": "0x0.0p0", "high": "0x1.4p3" }, { "low": "-0x1.2a05f2p33", "high": "-0x1.0p-1" },
+        { "low": "0x1.0p-1", "high": "0x1.3333333333333p-1" }
+      ],
+      "expect": {
+        "counts": [
+          { "lower": "31708923", "upper": "31708923" },
+          { "lower": "31708885", "upper": "31708885" }, { "lower": "69", "upper": "31708911" },
+          { "lower": "3", "upper": "3" }, { "lower": "0", "upper": "0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/quantile-random-9",
+      "op": "quantile_with_bounds",
+      "note": "a random sketch at m = 14",
+      "sketch": "01 0a 0e 0e 8b 38 0c 72 6c 12 16 f0 00 15 a0 00 12 a0 00 03 70 00 67 e0 01 2d 00 04 32 d3 43 90 01 50 16 06 6b 09 18 02 5c d9 60 1d 14 03 00 50 00 00 00 00 80 00 00 03 00 90 32 b5",
+      "quantiles": [
+        "0x0.0p0", "0x1.999999999999ap-4", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1",
+        "0x1.ccccccccccccdp-1", "0x1.0p0"
+      ],
+      "expect": {
+        "results": [
+          { "value": "-0x1.65c5396ecc0f7p18", "value_lower": "-0x1.69e8033f26bb4p18", "value_upper": "-0x1.61ba5cc658261p18", "rank_lower": "0x0.0p0", "rank_upper": "0x1.fff075f7b5229p-1" },
+          { "value": "-0x1.65c5396ecc0f7p18", "value_lower": "-0x1.69e8033f26bb4p18", "value_upper": "-0x1.61ba5cc658261p18", "rank_lower": "0x0.0p0", "rank_upper": "0x1.fff075f7b5229p-1" },
+          { "value": "-0x1.65c5396ecc0f7p18", "value_lower": "-0x1.69e8033f26bb4p18", "value_upper": "-0x1.61ba5cc658261p18", "rank_lower": "0x0.0p0", "rank_upper": "0x1.fff075f7b5229p-1" },
+          { "value": "-0x1.65c5396ecc0f7p18", "value_lower": "-0x1.69e8033f26bb4p18", "value_upper": "-0x1.61ba5cc658261p18", "rank_lower": "0x0.0p0", "rank_upper": "0x1.fff075f7b5229p-1" },
+          { "value": "-0x1.65c5396ecc0f7p18", "value_lower": "-0x1.69e8033f26bb4p18", "value_upper": "-0x1.61ba5cc658261p18", "rank_lower": "0x0.0p0", "rank_upper": "0x1.fff075f7b5229p-1" },
+          { "value": "-0x1.65c5396ecc0f7p18", "value_lower": "-0x1.69e8033f26bb4p18", "value_upper": "-0x1.61ba5cc658261p18", "rank_lower": "0x0.0p0", "rank_upper": "0x1.fff075f7b5229p-1" },
+          { "value": "0x1.229945a1bc1a2p6", "value_lower": "0x1.1f50b4cbef3d7p6", "value_upper": "0x1.25f5459ea71adp6", "rank_lower": "0x1.ffffa59715923p-1", "rank_upper": "0x1.0p0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/rank-random-9",
+      "op": "rank_bounds",
+      "note": "a random sketch at m = 14",
+      "sketch": "01 0a 0e 0e 8b 38 0c 72 6c 12 16 f0 00 15 a0 00 12 a0 00 03 70 00 67 e0 01 2d 00 04 32 d3 43 90 01 50 16 06 6b 09 18 02 5c d9 60 1d 14 03 00 50 00 00 00 00 80 00 00 03 00 90 32 b5",
+      "values": [
+        "-0x1.2a05f2p33", "-0x1.0p0", "-0x1.999999999999ap-4", "0x0.0p0", "0x1.999999999999ap-4",
+        "0x1.0p0", "0x1.ep2", "0x1.2a05f2p33"
+      ],
+      "expect": {
+        "bounds": [
+          { "lower": "0x0.0p0", "upper": "0x0.0p0" },
+          { "lower": "0x1.fff2c1a1a8ebfp-1", "upper": "0x1.fff2c1a1a8ecp-1" },
+          { "lower": "0x1.fff4b2e2b247ap-1", "upper": "0x1.fff4b2e2b247bp-1" },
+          { "lower": "0x1.fff4b2e2b247ap-1", "upper": "0x1.fff4b2e2b247bp-1" },
+          { "lower": "0x1.fff6a423bba35p-1", "upper": "0x1.fff6a423bba36p-1" },
+          { "lower": "0x1.fffd2cb8ac91ep-1", "upper": "0x1.fffd2cb8ac91fp-1" },
+          { "lower": "0x1.fffd59ed21c8cp-1", "upper": "0x1.fffd59ed21c8dp-1" },
+          { "lower": "0x1.0p0", "upper": "0x1.0p0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/count-random-9",
+      "op": "count_between_bounds",
+      "note": "a random sketch at m = 14",
+      "sketch": "01 0a 0e 0e 8b 38 0c 72 6c 12 16 f0 00 15 a0 00 12 a0 00 03 70 00 67 e0 01 2d 00 04 32 d3 43 90 01 50 16 06 6b 09 18 02 5c d9 60 1d 14 03 00 50 00 00 00 00 80 00 00 03 00 90 32 b5",
+      "ranges": [
+        { "low": "-Infinity", "high": "Infinity" }, { "low": "-0x1.0p0", "high": "0x1.0p0" },
+        { "low": "0x0.0p0", "high": "0x1.4p3" }, { "low": "-0x1.2a05f2p33", "high": "-0x1.0p-1" },
+        { "low": "0x1.0p-1", "high": "0x1.3333333333333p-1" }
+      ],
+      "expect": {
+        "counts": [
+          { "lower": "742274", "upper": "742274" }, { "lower": "59", "upper": "59" },
+          { "lower": "49", "upper": "49" }, { "lower": "742206", "upper": "742206" },
+          { "lower": "0", "upper": "0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/quantile-random-10",
+      "op": "quantile_with_bounds",
+      "note": "a random sketch at m = 184",
+      "sketch": "01 2a b8 01 d8 ad 01 10 d7 a9 04 10 d8 60 d3 20 01 02 6d 02 84 00 61 01 f4 01 a6 00 77 01 f4 00 6e 01 62 01 df 03 18 0b b2 c6 04 44 28 82 42 30 64 72 13 0a 95 0d 0f 56 03 64 80 2f 20 2b 20 03 60 07 94 13 ee 02 a8 42 2d 02 00 00 00 00 00 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 20 00 00 00 00 00 10 00 00 00 00 c0 01 00 00 00 00 a0 0d 00 00 00 00 08 00 00 00 00 a0 2d b7 0f 5f f2 02",
+      "quantiles": [
+        "0x0.0p0", "0x1.999999999999ap-4", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1",
+        "0x1.ccccccccccccdp-1", "0x1.0p0"
+      ],
+      "expect": {
+        "results": [
+          { "value": "-0x1.6d1287eff5691p49", "value_lower": "-0x1.6d63deb88c544p49", "value_upper": "-0x1.6cc15555fa4bfp49", "rank_lower": "0x0.0p0", "rank_upper": "0x1.fffffff872b14p-1" },
+          { "value": "-0x1.6d1287eff5691p49", "value_lower": "-0x1.6d63deb88c544p49", "value_upper": "-0x1.6cc15555fa4bfp49", "rank_lower": "0x0.0p0", "rank_upper": "0x1.fffffff872b14p-1" },
+          { "value": "-0x1.6d1287eff5691p49", "value_lower": "-0x1.6d63deb88c544p49", "value_upper": "-0x1.6cc15555fa4bfp49", "rank_lower": "0x0.0p0", "rank_upper": "0x1.fffffff872b14p-1" },
+          { "value": "-0x1.6d1287eff5691p49", "value_lower": "-0x1.6d63deb88c544p49", "value_upper": "-0x1.6cc15555fa4bfp49", "rank_lower": "0x0.0p0", "rank_upper": "0x1.fffffff872b14p-1" },
+          { "value": "-0x1.6d1287eff5691p49", "value_lower": "-0x1.6d63deb88c544p49", "value_upper": "-0x1.6cc15555fa4bfp49", "rank_lower": "0x0.0p0", "rank_upper": "0x1.fffffff872b14p-1" },
+          { "value": "-0x1.6d1287eff5691p49", "value_lower": "-0x1.6d63deb88c544p49", "value_upper": "-0x1.6cc15555fa4bfp49", "rank_lower": "0x0.0p0", "rank_upper": "0x1.fffffff872b14p-1" },
+          { "value": "0x1.ad379aa3dc4fep140", "value_lower": "0x1.acd823bde08dap140", "value_upper": "0x1.ad973c13eefb7p140", "rank_lower": "0x1.ffffffffffd49p-1", "rank_upper": "0x1.0p0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/rank-random-10",
+      "op": "rank_bounds",
+      "note": "a random sketch at m = 184",
+      "sketch": "01 2a b8 01 d8 ad 01 10 d7 a9 04 10 d8 60 d3 20 01 02 6d 02 84 00 61 01 f4 01 a6 00 77 01 f4 00 6e 01 62 01 df 03 18 0b b2 c6 04 44 28 82 42 30 64 72 13 0a 95 0d 0f 56 03 64 80 2f 20 2b 20 03 60 07 94 13 ee 02 a8 42 2d 02 00 00 00 00 00 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 20 00 00 00 00 00 10 00 00 00 00 c0 01 00 00 00 00 a0 0d 00 00 00 00 08 00 00 00 00 a0 2d b7 0f 5f f2 02",
+      "values": [
+        "-0x1.2a05f2p33", "-0x1.0p0", "-0x1.999999999999ap-4", "0x0.0p0", "0x1.999999999999ap-4",
+        "0x1.0p0", "0x1.ep2", "0x1.2a05f2p33"
+      ],
+      "expect": {
+        "bounds": [
+          { "lower": "0x1.fffffff872b13p-1", "upper": "0x1.fffffff872b14p-1" },
+          { "lower": "0x1.fffffff89b29p-1", "upper": "0x1.fffffff89b291p-1" },
+          { "lower": "0x1.fffffff89b6a3p-1", "upper": "0x1.fffffff89b6a4p-1" },
+          { "lower": "0x1.fffffff89b6a3p-1", "upper": "0x1.fffffffff98d7p-1" },
+          { "lower": "0x1.fffffffffb6b3p-1", "upper": "0x1.fffffffffb6b4p-1" },
+          { "lower": "0x1.fffffffffd1d9p-1", "upper": "0x1.fffffffffd1dap-1" },
+          { "lower": "0x1.fffffffffe8ecp-1", "upper": "0x1.fffffffffe8edp-1" },
+          { "lower": "0x1.ffffffffffd49p-1", "upper": "0x1.ffffffffffd4ap-1" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/count-random-10",
+      "op": "count_between_bounds",
+      "note": "a random sketch at m = 184",
+      "sketch": "01 2a b8 01 d8 ad 01 10 d7 a9 04 10 d8 60 d3 20 01 02 6d 02 84 00 61 01 f4 01 a6 00 77 01 f4 00 6e 01 62 01 df 03 18 0b b2 c6 04 44 28 82 42 30 64 72 13 0a 95 0d 0f 56 03 64 80 2f 20 2b 20 03 60 07 94 13 ee 02 a8 42 2d 02 00 00 00 00 00 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 20 00 00 00 00 00 10 00 00 00 00 c0 01 00 00 00 00 a0 0d 00 00 00 00 08 00 00 00 00 a0 2d b7 0f 5f f2 02",
+      "ranges": [
+        { "low": "-Infinity", "high": "Infinity" }, { "low": "-0x1.0p0", "high": "0x1.0p0" },
+        { "low": "0x0.0p0", "high": "0x1.4p3" }, { "low": "-0x1.2a05f2p33", "high": "-0x1.0p-1" },
+        { "low": "0x1.0p-1", "high": "0x1.3333333333333p-1" }
+      ],
+      "expect": {
+        "counts": [
+          { "lower": "25920001675890", "upper": "25920001675890" },
+          { "lower": "22277", "upper": "22277" }, { "lower": "59", "upper": "22291" },
+          { "lower": "477", "upper": "477" }, { "lower": "0", "upper": "0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/quantile-random-11",
+      "op": "quantile_with_bounds",
+      "note": "a random sketch at m = 46",
+      "sketch": "01 2a 2e d9 bd b2 f9 2c 0a c5 27 0d 26 e7 3d 34 80 47 60 00 5e 40 07 90 03 d9 19 04 35 05 81 66 35 0a 89 04 08 d0 49 0a 3e 0d 0e 83 27 1e 03 88 f7 d8 29",
+      "quantiles": [
+        "0x0.0p0", "0x1.999999999999ap-4", "0x1.0p-2", "0x1.0p-1", "0x1.8p-1",
+        "0x1.ccccccccccccdp-1", "0x1.0p0"
+      ],
+      "expect": {
+        "results": [
+          { "value": "-0x1.3a7d08e24e72ap3", "value_lower": "-0x1.3b960adba979fp3", "value_upper": "-0x1.3965f99c86008p3", "rank_lower": "0x0.0p0", "rank_upper": "0x1.11615365e7e14p-31" },
+          { "value": "0x0.0p0", "value_lower": "-0x1.01c97df65c167p-1022", "value_upper": "0x1.01c97df65c167p-1022", "rank_lower": "0x1.05fd4541a8e28p-28", "rank_upper": "0x1.ffffffdafad21p-1" },
+          { "value": "0x0.0p0", "value_lower": "-0x1.01c97df65c167p-1022", "value_upper": "0x1.01c97df65c167p-1022", "rank_lower": "0x1.05fd4541a8e28p-28", "rank_upper": "0x1.ffffffdafad21p-1" },
+          { "value": "0x0.0p0", "value_lower": "-0x1.01c97df65c167p-1022", "value_upper": "0x1.01c97df65c167p-1022", "rank_lower": "0x1.05fd4541a8e28p-28", "rank_upper": "0x1.ffffffdafad21p-1" },
+          { "value": "0x0.0p0", "value_lower": "-0x1.01c97df65c167p-1022", "value_upper": "0x1.01c97df65c167p-1022", "rank_lower": "0x1.05fd4541a8e28p-28", "rank_upper": "0x1.ffffffdafad21p-1" },
+          { "value": "0x0.0p0", "value_lower": "-0x1.01c97df65c167p-1022", "value_upper": "0x1.01c97df65c167p-1022", "rank_lower": "0x1.05fd4541a8e28p-28", "rank_upper": "0x1.ffffffdafad21p-1" },
+          { "value": "0x1.f55fedfe6001fp67", "value_lower": "0x1.f3a30993d2073p67", "value_upper": "0x1.f71fed7797dep67", "rank_lower": "0x1.fffffffd26fc7p-1", "rank_upper": "0x1.0p0" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/rank-random-11",
+      "op": "rank_bounds",
+      "note": "a random sketch at m = 46",
+      "sketch": "01 2a 2e d9 bd b2 f9 2c 0a c5 27 0d 26 e7 3d 34 80 47 60 00 5e 40 07 90 03 d9 19 04 35 05 81 66 35 0a 89 04 08 d0 49 0a 3e 0d 0e 83 27 1e 03 88 f7 d8 29",
+      "values": [
+        "-0x1.2a05f2p33", "-0x1.0p0", "-0x1.999999999999ap-4", "0x0.0p0", "0x1.999999999999ap-4",
+        "0x1.0p0", "0x1.ep2", "0x1.2a05f2p33"
+      ],
+      "expect": {
+        "bounds": [
+          { "lower": "0x0.0p0", "upper": "0x0.0p0" },
+          { "lower": "0x1.e9ce601694c8ep-29", "upper": "0x1.e9ce601694c8fp-29" },
+          { "lower": "0x1.05fd4541a8e28p-28", "upper": "0x1.05fd4541a8e29p-28" },
+          { "lower": "0x1.05fd4541a8e28p-28", "upper": "0x1.ffffffdafad21p-1" },
+          { "lower": "0x1.ffffffe2195aep-1", "upper": "0x1.ffffffe2195afp-1" },
+          { "lower": "0x1.ffffffeee9eacp-1", "upper": "0x1.ffffffeee9eadp-1" },
+          { "lower": "0x1.fffffffd26fc7p-1", "upper": "0x1.fffffffd26fc8p-1" },
+          { "lower": "0x1.fffffffd26fc7p-1", "upper": "0x1.fffffffd26fc8p-1" }
+        ]
+      }
+    },
+    {
+      "id": "bounds/count-random-11",
+      "op": "count_between_bounds",
+      "note": "a random sketch at m = 46",
+      "sketch": "01 2a 2e d9 bd b2 f9 2c 0a c5 27 0d 26 e7 3d 34 80 47 60 00 5e 40 07 90 03 d9 19 04 35 05 81 66 35 0a 89 04 08 d0 49 0a 3e 0d 0e 83 27 1e 03 88 f7 d8 29",
+      "ranges": [
+        { "low": "-Infinity", "high": "Infinity" }, { "low": "-0x1.0p0", "high": "0x1.0p0" },
+        { "low": "0x0.0p0", "high": "0x1.4p3" }, { "low": "-0x1.2a05f2p33", "high": "-0x1.0p-1" },
+        { "low": "0x1.0p-1", "high": "0x1.3333333333333p-1" }
+      ],
+      "expect": {
+        "counts": [
+          { "lower": "12065742651", "upper": "12065742651" },
+          { "lower": "12065742584", "upper": "12065742584" },
+          { "lower": "48", "upper": "12065742601" }, { "lower": "45", "upper": "45" },
+          { "lower": "0", "upper": "0" }
+        ]
+      }
+    }
+  ]
+}

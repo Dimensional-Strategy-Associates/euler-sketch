@@ -1,6 +1,6 @@
 {
   "suite": "eulersketch-conformance",
-  "format": 2,
+  "format": 3,
   "sketch_version": 1,
   "cases": [
     {
