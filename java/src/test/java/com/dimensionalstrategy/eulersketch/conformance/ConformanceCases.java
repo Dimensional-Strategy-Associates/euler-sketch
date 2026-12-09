@@ -1420,6 +1420,14 @@ final class ConformanceCases {
     subtract("error-after-fold", "a at m=64 has the buckets of b at m=64, but not after b is built at m=16 "
         + "from a different value in the folded bucket's neighbour", "negative_count",
         sk(64, 1.0, 2.0), sk(16, 1.0, 1.1));
+    subtract("error-fold-count-limit", "a at m=2 has 2^55 in each of two buckets that fold into one at m=1: "
+        + "the fold follows the merge rule and fails", "count_limit",
+        sk(2, rep(1.0, 1L << 55), rep(1.2, 1L << 55)), sk(1, 1.0));
+    subtract("error-fold-count-limit-first", "the fold is checked before the counts: the same a, minus a b "
+        + "it does not contain", "count_limit",
+        sk(2, rep(1.0, 1L << 55), rep(1.2, 1L << 55)), sk(1, 0.0, 50.0));
+    subtract("error-fold-count-limit-b", "b is the one whose fold fails", "count_limit",
+        sk(1, 1.0), sk(2, rep(1.0, 1L << 55), rep(1.2, 1L << 55)));
     subtract("error-factors-16-and-24", "neither factor divides the other", "incompatible_factors",
         sk(16, 1.0, 1.5), sk(24, 1.0));
     subtract("error-factors-empty", "two empty sketches still cannot be subtracted across 16 and 24",
@@ -1487,8 +1495,21 @@ final class ConformanceCases {
         sk(16, rep(1.0, (1L << 49) + 1000), rep(2.0, (1L << 49) - 1000)),
         sk(16, rep(1.0, 1L << 49), rep(2.0, 1L << 49)));
 
+    String full = sk(2, rep(1.0, 1L << 55), rep(1.2, 1L << 55));
+    mannWhitney("error-fold-count-limit", "A at m=2 has 2^55 in each of two buckets that fold into one at "
+        + "m=1: the fold follows the merge rule and fails", "count_limit", full, sk(1, 1.0));
+    mannWhitney("error-fold-count-limit-b", "the same with B the finer sketch", "count_limit", sk(1, 1.0), full);
+    mannWhitney("empty-before-fold", "emptiness is checked before the fold: NULL, not an error", null,
+        full, sk(1));
+
     String a = sk(16, rep(1.0, 70), rep(10.0, 30));
     String b = sk(16, rep(1.0, 110), rep(10.0, 90));
+    thresholdTest("error-fold-count-limit", "A at m=2 has 2^55 in each of two buckets that fold into one at "
+        + "m=1: the fold follows the merge rule and fails", "count_limit", full, sk(1, 1.0), 5.0);
+    thresholdTest("error-nan-before-fold", "a NaN threshold is checked before the fold", "invalid_value",
+        full, sk(1, 1.0), Double.NaN);
+    thresholdTest("empty-before-fold", "emptiness is checked before the fold: NULL, not an error", null,
+        full, sk(1), 5.0);
     thresholdTest("two-shares", "30 of 100 against 90 of 200 above 5: z^2 = 6.25, p about 0.0124", null,
         a, b, 5.0);
     thresholdTest("two-shares-swapped", "the same swapped: the shares swap, p is the same", null, b, a, 5.0);

@@ -401,6 +401,7 @@ pub fn evaluate(case: &Json) -> Result<Json, String> {
                 Err(e) if a != before => Err(format!("a failed subtract changed the sketch: {e}")),
                 Err(Error::IncompatibleFactors(..)) => Ok(error("incompatible_factors")),
                 Err(Error::NegativeCount) => Ok(error("negative_count")),
+                Err(Error::CountLimit) => Ok(error("count_limit")),
                 Err(other) => Err(format!("unexpected subtract error: {other}")),
             }
         }
@@ -419,6 +420,7 @@ pub fn evaluate(case: &Json) -> Result<Json, String> {
                 )])),
                 Ok(None) => Ok(object(&[("result", Json::Null)])),
                 Err(Error::IncompatibleFactors(..)) => Ok(error("incompatible_factors")),
+                Err(Error::CountLimit) => Ok(error("count_limit")),
                 Err(other) => Err(format!("unexpected error: {other}")),
             }
         }
@@ -438,6 +440,7 @@ pub fn evaluate(case: &Json) -> Result<Json, String> {
                 Ok(None) => Ok(object(&[("result", Json::Null)])),
                 Err(Error::IncompatibleFactors(..)) => Ok(error("incompatible_factors")),
                 Err(Error::InvalidValue) => Ok(error("invalid_value")),
+                Err(Error::CountLimit) => Ok(error("count_limit")),
                 Err(other) => Err(format!("unexpected error: {other}")),
             }
         }

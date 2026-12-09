@@ -259,6 +259,69 @@
       }
     },
     {
+      "id": "tests/mann-whitney-error-fold-count-limit",
+      "op": "mann_whitney",
+      "note": "A at m=2 has 2^55 in each of two buckets that fold into one at m=1: the fold follows the merge rule and fails",
+      "a": "01 04 02 02 00 38 00 00 00 00 00 00 80 00 00 00 00 00 00 80",
+      "b": "01 02 01 01 00 00",
+      "expect": {
+        "error": "count_limit"
+      }
+    },
+    {
+      "id": "tests/mann-whitney-error-fold-count-limit-b",
+      "op": "mann_whitney",
+      "note": "the same with B the finer sketch",
+      "a": "01 02 01 01 00 00",
+      "b": "01 04 02 02 00 38 00 00 00 00 00 00 80 00 00 00 00 00 00 80",
+      "expect": {
+        "error": "count_limit"
+      }
+    },
+    {
+      "id": "tests/mann-whitney-empty-before-fold",
+      "op": "mann_whitney",
+      "note": "emptiness is checked before the fold: NULL, not an error",
+      "a": "01 04 02 02 00 38 00 00 00 00 00 00 80 00 00 00 00 00 00 80",
+      "b": "01 00 01",
+      "expect": {
+        "result": null
+      }
+    },
+    {
+      "id": "tests/threshold-error-fold-count-limit",
+      "op": "threshold_test",
+      "note": "A at m=2 has 2^55 in each of two buckets that fold into one at m=1: the fold follows the merge rule and fails",
+      "a": "01 04 02 02 00 38 00 00 00 00 00 00 80 00 00 00 00 00 00 80",
+      "b": "01 02 01 01 00 00",
+      "threshold": "0x1.4p2",
+      "expect": {
+        "error": "count_limit"
+      }
+    },
+    {
+      "id": "tests/threshold-error-nan-before-fold",
+      "op": "threshold_test",
+      "note": "a NaN threshold is checked before the fold",
+      "a": "01 04 02 02 00 38 00 00 00 00 00 00 80 00 00 00 00 00 00 80",
+      "b": "01 02 01 01 00 00",
+      "threshold": "NaN",
+      "expect": {
+        "error": "invalid_value"
+      }
+    },
+    {
+      "id": "tests/threshold-empty-before-fold",
+      "op": "threshold_test",
+      "note": "emptiness is checked before the fold: NULL, not an error",
+      "a": "01 04 02 02 00 38 00 00 00 00 00 00 80 00 00 00 00 00 00 80",
+      "b": "01 00 01",
+      "threshold": "0x1.4p2",
+      "expect": {
+        "result": null
+      }
+    },
+    {
       "id": "tests/threshold-two-shares",
       "op": "threshold_test",
       "note": "30 of 100 against 90 of 200 above 5: z^2 = 6.25, p about 0.0124",

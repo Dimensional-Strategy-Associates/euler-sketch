@@ -651,7 +651,8 @@ class EulerSketch:
         The sketch holds counts, not values, so this cannot tell whether ``other`` was ever
         merged in: it succeeds whenever every count is large enough.
 
-        Raises ``IncompatibleSketchesError`` if neither factor divides the other, and
+        Raises ``IncompatibleSketchesError`` if neither factor divides the other,
+        ``OverflowError`` if folding the finer sketch would take a count to 2^56, and
         ``ValueError`` if a count would go below zero. On any error this sketch is left
         unchanged.
         """
@@ -663,8 +664,7 @@ class EulerSketch:
                 "neither divides the other"
             )
         target = min(self._m, other._m)
-        if other._zero_count > self._zero_count:
-            raise ValueError("cannot subtract: a count would go below zero")
+        # Both folds come before any count is compared, so a fold that fails is reported first.
         positive, negative = self._positive, self._negative
         if self._m > target:
             k = self._m // target
@@ -675,6 +675,8 @@ class EulerSketch:
             k = other._m // target
             other_positive = _folded(other_positive, k)
             other_negative = _folded(other_negative, k)
+        if other._zero_count > self._zero_count:
+            raise ValueError("cannot subtract: a count would go below zero")
         positive = _difference(positive, other_positive)
         negative = _difference(negative, other_negative)
         zero_count = self._zero_count - other._zero_count
@@ -688,8 +690,8 @@ class EulerSketch:
 
     # ------------------------------------------------------------ two-sample tests
 
-    def _for_comparison(self, other):
-        """Both sketches at the coarser of their two factors, folded copies where needed."""
+    def _common_factor(self, other) -> int:
+        """The coarser of the two factors, which must divide one another."""
         if not isinstance(other, EulerSketch):
             raise TypeError(f"can only compare with another sketch, not {type(other).__name__}")
         if self._m % other._m != 0 and other._m % self._m != 0:
@@ -697,8 +699,7 @@ class EulerSketch:
                 f"cannot compare scaling factors {self._m} and {other._m}: "
                 "neither divides the other"
             )
-        target = min(self._m, other._m)
-        return self._folded_to(target), other._folded_to(target)
+        return min(self._m, other._m)
 
     def _folded_to(self, target: int) -> "EulerSketch":
         """This sketch folded to a coarser factor that divides its own, or itself."""
@@ -730,11 +731,13 @@ class EulerSketch:
         ``p_value`` is two-sided, and ``None`` when every value of both sketches is in one
         bucket. The finer sketch is folded to the coarser factor first; neither is changed.
 
-        Raises ``IncompatibleSketchesError`` if neither scaling factor divides the other.
+        Raises ``IncompatibleSketchesError`` if neither scaling factor divides the other, and
+        ``OverflowError`` if folding the finer sketch would take a count to 2^56.
         """
-        a, b = self._for_comparison(other)
-        if a._total == 0 or b._total == 0:
+        target = self._common_factor(other)
+        if self._total == 0 or other._total == 0:
             return None
+        a, b = self._folded_to(target), other._folded_to(target)
         walk_a = a._walk_counts()
         walk_b = b._walk_counts()
         u_low = 0  # sum of a * cumB
@@ -783,15 +786,17 @@ class EulerSketch:
         both sketches is on one side of the split. The finer sketch is folded to the coarser
         factor first; neither is changed.
 
-        Raises ``IncompatibleSketchesError`` if neither scaling factor divides the other, and
-        ``ValueError`` if ``threshold`` is NaN.
+        Raises ``IncompatibleSketchesError`` if neither scaling factor divides the other,
+        ``ValueError`` if ``threshold`` is NaN, and ``OverflowError`` if folding the finer
+        sketch would take a count to 2^56.
         """
-        a, b = self._for_comparison(other)
+        target = self._common_factor(other)
         x = _real_number(threshold, "threshold")
         if x != x:
             raise ValueError("threshold must not be NaN")
-        if a._total == 0 or b._total == 0:
+        if self._total == 0 or other._total == 0:
             return None
+        a, b = self._folded_to(target), other._folded_to(target)
         position = a._position(x)
         n_a, n_b = a._total, b._total
         k_a = n_a - a._count_before(position) - a._count_at(position)
@@ -994,7 +999,8 @@ class LadderEulerSketch(EulerSketch):
 
         ``other`` may be any sketch whose scaling factor is on the ladder. Raises
         ``NotOnLadderError`` for one that is not, so a ladder sketch never leaves the ladder,
-        and ``ValueError`` if a count would go below zero.
+        ``OverflowError`` if folding the finer sketch would take a count to 2^56, and
+        ``ValueError`` if a count would go below zero.
         """
         if isinstance(other, EulerSketch) and other.accuracy_level is None:
             raise NotOnLadderError(

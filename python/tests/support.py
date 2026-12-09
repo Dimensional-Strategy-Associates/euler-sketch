@@ -363,6 +363,8 @@ def evaluate(case: dict) -> dict:
             a.subtract(b)
         except IncompatibleSketchesError:
             code = "incompatible_factors"
+        except OverflowError:
+            code = "count_limit"
         except ValueError:
             code = "negative_count"
         else:
@@ -380,6 +382,8 @@ def evaluate(case: dict) -> dict:
                 result = a.threshold_test(b, parse_double(case["threshold"]))
         except IncompatibleSketchesError:
             return {"error": "incompatible_factors"}
+        except OverflowError:
+            return {"error": "count_limit"}
         except ValueError:
             return {"error": "invalid_value"}
         if result is None:

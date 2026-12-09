@@ -439,7 +439,7 @@ final class ConformanceRunner {
         try {
           a.subtract(b);
         } catch (ArithmeticException e) {
-          return error("negative_count");
+          return error(e.getMessage().contains("below zero") ? "negative_count" : "count_limit");
         } catch (IllegalArgumentException e) {
           return error("incompatible_factors");
         }
@@ -451,6 +451,8 @@ final class ConformanceRunner {
         Optional<MannWhitneyResult> r;
         try {
           r = a.mannWhitney(b);
+        } catch (ArithmeticException e) {
+          return error("count_limit");
         } catch (IllegalArgumentException e) {
           return error("incompatible_factors");
         }
@@ -471,6 +473,8 @@ final class ConformanceRunner {
         Optional<ThresholdTestResult> r;
         try {
           r = a.thresholdTest(b, threshold);
+        } catch (ArithmeticException e) {
+          return error("count_limit");
         } catch (IllegalArgumentException e) {
           boolean factors = a.scalingFactor() % b.scalingFactor() != 0
               && b.scalingFactor() % a.scalingFactor() != 0;

@@ -721,7 +721,8 @@ public class EulerSketch {
    * merged in: it succeeds whenever every count is large enough.
    *
    * @throws IllegalArgumentException if neither factor divides the other
-   * @throws ArithmeticException if a count would go below zero; this sketch is left unchanged
+   * @throws ArithmeticException if folding the finer sketch would take a count to 2^56, or if a
+   *     count would go below zero; this sketch is left unchanged
    */
   public void subtract(EulerSketch other) {
     Objects.requireNonNull(other, "other");
@@ -830,6 +831,7 @@ public class EulerSketch {
    * values. The finer sketch is folded to the coarser factor first; neither is modified.
    *
    * @throws IllegalArgumentException if neither scaling factor divides the other
+   * @throws ArithmeticException if folding the finer sketch would take a count to 2^56
    */
   public Optional<MannWhitneyResult> mannWhitney(EulerSketch other) {
     int target = commonFactor(other);
@@ -906,6 +908,7 @@ public class EulerSketch {
    *
    * @throws IllegalArgumentException if threshold is NaN or neither scaling factor divides the
    *     other
+   * @throws ArithmeticException if folding the finer sketch would take a count to 2^56
    */
   public Optional<ThresholdTestResult> thresholdTest(EulerSketch other, double threshold) {
     int target = commonFactor(other);

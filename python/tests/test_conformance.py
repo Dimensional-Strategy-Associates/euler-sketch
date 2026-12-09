@@ -118,7 +118,7 @@ class ConformanceTest(unittest.TestCase):
     def test_passes_every_case_of_the_shared_suite(self):
         count = self.run_directory(suite_dir())
         print(f"conformance: {count} cases passed")
-        self.assertGreaterEqual(count, 1977)
+        self.assertGreaterEqual(count, 1986)
 
     @unittest.skipUnless(os.environ.get("EULERSKETCH_EXTRA_CASES"), "no extra cases given")
     def test_passes_every_extra_case(self):

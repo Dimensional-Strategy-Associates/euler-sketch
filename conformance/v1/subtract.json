@@ -244,6 +244,36 @@
       }
     },
     {
+      "id": "subtract/error-fold-count-limit",
+      "op": "subtract",
+      "note": "a at m=2 has 2^55 in each of two buckets that fold into one at m=1: the fold follows the merge rule and fails",
+      "a": "01 04 02 02 00 38 00 00 00 00 00 00 80 00 00 00 00 00 00 80",
+      "b": "01 02 01 01 00 00",
+      "expect": {
+        "error": "count_limit"
+      }
+    },
+    {
+      "id": "subtract/error-fold-count-limit-first",
+      "op": "subtract",
+      "note": "the fold is checked before the counts: the same a, minus a b it does not contain",
+      "a": "01 04 02 02 00 38 00 00 00 00 00 00 80 00 00 00 00 00 00 80",
+      "b": "01 22 01 01 01 18 00",
+      "expect": {
+        "error": "count_limit"
+      }
+    },
+    {
+      "id": "subtract/error-fold-count-limit-b",
+      "op": "subtract",
+      "note": "b is the one whose fold fails",
+      "a": "01 02 01 01 00 00",
+      "b": "01 04 02 02 00 38 00 00 00 00 00 00 80 00 00 00 00 00 00 80",
+      "expect": {
+        "error": "count_limit"
+      }
+    },
+    {
       "id": "subtract/error-factors-16-and-24",
       "op": "subtract",
       "note": "neither factor divides the other",

@@ -452,16 +452,22 @@ impl EulerSketch {
     /// in: it succeeds whenever every count is large enough.
     ///
     /// Fails, leaving this sketch unchanged, if neither factor divides the other
-    /// ([`Error::IncompatibleFactors`]) or if a count would go below zero
-    /// ([`Error::NegativeCount`]).
+    /// ([`Error::IncompatibleFactors`]), if folding the finer sketch would take a count to 2^56
+    /// ([`Error::CountLimit`]) or if a count would go below zero ([`Error::NegativeCount`]).
     pub fn subtract(&mut self, other: &EulerSketch) -> Result<(), Error> {
         if self.m % other.m != 0 && other.m % self.m != 0 {
             return Err(Error::IncompatibleFactors(self.m, other.m));
         }
         let target = self.m.min(other.m);
-        if other.zero_count > self.zero_count {
-            return Err(Error::NegativeCount);
-        }
+        // Both folds come before any count is compared, so a fold that fails is reported first.
+        let folded_self;
+        let (self_positive, self_negative) = if self.m > target {
+            let k = self.m / target;
+            folded_self = (self.positive.folded(k)?, self.negative.folded(k)?);
+            (&folded_self.0, &folded_self.1)
+        } else {
+            (&self.positive, &self.negative)
+        };
         let folded_other;
         let (other_positive, other_negative) = if other.m > target {
             let k = other.m / target;
@@ -470,18 +476,11 @@ impl EulerSketch {
         } else {
             (&other.positive, &other.negative)
         };
-        let (positive, negative) = if self.m > target {
-            let k = self.m / target;
-            (
-                difference(&self.positive.folded(k)?, other_positive)?,
-                difference(&self.negative.folded(k)?, other_negative)?,
-            )
-        } else {
-            (
-                difference(&self.positive, other_positive)?,
-                difference(&self.negative, other_negative)?,
-            )
-        };
+        if other.zero_count > self.zero_count {
+            return Err(Error::NegativeCount);
+        }
+        let positive = difference(self_positive, other_positive)?;
+        let negative = difference(self_negative, other_negative)?;
         self.positive = positive;
         self.negative = negative;
         self.zero_count -= other.zero_count;
