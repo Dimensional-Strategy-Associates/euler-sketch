@@ -486,17 +486,17 @@ def results_page(out):
                 for k, l in (("0.5", "p50"), ("0.9", "p90"), ("0.99", "p99"), ("0.999", "p99.9")):
                     headline["width_%s_%s" % (d, l)] = float(q[k]["rank_bound_width"])
     md.append(table(["Distribution", "p50", "p90", "p99", "p99.9"], rows))
-    md.append("### Width at p50 by level, 1M values\n")
-    md.append("Each level halves the bucket width, so on smooth data it halves the rank-bound width. On data with ties it stops helping once each distinct value has its own bucket.\n")
+    md.append("### Rank-bound width at p50 by level, 1M values\n")
+    md.append("Every figure in this table is a width in rank: the upper rank bound minus the lower one at p50, as a share of all values. None is an error in the value. Each level halves the bucket width, so on smooth data it halves the rank-bound width. On data with ties it stops helping once each distinct value has its own bucket.\n")
     show = [d for d in ("lognormal_0_1", "normal_100_1", "api_latency_ms", "order_values", "poisson_5") if d in quant]
     rows = []
     for level in range(1, 17):
-        cells = [level, p(levels[level])]
+        cells = [level]
         for d in show:
             q = qrows(d, 10 ** 6, level)
             cells.append(p(float(q["0.5"]["rank_bound_width"])) if q else "")
         rows.append(cells)
-    md.append(table(["Level", "Relative error"] + ["`%s`" % d for d in show], rows))
+    md.append(table(["Level"] + ["`%s`" % d for d in show], rows))
     for d, level, what in (("lognormal_0_1", 5, "a smooth, wide dataset"), ("normal_100_1", 5, "a narrow dataset whose values share a handful of buckets")):
         try:
             bg = plots.Background(d)

@@ -310,28 +310,28 @@ The specification quotes this table under [Bounds, sums and subtraction](../docs
 | Pareto (shape 1.5), [`pareto_15`](DATASETS.md#pareto_15) | 1.48% | 0.31% | 0.0289% | 0.0027% |
 | Whole numbers 1 to 1,000, uniform, [`integers_1_1000`](DATASETS.md#integers_1_1000) | 1.01% | 1.79% | 2.01% | 0.79% |
 
-### Width at p50 by level, 1M values
+### Rank-bound width at p50 by level, 1M values
 
-Each level halves the bucket width, so on smooth data it halves the rank-bound width. On data with ties it stops helping once each distinct value has its own bucket.
+Every figure in this table is a width in rank: the upper rank bound minus the lower one at p50, as a share of all values. None is an error in the value. Each level halves the bucket width, so on smooth data it halves the rank-bound width. On data with ties it stops helping once each distinct value has its own bucket.
 
-| Level | Relative error | `lognormal_0_1` | `normal_100_1` | `api_latency_ms` | `order_values` | `poisson_5` |
-| --- | --- | --- | --- | --- | --- | --- |
-| 1 | 15.9% | 12.6% | 100.0% | 10.6% | 9.09% | 32.2% |
-| 2 | 7.98% | 6.40% | 100.0% | 4.55% | 7.04% | 17.6% |
-| 3 | 4.00% | 3.21% | 100.0% | 2.46% | 7.04% | 17.6% |
-| 4 | 2.00% | 1.62% | 69.7% | 1.17% | 6.79% | 17.6% |
-| 5 | 1.00% | 0.81% | 62.9% | 0.60% | 6.79% | 17.6% |
-| 6 | 0.50% | 0.42% | 38.3% | 0.29% | 6.79% | 17.6% |
-| 7 | 0.25% | 0.21% | 19.3% | 0.15% | 6.79% | 17.6% |
-| 8 | 0.12% | 0.10% | 9.88% | 0.0754% | 6.79% | 17.6% |
-| 9 | 0.0625% | 0.0507% | 4.96% | 0.0402% | 6.79% | 17.6% |
-| 10 | 0.0312% | 0.0246% | 2.47% | 0.0188% | 5.02% | 17.6% |
-| 11 | 0.0156% | 0.012% | 1.24% | 0.0091% | 5.02% | 17.6% |
-| 12 | 0.00781% | 0.0058% | 0.62% | 0.0049% | 5.02% | 17.6% |
-| 13 | 0.00391% | 0.0027% | 0.31% | 0.003% | 5.02% | 17.6% |
-| 14 | 0.00195% | 0.0016% | 0.15% | 0.0015% | 5.02% | 17.6% |
-| 15 | 0.000977% | 0.0007% | 0.0778% | 0.0012% | 5.02% | 17.6% |
-| 16 | 0.000488% | 0.0002% | 0.0368% | 0.0007% | 5.02% | 17.6% |
+| Level | `lognormal_0_1` | `normal_100_1` | `api_latency_ms` | `order_values` | `poisson_5` |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 12.6% | 100.0% | 10.6% | 9.09% | 32.2% |
+| 2 | 6.40% | 100.0% | 4.55% | 7.04% | 17.6% |
+| 3 | 3.21% | 100.0% | 2.46% | 7.04% | 17.6% |
+| 4 | 1.62% | 69.7% | 1.17% | 6.79% | 17.6% |
+| 5 | 0.81% | 62.9% | 0.60% | 6.79% | 17.6% |
+| 6 | 0.42% | 38.3% | 0.29% | 6.79% | 17.6% |
+| 7 | 0.21% | 19.3% | 0.15% | 6.79% | 17.6% |
+| 8 | 0.10% | 9.88% | 0.0754% | 6.79% | 17.6% |
+| 9 | 0.0507% | 4.96% | 0.0402% | 6.79% | 17.6% |
+| 10 | 0.0246% | 2.47% | 0.0188% | 5.02% | 17.6% |
+| 11 | 0.012% | 1.24% | 0.0091% | 5.02% | 17.6% |
+| 12 | 0.0058% | 0.62% | 0.0049% | 5.02% | 17.6% |
+| 13 | 0.0027% | 0.31% | 0.003% | 5.02% | 17.6% |
+| 14 | 0.0016% | 0.15% | 0.0015% | 5.02% | 17.6% |
+| 15 | 0.0007% | 0.0778% | 0.0012% | 5.02% | 17.6% |
+| 16 | 0.0002% | 0.0368% | 0.0007% | 5.02% | 17.6% |
 
 ![The distribution of lognormal_0_1 (a smooth, wide dataset) with the level-5 bucket boundaries as ticks and, on the cumulative panel, the rank bounds of p1 to p99.9 as bars. Widths: p1 0.0528%, p10 0.35%, p50 0.80%, p90 0.35%, p99 0.0527%, p99.9 0.00662%.](figures/rank_bounds_lognormal_0_1.svg)
 
