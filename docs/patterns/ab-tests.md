@@ -36,12 +36,12 @@ FROM (SELECT id, pmod(id * 7919, 99991) / 99991D AS x FROM range(0, 60000)) AS r
 
 ## Table design and build query
 
-One row per arm per day. The three plain columns are the companions for a test on means.
+One row per arm per day, with the sketch at accuracy level 8 (about 0.125%), the level to start from when sketches will be compared with the Mann-Whitney test ([why level 5 is too coarse for it](#choose-level-8-or-finer-for-mann-whitney)). The three plain columns are the companions for a test on means.
 
 ```sql spark
 CREATE TABLE experiment_daily USING parquet AS
 SELECT arm, day_number,
-       euler_sketch_agg(spend) AS spend_sketch,
+       euler_sketch_agg(spend, 8) AS spend_sketch,
        count(*) AS users,
        sum(spend) AS spend_sum,
        sum(spend * spend) AS spend_sum_of_squares
@@ -76,14 +76,14 @@ FROM tests;
 
 ```text
 treatment_users | control_users | probability | probability_lower | probability_upper | mann_whitney_p_value | treatment_share_above_100 | control_share_above_100 | threshold_p_value
-30000 | 30000 | 0.504633 | 0.502346 | 0.50692 | 0.0493278 | 0.286667 | 0.282333 | 0.239471
+30000 | 30000 | 0.504636 | 0.50435 | 0.504922 | 0.049209 | 0.2894 | 0.285033 | 0.237212
 ```
 
 How to read the fields:
 
 - **`probability`** above 0.5 means treatment values tend to be larger. `probability_lower` and `probability_upper` are certain bounds on the share the raw values would give: pairs of values in the same bucket cannot be ordered, and the bounds show how far they could move it.
 - **`mann_whitney_p_value`** is a correct p-value for the tie-corrected test on the bucketed values. It is not a bound on the p-value the raw values would give.
-- **The threshold test's p-value** is exactly what the raw values would give for the same split. The split is at the top of the threshold's bucket, which is at most about 2α above the threshold asked for: about 2% at level 5.
+- **The threshold test's p-value** is exactly what the raw values would give for the same split. The split is at the top of the threshold's bucket, which is at most about 2α above the threshold asked for: about 0.25% at level 8, the level of this table.
 - **`p_value` is NULL** when the test cannot be computed: every value of both sketches is in one bucket, or on one side of the threshold. If either sketch is empty, the whole result is NULL.
 
 ## A test on means, from the companion columns
@@ -131,6 +131,10 @@ a_at_level_5 | b_at_level_5 | a_at_level_8 | b_at_level_8
 ```
 
 Choose a finer accuracy level when small differences between nearby values matter. A level is a whole number from 1 to 16 and is not the scaling factor m of the byte format.
+
+### Choose level 8 or finer for Mann-Whitney
+
+As a rule of thumb, start at level 8 for any sketch that will go into `euler_sketch_ab_mann_whitney`. Two things make level 5 too coarse for it. A difference smaller than a bucket, about 2% at level 5, is invisible to the test. And the certain bounds on the test's probability do not shrink as the sample grows, while the test's sampling noise does: at level 5 they are about as wide as the noise at 20,000 values per arm and about ten times wider at 2 million. Level 8 makes both eight times smaller, for a sketch about five to six times the size. The derivation and the benchmark's measurements are under [Mann-Whitney: what bucketing changes](../design/research-notes.md#mann-whitney-what-bucketing-changes).
 
 ## What to watch out for
 

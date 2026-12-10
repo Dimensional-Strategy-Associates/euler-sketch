@@ -107,7 +107,7 @@ To estimate a table: multiply the number of rows by the sketch size for data lik
 
 ## Compression
 
-Sketches are already bit-packed, so compressing one sketch by itself does not shrink it: in the benchmark, zstd made a single level-5 sketch of 10 million lognormal values 772 bytes instead of 762 ([size results](../../benchmarks/RESULTS.md#size)). Compression helps across a column, where neighbouring sketches share headers and similar counts.
+Sketches are already bit-packed, so compressing one sketch by itself does not shrink it: in the benchmark, zstd made a single level-5 sketch of 10 million lognormal values 772 bytes instead of 762 ([`lognormal_4_1` size file](../../benchmarks/results/size/lognormal_4_1.csv)). Compression helps across a column, where neighbouring sketches share headers and similar counts.
 
 Use zstd at its default level for Parquet files that hold sketches. That is the recommendation of the [specification's Parquet and Iceberg notes](../SPEC.md#engine-integration), which report the column-level saving measured on a table of sketches.
 

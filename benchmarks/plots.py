@@ -152,8 +152,10 @@ class DatasetFigure:
     CDF_H = 120
     BOTTOM = 40
 
-    def __init__(self, bg, title=None, subtitle=None, extra_height=0):
+    def __init__(self, bg, title=None, subtitle=None, extra_height=0, cdf_height=None):
         self.bg = bg
+        if cdf_height:
+            self.CDF_H = cdf_height
         self.height = self.TOP + self.DENSITY_H + self.GAP + self.CDF_H + self.BOTTOM + extra_height
         self.title = title or bg.name
         self.svg = Svg(self.WIDTH, self.height, self.title, "")
@@ -525,40 +527,67 @@ def line_chart(title, description, x_labels, series, y_label, log_y=False, width
     return svg.render()
 
 
-def scatter(title, description, points, x_label, y_label, log_x=False, log_y=True, width=760, height=340):
-    """A scatter of (x, y, label) points, one hue, with a few points labelled."""
-    left, right, top, bottom = 64, 24, 34, 44
+def rank_bounds_by_level(title, description, panels, quantiles=(("0.1", "p10", BLUE), ("0.5", "p50", ORANGE), ("0.999", "p99.9", AQUA))):
+    """Rank bounds against accuracy level, one column of panels per dataset.
+
+    `panels` is a list of (name, {(level, q): (rank_lower, rank_upper, actual_rank)}). In each
+    column the lower panel is the whole 0 to 100% rank scale and the upper strip magnifies the top
+    1%, where the bounds of a high quantile would otherwise be a hairline. A box is the certain
+    rank bounds of one quantile at one level, the dot inside it is the true rank of the value the
+    sketch returned, and the dashed line is the rank asked for. The quantiles sit side by side
+    within a level so their boxes never overlap.
+    """
+    pw, gap, left = 238, 44, 56
+    top, strip_h, main_top, main_h = 92, 130, 244, 320
+    width = left + len(panels) * pw + (len(panels) - 1) * gap + 20
+    height = main_top + main_h + 56
     svg = Svg(width, height, title, description)
-    svg.text(left, 16, title, size=13, fill=TEXT, weight="bold")
-    pts = [(x, y, l) for x, y, l in points if (x > 0 or not log_x) and (y > 0 or not log_y)]
-    def scale(vals, log, a, b, flip):
-        lo, hi = min(vals), max(vals)
-        if log:
-            lo_e, hi_e = math.floor(math.log10(lo)), math.ceil(math.log10(hi))
-            fn = lambda v: (math.log10(v) - lo_e) / max(hi_e - lo_e, 1)
-            ticks = [10.0 ** e for e in range(lo_e, hi_e + 1)]
-        else:
-            hi = hi * 1.05
-            fn = lambda v: v / hi
-            ticks = [hi * k / 4 for k in range(5)]
-        return (lambda v: (b - fn(v) * (b - a)) if flip else (a + fn(v) * (b - a))), ticks
-    tx, xticks = scale([p[0] for p in pts], log_x, left, width - right, False)
-    ty, yticks = scale([p[1] for p in pts], log_y, top, height - bottom, True)
-    for t in xticks:
-        svg.line(tx(t), top, tx(t), height - bottom, GRID)
-        svg.text(tx(t), height - bottom + 14, short(t), anchor="middle")
-    for t in yticks:
-        svg.line(left, ty(t), width - right, ty(t), GRID)
-        svg.text(left - 6, ty(t) + 4, pct(t) if t < 1.0001 else short(t), anchor="end")
-    for x, y, label in pts:
-        svg.circle(tx(x), ty(y), 4, BLUE)
-    placed = []
-    for x, y, label in sorted(pts, key=lambda p: -p[1]):
-        if label and all(abs(ty(y) - py) > 11 or abs(tx(x) - px) > 110 for px, py in placed):
-            anchor = "start" if tx(x) < width - 170 else "end"
-            svg.text(tx(x) + (7 if anchor == "start" else -7), ty(y) + 3.5, label, size=9.5, fill=TEXT, anchor=anchor)
-            placed.append((tx(x), ty(y)))
-    svg.text(left + (width - left - right) / 2, height - 8, x_label, anchor="middle")
-    svg.text(12, top + (height - top - bottom) / 2, y_label, anchor="middle")
-    svg.parts[-1] = svg.parts[-1].replace("<text ", '<text transform="rotate(-90 12 %s)" ' % f(top + (height - top - bottom) / 2))
+    svg.text(16, 22, title, size=13, fill=TEXT, weight="600")
+    lx = 16
+    for q, label, color in quantiles:
+        svg.parts.append('<rect x="%s" y="34" width="12" height="12" fill="%s" fill-opacity="0.28" stroke="%s"/>' % (f(lx), color, color))
+        svg.text(lx + 18, 45, "%s: certain rank bounds" % label, size=11, fill=TEXT)
+        lx += 170
+    svg.circle(lx + 4, 40, 3, MUTED)
+    svg.text(lx + 12, 45, "dot: true rank of the returned value", size=11, fill=TEXT)
+    lx += 230
+    svg.line(lx, 40, lx + 24, 40, stroke=MUTED, dash="4 3")
+    svg.text(lx + 30, 45, "dashed: the rank asked for", size=11, fill=TEXT)
+    svg.text(16, 66, "upper strip: the top 1% of ranks, magnified", size=10.5)
+    offsets = [(i - (len(quantiles) - 1) / 2.0) * 0.26 for i in range(len(quantiles))]
+
+    def panel(x0, y0, h, lo, hi, data, which, ticks, fmt, name=None, x_labels=False):
+        x = lambda level, off: x0 + (level - 0.5 + off) * pw / 16.0
+        y = lambda v: y0 + h - (min(max(v, lo), hi) - lo) / (hi - lo) * h
+        svg.parts.append('<rect x="%s" y="%s" width="%s" height="%s" fill="%s" stroke="%s"/>' % (f(x0), f(y0), f(pw), f(h), SURFACE, GRID))
+        for t in ticks:
+            svg.line(x0, y(t), x0 + pw, y(t))
+            svg.text(x0 - 6, y(t) + 4, fmt % (t * 100), anchor="end")
+        box_w = pw / 16.0 * 0.22
+        for i in which:
+            q, _, color = quantiles[i]
+            if lo <= float(q) <= hi:
+                svg.line(x0, y(float(q)), x0 + pw, y(float(q)), stroke=color, dash="4 3")
+            for level in range(1, 17):
+                if (level, q) not in data:
+                    continue
+                a, b_, dot = data[(level, q)]
+                if b_ < lo or a > hi:
+                    continue
+                ya, yb = y(b_), y(a)
+                hh = max(yb - ya, 1.5)
+                svg.parts.append('<rect x="%s" y="%s" width="%s" height="%s" fill="%s" fill-opacity="0.28" stroke="%s"/>' % (f(x(level, offsets[i]) - box_w / 2), f(ya - (hh - (yb - ya)) / 2), f(box_w), f(hh), color, color))
+                if lo <= dot <= hi:
+                    svg.parts.append('<circle cx="%s" cy="%s" r="2.6" fill="%s" stroke="%s" stroke-width="0.8"/>' % (f(x(level, offsets[i])), f(y(dot)), color, SURFACE))
+        if x_labels:
+            for level in range(1, 17):
+                svg.text(x(level, 0), y0 + h + 15, str(level), anchor="middle")
+        if name:
+            svg.text(x0, y0 - 8, name, size=12, fill=TEXT, weight="600")
+
+    for k, (name, data) in enumerate(panels):
+        x0 = left + k * (pw + gap)
+        panel(x0, top, strip_h, 0.99, 1.0, data, [len(quantiles) - 1], [0.99, 0.995, 0.999, 1.0], "%.4g%%", name=name)
+        panel(x0, main_top, main_h, 0.0, 1.0, data, range(len(quantiles)), [0, 0.1, 0.25, 0.5, 0.75, 0.9, 1.0], "%g%%", x_labels=True)
+    svg.text(width / 2.0, height - 14, "accuracy level", anchor="middle")
     return svg.render()

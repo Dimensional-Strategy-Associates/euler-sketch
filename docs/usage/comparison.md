@@ -8,7 +8,7 @@ EulerSketch bounds the error of the **value** a quantile query returns, and its 
 
 - **Up:** [Usage guide](../USAGE.md)
 - **Related:** [When to use something else](../USAGE.md#when-to-use-something-else) · [Replacing approx_percentile](../patterns/replacing-approx-percentile.md) · [SLO compliance from count bounds](../patterns/slo-compliance.md)
-- **Deeper:** [Value error of KLL and t-digest at equal size (benchmark)](../../benchmarks/RESULTS.md#value-error-of-kll-and-t-digest-at-equal-size) · [Size results (benchmark)](../../benchmarks/RESULTS.md#size) · [Prior art (design)](../design/prior-art.md)
+- **Deeper:** [Comparison with KLL and t-digest (benchmark)](../../benchmarks/RESULTS.md#comparison-with-kll-and-t-digest) · [Size results (benchmark)](../../benchmarks/RESULTS.md#size) · [Prior art (design)](../design/prior-art.md)
 
 ## Rank error and value error
 
@@ -23,17 +23,19 @@ The reverse also holds. EulerSketch does not bound rank error. For "what share o
 
 ## What the benchmark measured
 
-On the benchmark's synthetic API-latency dataset (cache hits and misses, a slow tail, retries and timeout spikes), at 1 million values, each sketch was set to the largest size that is at most an EulerSketch's at level 5, and the relative error of the returned value was measured at each quantile. KLL's smallest setting is still larger than the EulerSketch. KLL is randomized, so its figures are medians over five runs.
+On the benchmark's synthetic API-latency dataset (cache hits and misses, a slow tail, retries and timeout spikes), at 1 million values, each sketch was set to the largest size that is at most an EulerSketch's at level 5, and the relative error of the returned value was measured at each quantile. KLL's smallest setting is still larger than the EulerSketch. KLL is randomized, so its figures are medians over five runs and change from one benchmark run to the next.
 
 | Quantile | EulerSketch, level 5 (752 bytes) | KLL, k = 8 (1,124 bytes) | t-digest, compression 137 (750 bytes) |
 | --- | --- | --- | --- |
-| p50 | 0.87% | 1.7% | 3.5% |
-| p99 | 0.35% | 79.9% | 18.7% |
+| p50 | 0.87% | 6.9% | 3.5% |
+| p99 | 0.35% | 66.7% | 18.7% |
 | p99.9 | 0.1% | 96.7% | 0% |
 
-At each library's default setting on the same data (KLL at k = 200 in 5,000 bytes, t-digest at compression 100 in 598 bytes), the error at p99 was 90.1% for KLL and 48.7% for t-digest, against 0.35% for EulerSketch in 752 bytes. The p99 of this dataset lies between its timeout spikes at 1,000 and 5,000 ms, where a small step in rank is a large step in value.
+At each library's default setting on the same data (KLL at k = 200 in 5,000 bytes, t-digest at compression 100 in 598 bytes), the error at p99 was 41.5% for KLL and 48.7% for t-digest, against 0.35% for EulerSketch in 752 bytes. The p99 of this dataset lies between its timeout spikes at 1,000 and 5,000 ms, where a small step in rank is a large step in value.
 
-The full tables, with each sketch's rank error beside its value error so the comparison is fair in both directions, and with other datasets and sizes, are under [value error of KLL and t-digest at equal size](../../benchmarks/RESULTS.md#value-error-of-kll-and-t-digest-at-equal-size). Rank-error sketches do better on rank, as they are built to.
+The full tables, with each sketch's rank error beside its value error so the comparison is fair in both directions, and with other datasets and sizes, are under [comparison with KLL and t-digest](../../benchmarks/RESULTS.md#comparison-with-kll-and-t-digest). Rank-error sketches do better on rank, as they are built to.
+
+The benchmark also asks the question the other way round: how large must each library's sketch be to match an EulerSketch's value accuracy at p50, p99 and p99.9? Over the fifteen datasets at 1 million and 10 million values, t-digest matched level 5 at a median 1.7 times the EulerSketch's size, and was smaller in 5 of the 30 cases. KLL matched it in 23 cases, at a median 518 times the size, and not at all in 7. Those settings were found by measuring against the exact answers; neither library promises the same accuracy on other data ([at equal accuracy](../../benchmarks/RESULTS.md#at-equal-accuracy)).
 
 ## The alternatives
 
@@ -46,7 +48,11 @@ Spark's `percentile`, and `percentile_cont` and `percentile_disc` in Spark, Trin
 
 ### Spark `approx_percentile` and `percentile_approx`
 
-Spark's documentation describes the result as "the smallest value in the ordered col values ... such that no more than percentage of col values is less than the value or equal to that value", with an `accuracy` parameter where "1.0/accuracy is the relative error of the approximation" and a default of 10000 ([Spark 3.5 `approx_percentile`](https://spark.apache.org/docs/3.5.0/api/python/reference/pyspark.sql/api/pyspark.sql.functions.approx_percentile.html)). The error is in rank: Spark's `approxQuantile`, which documents the same Greenwald-Khanna method, states the bound as "floor((p - err) * N) <= rank(x) <= ceil((p + err) * N)" ([Spark 3.5 `approxQuantile`](https://spark.apache.org/docs/3.5.0/api/python/reference/pyspark.sql/api/pyspark.sql.DataFrame.approxQuantile.html)).
+Spark's documentation describes the result as "the smallest value in the ordered col values ... such that no more than percentage of col values is less than the value or equal to that value", with an `accuracy` parameter where "1.0/accuracy is the relative error of the approximation" and a default of 10000 ([Spark 3.5 `approx_percentile`](https://spark.apache.org/docs/3.5.0/api/python/reference/pyspark.sql/api/pyspark.sql.functions.approx_percentile.html)). The error is in rank: Spark's `approxQuantile`, which documents the same Greenwald-Khanna method, states the bound on the rank of the returned value x, for a probability p, an error err and N rows ([Spark 3.5 `approxQuantile`](https://spark.apache.org/docs/3.5.0/api/python/reference/pyspark.sql/api/pyspark.sql.DataFrame.approxQuantile.html)):
+
+```math
+\lfloor (p - \mathrm{err}) \cdot N \rfloor \;\le\; \mathrm{rank}(x) \;\le\; \lceil (p + \mathrm{err}) \cdot N \rceil
+```
 
 - **Use it when** a rank error is what you want and the result is used once.
 - **What it lacks:** it returns a value, not a sketch, so nothing can be stored and merged later.
@@ -82,7 +88,7 @@ t-digest is usually very accurate at the extreme quantiles and has no proven err
 
 DDSketch, from Datadog, is the origin of the bucket mapping EulerSketch uses, and it makes the same promise: a relative error on the value, with exact merges ([Masson, Rim and Lee, DDSketch, PVLDB 2019](https://arxiv.org/abs/1908.10693)). EulerSketch is a different encoding and a wider set of rules around the same idea. It differs in three ways:
 
-- **Size.** In the benchmark, at 1% accuracy and 10 million values over five smooth distributions, an EulerSketch averaged 691 bytes, against 5,159 for DDSketch's protobuf encoding and 1,334 for its compact encoding, both written by Datadog's Java library ([size results](../../benchmarks/RESULTS.md#size)).
+- **Size.** In the benchmark, at 1% accuracy and 10 million values, averaged over 54 datasets, an EulerSketch took 721 bytes, against 1,358 for DDSketch's compact encoding, the smaller of its two, written by Datadog's Java library ([size results](../../benchmarks/RESULTS.md#size)).
 - **One byte format across engines.** The format, the logarithm and the number conversion are specified to the bit, and every implementation passes one conformance suite, so equal data gives equal bytes in Spark, Trino, PostgreSQL, Java, Rust and Python.
 - **An accuracy ladder.** Sixteen levels whose sketches all merge with each other.
 
@@ -93,13 +99,13 @@ DDSketch has things EulerSketch leaves out: collapsing stores that bound memory,
 From the same stored sketch, in SQL in every supported engine:
 
 - **Certain bounds on ranks and counts.** `euler_sketch_rank_bounds` and `euler_sketch_count_between_bounds` return bounds that always contain the truth. Rank-error sketches estimate a rank with an error bound that holds with a stated probability. We haven't found another quantile sketch in these engines that returns bounds that are certain.
-- **Sum and mean with bounds** that always contain the true value.
+- **Approximate sum and mean, with bounds** that always contain the true value.
 - **Subtraction,** the inverse of a merge, for rolling windows.
 - **Two-sample tests.** A Mann-Whitney test and a threshold test on two stored sketches. ClickHouse has `mannWhitneyUTest` as an aggregate over raw rows ([ClickHouse mannWhitneyUTest](https://clickhouse.com/docs/sql-reference/aggregate-functions/reference/mannwhitneyutest)). We haven't found a system that runs two-sample tests on stored sketches.
 
 ## Summary table
 
-Sizes are from the benchmark at 1 million values, for each library's default setting and for EulerSketch at level 5, over the fifteen datasets of the comparison; DDSketch was measured on five smooth distributions ([value error of KLL and t-digest](../../benchmarks/RESULTS.md#value-error-of-kll-and-t-digest-at-equal-size), [size results](../../benchmarks/RESULTS.md#size)). "n/a" means the tool does not produce a stored summary.
+Sizes are from the benchmark at 1 million values, for each library's default setting and for EulerSketch at level 5, over the fifteen datasets of the comparison; DDSketch is at the same 1% accuracy, in its compact encoding ([comparison with KLL and t-digest](../../benchmarks/RESULTS.md#comparison-with-kll-and-t-digest), [result files](../../benchmarks/results/rank_comparison)). "n/a" means the tool does not produce a stored summary.
 
 | Tool | What is guaranteed | Can be stored and merged | Same bytes across engines | Typical size |
 | --- | --- | --- | --- | --- |
@@ -109,5 +115,5 @@ Sizes are from the benchmark at 1 million values, for each library's default set
 | Trino `tdigest`, t-digest | No bound | Yes. Results depend on merge order | No, each system's own format | 582 to 606 bytes |
 | DataSketches KLL | Rank error, about 1.65% at the default K | Yes | Where the DataSketches library is used: Spark 4.1 and later, not Trino | 5,000 bytes |
 | DataSketches REQ | Error relative to the rank | Yes | Where the DataSketches library is used | Not measured |
-| DDSketch | Relative error on the value | Yes | Among Datadog's own libraries | 4,153 bytes as protobuf, 1,012 compact, on the five smooth ones |
-| EulerSketch | Relative error on the value, about 1% at level 5 | Yes, exactly, in any order | Yes: Spark, Trino, PostgreSQL, Java, Rust, Python | 147 to 1,823 bytes (490 on the five smooth ones) |
+| DDSketch | Relative error on the value | Yes | Among Datadog's own libraries | 236 to 3,506 bytes |
+| EulerSketch | Relative error on the value, about 1% at level 5 | Yes, exactly, in any order | Yes: Spark, Trino, PostgreSQL, Java, Rust, Python | 147 to 1,823 bytes |

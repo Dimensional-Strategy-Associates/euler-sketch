@@ -14,9 +14,7 @@ Why EulerSketch works the way it does: its goals, each significant decision with
 
 ## Vision
 
-> **Draft for John Souza's review.** This section is written in his voice from principles he has stated or that the specification states. He has not yet reviewed the wording.
-
-I built EulerSketch because the number people read off a percentile dashboard is a value, and the guarantee should be on that value. "The p99 is 2,000 ms, within 1%" is a statement I can act on. "The value at some rank within 1% of the 99th" is not, when the tail is long.
+I built EulerSketch because the number people read off a dashboard with an approximate percentile is a value. Most people see that value and think of the approximation error in terms of that value; not its rank. "The p99 is 2,000 ms, within 1%" is a statement I can act on. "The value at some rank within 1% of the 99th" is not - especially when the tail is long.
 
 The idea is not mine. DDSketch showed that log-spaced buckets give a relative error on the value with exact merges. What was missing was a common format: one compact set of bytes that every engine and every language reads and writes identically, so that a summary built in one system is useful in the next.
 
@@ -24,7 +22,7 @@ I chose constraints that fit real workloads over mathematical generality. The ca
 
 Equal data should give equal bytes, in every engine and in every merge order. That rule decides many small questions, from the logarithm to how a decimal becomes a double.
 
-The sketch does only what it can guarantee. What it cannot guarantee, such as an exact sum, a standard deviation or a test on means, belongs in plain columns beside it.
+My focus for this sketch is to do well what it can clearly guarantee. What it cannot guarantee (such as a tight limit on rank error) should be avoided. This is why we do not include methods to test on means but we do include methods to perform Mann-Whitney tests. Testing on means is far easier to do on a dataset by aggregating two additional columns that can live next to an EulerSketch rather than inside it (sum and sum of squares of the metric).
 
 ## Goals and non-goals
 
@@ -78,7 +76,7 @@ Each entry has the same shape: the decision, the problem, the evidence, the alte
 
 - **Decision:** counts are unsigned whole numbers, bit-packed in blocks of 16 with one width byte per block.
 - **Problem:** DDSketch's encodings store counts as doubles or varints, which dominates the size of a small sketch.
-- **Evidence:** benchmark: at level 5 and 10 million values over five smooth distributions, a sketch averaged 691 bytes, against 5,159 for DDSketch's protobuf encoding and 1,334 for its compact encoding ([size results](../benchmarks/RESULTS.md#size)). Design benchmark: plain varints took 1,050 bytes where bit-packing took 704, and blocks of 8, 32, 64, 128 and 256 were all larger than blocks of 16.
+- **Evidence:** benchmark: at level 5 and 10 million values, averaged over 54 datasets, a sketch took 721 bytes, against 1,358 for DDSketch's compact encoding, the smaller of its two ([size results](../benchmarks/RESULTS.md#size)). Design benchmark: plain varints took 1,050 bytes where bit-packing took 704, and blocks of 8, 32, 64, 128 and 256 were all larger than blocks of 16.
 - **Alternatives:** doubles (8 bytes per bucket), varints, other block sizes.
 - **Status:** decided.
 

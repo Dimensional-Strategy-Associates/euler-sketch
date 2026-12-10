@@ -22,7 +22,6 @@ import plots
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 RESULTS = os.path.join(HERE, "results")
-SMOOTH5 = ["normal_100_15", "uniform_0_1000", "exponential_100", "lognormal_4_1", "pareto_15"]
 QS = [("0.01", "p1"), ("0.1", "p10"), ("0.5", "p50"), ("0.9", "p90"), ("0.99", "p99"), ("0.999", "p99.9")]
 PER_DATASET = [("compare", "size"), ("quantiles", "quantiles"), ("sums", "sums"), ("rank", "rank_comparison")]
 SINGLE = ["tests_rejection_rates.csv", "tests_error.csv", "stddev.csv", "speed_rust.csv", "levels.csv", "versions.csv"]
@@ -272,11 +271,14 @@ def dataset_page(out):
 # RESULTS.md and the result figures
 
 
-def profile(t):
-    return [g(num(t["sd_ln_abs"]), 3), g(num(t["log10_dynamic_range"]), 3), p(num(t["tie_share"]))]
+def times(x):
+    """A ratio: one decimal below 10, a whole number with separators above."""
+    return ("%.1f×" % x) if x < 9.95 else (b(int(round(x))) + "×")
 
 
-PROFILE_HEADER = ["Std dev of ln\\|x\\|", "Decades", "Tied"]
+def sg(x):
+    """A signed number with a real minus sign."""
+    return ("%+.2f" % x).replace("-", "−")
 
 
 def results_page(out):
@@ -309,7 +311,7 @@ def results_page(out):
     md.append("**Applies to:** EulerSketch %s at commit `%s`, run on %s.\n" % (env["eulersketch_version"], env["eulersketch_commit"][:12], env["run_date"]))
     md.append("- **Up:** [Benchmark overview](README.md)\n- **Related:** [Benchmark datasets](DATASETS.md), [Usage guide](../docs/USAGE.md)\n- **Deeper:** [Result files](results), [Design decisions and their evidence](../docs/DESIGN.md), [Specification](../docs/SPEC.md)\n")
     md.append("## Contents\n")
-    md.append("- [The short version](#the-short-version)\n- [Environment](#environment)\n- [Size](#size)\n- [Accuracy of quantiles](#accuracy-of-quantiles)\n- [Rank error and rank-bound width](#rank-error-and-rank-bound-width)\n- [Sum and mean](#sum-and-mean)\n- [Value error of KLL and t-digest at equal size](#value-error-of-kll-and-t-digest-at-equal-size)\n- [Two-sample tests](#two-sample-tests)\n- [Standard deviation from buckets](#standard-deviation-from-buckets)\n- [Speed](#speed)\n")
+    md.append("- [The short version](#the-short-version)\n- [Environment](#environment)\n- [Size](#size)\n- [Accuracy of quantiles](#accuracy-of-quantiles)\n- [Rank error and rank-bound width](#rank-error-and-rank-bound-width)\n- [Sum and mean](#sum-and-mean)\n- [Comparison with KLL and t-digest](#comparison-with-kll-and-t-digest)\n- [Two-sample tests](#two-sample-tests)\n- [Standard deviation from buckets](#standard-deviation-from-buckets)\n- [Speed](#speed)\n")
     short_at = len(md)
     md.append("")
 
@@ -330,53 +332,67 @@ def results_page(out):
 
     # ---- Size ----
     md.append("## Size\n")
-    md.append("A sketch's size depends on the range of its values and on its accuracy level, and only slowly on how many values it holds. Sizes are in bytes for one sketch. \"zstd\" compresses one sketch by itself at zstd's default level; Parquet compresses whole pages of sketches, which usually does better.\n")
-    md.append("### The five smooth distributions of the original format benchmark, at level 5 (about 1%)\n")
-    md.append("Mean over `normal_100_15`, `uniform_0_1000`, `exponential_100`, `lognormal_4_1` and `pareto_15`. DDSketch is built at the same relative accuracy.\n")
+    md.append("A sketch's size depends on the range of its values and on its accuracy level, and only slowly on how many values it holds. Sizes are in bytes for one sketch, as encoded, before any compression.\n\nEvery size is set beside DDSketch's, built at the same relative accuracy on the same values, because DDSketch is the closest algorithm to EulerSketch: the same kind of buckets and the same guarantee on the value, so for one dataset and one accuracy the two hold nearly the same counts and differ only in how they are encoded. The comparison is with DDSketch's compact encoding, the smaller of its two. Its protobuf encoding is larger; those sizes, and both formats after zstd, are columns in [`results/size/`](results/size).\n\nThe first two tables average over the same datasets on both sides and in every row: the datasets of the catalog that run to 100M values and that DDSketch accepted. That leaves out `single_value`, the stress case `full_double_range`, which stops at 1M values, and `largest_doubles`, which DDSketch rejects; all three are in the by-dataset table. Dataset names link to the [dataset catalog](DATASETS.md).\n")
+
+    def link(d):
+        return "[`%s`](DATASETS.md#%s)" % (d, d)
+
+    def both(n, level):
+        """(EulerSketch bytes, DDSketch compact bytes, dataset) for every dataset measured by both."""
+        out = []
+        for d in names:
+            if max(truth[d]) != 10 ** 8:
+                continue  # the two datasets that stop below 100M are in the by-dataset table
+            r = srow(d, n, level)
+            if r and num(r["ddsketch_compact_bytes"]):
+                out.append((float(r["eulersketch_bytes"]), float(r["ddsketch_compact_bytes"]), d))
+        return out
+
+    def size_cells(rs):
+        e = sum(x[0] for x in rs) / len(rs)
+        c = sum(x[1] for x in rs) / len(rs)
+        big = max(rs)
+        return e, c, [b(e), b(big[0]), b(c), b(max(x[1] for x in rs)), link(big[2]), "%.1f×" % (c / e), len(rs)]
+
+    size_header = ["EulerSketch, average", "EulerSketch, largest", "DDSketch compact, average", "DDSketch compact, largest", "Largest EulerSketch is", "Average DDSketch ÷ EulerSketch", "Datasets"]
+    md.append("### By number of values, at level 5 (about 1%)\n")
     sizes_all = [10, 100, 1000, 10 ** 4, 10 ** 5, 10 ** 6, 10 ** 7, 10 ** 8]
-    have5 = [n for n in SMOOTH5 if n in size]
-    rows, series = [], {"e": [], "c": [], "pb": []}
+    rows, series = [], {"e": [], "c": []}
     for n in sizes_all:
-        rs = [srow(d, n, 5) for d in have5]
-        if not rs or any(r is None for r in rs):
+        rs = both(n, 5)
+        if not rs:
             continue
-        mean = lambda col: sum(float(r[col]) for r in rs) / len(rs)
-        e, ez, pb, pbz, c, cz = (mean(k) for k in ("eulersketch_bytes", "eulersketch_zstd_bytes", "ddsketch_protobuf_bytes", "ddsketch_protobuf_zstd_bytes", "ddsketch_compact_bytes", "ddsketch_compact_zstd_bytes"))
-        rows.append([n_label(n), b(e), b(ez), b(pb), b(pbz), b(c), b(cz), "%.1f×" % (pb / e), "%.1f×" % (c / e)])
-        series["e"].append(e); series["c"].append(c); series["pb"].append(pb)
-        if n == 10 ** 7:
-            headline.update(smooth5_10m_euler=e, smooth5_10m_proto=pb, smooth5_10m_compact=c, smooth5_10m_euler_zstd=ez)
-    md.append(table(["Values", "EulerSketch", "EulerSketch + zstd", "DDSketch protobuf", "protobuf + zstd", "DDSketch compact", "compact + zstd", "protobuf ÷ EulerSketch", "compact ÷ EulerSketch"], rows))
+        e, c, cells = size_cells(rs)
+        rows.append([n_label(n)] + cells)
+        series["e"].append(e); series["c"].append(c)
+    md.append(table(["Values"] + size_header, rows))
     if rows:
         labels = [r[0] for r in rows]
         with open(os.path.join(fig_dir, "size_by_count.svg"), "w") as fh:
-            fh.write(plots.line_chart("Bytes per sketch by number of values, level 5 (about 1%)", "Mean encoded bytes over five smooth distributions at each size. " + "; ".join("%s values: EulerSketch %s, DDSketch compact %s, DDSketch protobuf %s" % (l, b(e), b(c), b(pb)) for l, e, c, pb in zip(labels, series["e"], series["c"], series["pb"])) + ".", labels, [("EulerSketch", plots.BLUE, series["e"]), ("DDSketch compact", plots.ORANGE, series["c"]), ("DDSketch protobuf", plots.AQUA, series["pb"])], "bytes (log scale)", log_y=True))
-        md.append("![Line chart of mean bytes per sketch against the number of values, on a log scale, for EulerSketch, DDSketch compact and DDSketch protobuf. EulerSketch is the smallest at every size; the table above holds every number.](figures/size_by_count.svg)\n")
+            fh.write(plots.line_chart("Bytes per sketch by number of values, level 5 (about 1%)", "Mean encoded bytes over the catalog at each size. " + "; ".join("%s values: EulerSketch %s, DDSketch compact %s" % (l, b(e), b(c)) for l, e, c in zip(labels, series["e"], series["c"])) + ".", labels, [("EulerSketch", plots.BLUE, series["e"]), ("DDSketch compact", plots.ORANGE, series["c"])], "bytes (log scale)", log_y=True))
+        md.append("![Line chart of mean bytes per sketch against the number of values, on a log scale, for EulerSketch and DDSketch compact. EulerSketch is the smaller at every size; the table above holds every number.](figures/size_by_count.svg)\n")
 
     md.append("### By accuracy level, at 10M values\n")
-    md.append("\"Five smooth\" is the mean over the same five distributions. \"Catalog median\" and \"largest\" are over every dataset in the catalog that has 10M values.\n")
-    rows, se, sc, sp = [], [], [], []
+    md.append("Each level halves the relative error and roughly doubles the number of buckets.\n")
+    rows, se, sc = [], [], []
     for level in range(1, 17):
-        rs = [srow(d, 10 ** 7, level) for d in have5]
-        if not rs or any(r is None for r in rs):
+        rs = both(10 ** 7, level)
+        if not rs:
             continue
-        e = sum(float(r["eulersketch_bytes"]) for r in rs) / len(rs)
-        ez = sum(float(r["eulersketch_zstd_bytes"]) for r in rs) / len(rs)
-        c = sum(float(r["ddsketch_compact_bytes"]) for r in rs) / len(rs)
-        pb = sum(float(r["ddsketch_protobuf_bytes"]) for r in rs) / len(rs)
-        every = [(float(r["eulersketch_bytes"]), d) for d in names for r in [srow(d, 10 ** 7, level)] if r]
-        biggest = max(every)
-        rows.append([level, p(levels[level]), b(e), b(ez), b(c), b(pb), b(median([x[0] for x in every])), "%s (`%s`)" % (b(biggest[0]), biggest[1])])
-        se.append(e); sc.append(c); sp.append(pb)
-        headline["smooth5_10m_level_%d" % level] = e
-    md.append(table(["Level", "Relative error", "EulerSketch, five smooth", "+ zstd", "DDSketch compact", "DDSketch protobuf", "EulerSketch, catalog median", "EulerSketch, largest"], rows))
+        e, c, cells = size_cells(rs)
+        rows.append([level, p(levels[level])] + cells)
+        se.append(e); sc.append(c)
+        headline["catalog_10m_level_%d" % level] = e
+        if level == 5:
+            headline.update(catalog_10m_euler=e, catalog_10m_compact=c, catalog_10m_datasets=len(rs))
+    md.append(table(["Level", "Relative error"] + size_header, rows))
     if rows:
         with open(os.path.join(fig_dir, "size_by_level.svg"), "w") as fh:
-            fh.write(plots.line_chart("Bytes per sketch by accuracy level, 10M values", "Mean encoded bytes over five smooth distributions at 10M values for each accuracy level from 1 to 16, on a log scale. Each level roughly doubles the size.", [str(r[0]) for r in rows], [("EulerSketch", plots.BLUE, se), ("DDSketch compact", plots.ORANGE, sc), ("DDSketch protobuf", plots.AQUA, sp)], "bytes (log scale)", log_y=True))
-        md.append("![Line chart of mean bytes per sketch against accuracy level 1 to 16 at 10M values, on a log scale, for EulerSketch, DDSketch compact and DDSketch protobuf. Each level roughly doubles the size; the table above holds every number.](figures/size_by_level.svg)\n")
+            fh.write(plots.line_chart("Bytes per sketch by accuracy level, 10M values", "Mean encoded bytes over the catalog at 10M values for each accuracy level from 1 to 16, on a log scale. Each level roughly doubles the size.", [str(r[0]) for r in rows], [("EulerSketch", plots.BLUE, se), ("DDSketch compact", plots.ORANGE, sc)], "bytes (log scale)", log_y=True))
+        md.append("![Line chart of mean bytes per sketch against accuracy level 1 to 16 at 10M values, on a log scale, for EulerSketch and DDSketch compact. Each level roughly doubles the size; the table above holds every number.](figures/size_by_level.svg)\n")
 
     md.append("### By dataset, at level 5 (about 1%) and each dataset's largest size\n")
-    md.append("Sorted by EulerSketch size. The profile columns describe the dataset: the standard deviation of ln|x| over nonzero values, the decades between the smallest and largest nonzero magnitude, and the share of values that are repeated.\n")
+    md.append("Sorted by EulerSketch size. Each name links to the dataset's description, exact statistics and figure.\n")
     rows = []
     for d in names:
         n = max(truth[d])
@@ -384,11 +400,10 @@ def results_page(out):
         if not r:
             continue
         e = float(r["eulersketch_bytes"])
-        pb = num(r["ddsketch_protobuf_bytes"])
         c = num(r["ddsketch_compact_bytes"])
-        rows.append((e, ["`%s`" % d, n_label(n)] + profile(truth[d][n]) + [b(e), b(float(r["eulersketch_zstd_bytes"])), b(pb) if pb else "rejected", b(c) if c else "rejected", "%.1f×" % (pb / e) if pb else "", "%.1f×" % (c / e) if c else ""]))
+        rows.append((e, [link(d), n_label(n), b(e), b(c) if c else "rejected", "%.1f×" % (c / e) if c else ""]))
     rows.sort(key=lambda x: x[0])
-    md.append(table(["Dataset", "Values"] + PROFILE_HEADER + ["EulerSketch", "+ zstd", "DDSketch protobuf", "DDSketch compact", "protobuf ÷ EulerSketch", "compact ÷ EulerSketch"], [r[1] for r in rows]))
+    md.append(table(["Dataset", "Values", "EulerSketch", "DDSketch compact", "DDSketch ÷ EulerSketch"], [r[1] for r in rows]))
     md.append("\"Rejected\" means the DDSketch library refused a value outside the range its mapping can index. Every size, level and dataset is in [`results/size/`](results/size).\n")
 
     # ---- Accuracy ----
@@ -419,50 +434,55 @@ def results_page(out):
 
     # ---- Rank ----
     md.append("## Rank error and rank-bound width\n")
-    md.append("EulerSketch guarantees the value it returns, not the rank. Two things were measured for the rank, side by side:\n\n- **Actual rank error:** the true rank of the returned value in the raw data (the share of values at or below it) minus the q asked for.\n- **Rank-bound width:** the gap between the lower and upper rank bounds that `quantile_with_bounds` reports. The bounds are certain. Their width is the share of all values in the selected bucket.\n\nBoth depend on the data. The table is for level 5 (about 1%) at each dataset's largest size, sorted by the standard deviation of ln|x|.\n")
-    rows, points = [], []
-    stat = {}
-    for d in names:
+    md.append("EulerSketch guarantees the value it returns, not the rank. Two things were measured for the rank, side by side:\n\n- **Actual rank error:** the true rank of the returned value in the raw data (the share of values at or below it) minus the q asked for.\n- **Rank-bound width:** the gap between the lower and upper rank bounds that `quantile_with_bounds` reports. The bounds are certain. Their width is the share of all values in the selected bucket.\n\nBoth depend on the data and on the accuracy level.\n")
+    md.append("### Rank bounds by accuracy level\n")
+    fig_sets = [d for d in ("one_bucket_spread", "normal_100_1", "bimodal_latency_ms", "poisson_5") if d in quant]
+    panels = []
+    for d in fig_sets:
         n = max(truth[d])
-        q = qrows(d, n, 5)
-        if not q:
-            continue
-        t = truth[d][n]
-        sd_ln = num(t["sd_ln_abs"])
-        w = {l: float(q[k]["rank_bound_width"]) for k, l in QS}
-        e = {l: abs(float(q[k]["rank_err"])) for k, l in QS}
-        stat[d] = dict(sd_ln=sd_ln, decades=num(t["log10_dynamic_range"]), tie=num(t["tie_share"]), sd=num(t["sd"]), cv=(num(t["sd"]) / abs(num(t["mean"])) if num(t["sd"]) is not None and num(t["mean"]) else None), w=w, e=e)
-        rows.append((sd_ln if sd_ln is not None else -1, ["`%s`" % d] + profile(t) + [p(w["p50"]), p(w["p90"]), p(w["p99"]), p(w["p99.9"]), p(e["p50"]), p(e["p99"])]))
-        if sd_ln and w["p50"] > 0:
-            points.append((sd_ln, w["p50"], d if family[d] != "textbook" or d in ("normal_100_1", "lognormal_0_2", "loguniform_12_decades", "pareto_15") else ""))
-    rows.sort(key=lambda x: x[0])
-    md.append(table(["Dataset"] + PROFILE_HEADER + ["Width at p50", "Width at p90", "Width at p99", "Width at p99.9", "\\|Rank error\\| at p50", "\\|Rank error\\| at p99"], [r[1] for r in rows]))
-    md.append("### How the data's profile relates to the rank results\n")
-    md.append("Spearman rank correlation across the datasets in the table above (level 5, largest size), between each property of the data and each result. A value near −1 means the result shrinks steadily as the property grows; near 0 means no steady relation.\n")
-    props = [("Std dev of ln\\|x\\|", "sd_ln"), ("Decades spanned", "decades"), ("Ordinary std dev", "sd"), ("Coefficient of variation", "cv"), ("Share of tied values", "tie")]
-    crow = []
-    for label, key in props:
-        cells = [label]
-        for metric, ql in (("w", "p50"), ("w", "p99"), ("e", "p50"), ("e", "p99")):
-            pairs_ = [(s[key], s[metric][ql]) for s in stat.values() if s[key] is not None]
-            cells.append("%.2f" % spearman([a for a, _ in pairs_], [c for _, c in pairs_]) if len(pairs_) > 3 else "")
-            headline["spearman_%s_%s_%s" % (key, metric, ql)] = cells[-1]
-        cells.append(len([1 for s in stat.values() if s[key] is not None]))
-        crow.append(cells)
-    md.append(table(["Property of the data", "Width at p50", "Width at p99", "\\|Rank error\\| at p50", "\\|Rank error\\| at p99", "Datasets"], crow))
-    md.append("What these datasets show:\n\n- **Spread on a log scale is the property that tracks the bound width.** Data spread over more log-scale distance puts a smaller share of values in any one bucket. Ordinary standard deviation tracks it less well, because it measures spread in units, not in ratios.\n- **Ties set a floor.** A value repeated many times puts all its copies in one bucket, so the width at a quantile that lands on a spike is at least that spike's share, at every level. `all_identical`, the count datasets and the price datasets show this.\n- **The actual rank error is usually far smaller than the width,** and never larger, because the returned value lies inside the selected bucket.\n- **These are observations from synthetic datasets, not laws.** Mixtures break the pattern: a dataset can be wide overall and still have a dense cluster at one quantile (see `batch_two_sizes` and `sensor_temperature`). Check the bounds on your own data with `euler_sketch_quantile_with_bounds`.\n")
-    if points:
-        with open(os.path.join(fig_dir, "rank_width_by_spread.svg"), "w") as fh:
-            fh.write(plots.scatter("Rank-bound width at p50 by log-scale spread, level 5", "Scatter of each dataset's rank-bound width at the median (log scale) against the standard deviation of ln|x| (log scale). Width falls as log-scale spread grows; datasets with heavy ties sit above the trend.", points, "standard deviation of ln|x| (log scale)", "rank-bound width at p50 (log scale)", log_x=True, log_y=True))
-        md.append("![Scatter of rank-bound width at the median against the standard deviation of ln|x|, both on log scales, one point per dataset at level 5. Width falls as the spread grows; the table above holds every number.](figures/rank_width_by_spread.svg)\n")
+        data = {}
+        for r in quant[d]:
+            if int(r["size"]) == n:
+                data[(int(r["level"]), r["q"])] = (float(r["rank_lower"]), float(r["rank_upper"]), float(r["true_rank_at_or_below"]))
+        panels.append((d, data))
+    if panels:
+        md.append("Four datasets that span the range of outcomes, each at its largest size: %s. For every level from 1 to 16, a box is the certain rank bounds of p10, p50 or p99.9, the dot inside it is the true rank of the value the sketch returned, and the dashed line is the rank asked for. The upper strip magnifies the top 1%% of ranks so the p99.9 boxes can be read.\n" % ", ".join(link(d) for d in fig_sets))
+        alt = "Four columns of panels, one per dataset, with accuracy level 1 to 16 across and rank from 0 to 100% up. one_bucket_spread: all three boxes span nearly the whole scale up to level 7, then shrink level by level. normal_100_1: the boxes span the whole scale at levels 1 to 3 and are narrow from about level 9. bimodal_latency_ms: the boxes are narrow from level 1 and invisible from about level 5. poisson_5: the boxes stay the same size at every level, about 4% to 12% for p10 and 44% to 62% for p50, because the data is whole numbers and each one's copies share a bucket. In every panel the dot lies inside its box."
+        with open(os.path.join(fig_dir, "rank_bounds_by_level.svg"), "w") as fh:
+            fh.write(plots.rank_bounds_by_level("Rank bounds by accuracy level", alt, panels))
+        md.append("![%s](figures/rank_bounds_by_level.svg)\n" % alt)
+        md.append("- **Narrow data needs a fine level.** `one_bucket_spread` and `normal_100_1` put most of their values in a handful of buckets at coarse levels, so the bounds say almost nothing until the buckets are narrower than the data.\n- **Wide data has tight bounds from the start.** `bimodal_latency_ms` covers several decades, so even a coarse bucket holds a small share of it.\n- **Ties set a floor that no level removes.** In `poisson_5` every copy of a whole number shares a bucket at every level. The dot moves between the two ends of the box from level to level, as the returned value falls just below or just above the repeated value.\n\nThe bounds and ranks of every dataset, size, level and quantile are in [`results/quantiles/`](results/quantiles).\n")
+
+    md.append("### How the data's properties relate to the rank results\n")
+    md.append("Each row below is a Spearman rank correlation between one property of the data and one rank result, at one accuracy level, across every dataset and every size from 1,000 values up in the [dataset catalog](DATASETS.md). A value near −1 means the result shrinks steadily as the property grows, a value near +1 means it grows, and a value near 0 means no steady relation.\n\nThe properties, all of the dataset and not of the sketch:\n\n- **Spread:** the standard deviation of ln|x| over the nonzero values. EulerSketch's buckets are equally wide in ln x, so this says roughly how many buckets the bulk of the data covers.\n- **Decades:** log10 of the largest magnitude divided by the smallest nonzero magnitude, that is, how many powers of ten the data spans from end to end. Spread describes the bulk and Decades the extremes.\n- **Std dev:** the ordinary standard deviation of x, in the data's own units. It measures differences where Spread measures ratios: values from 1,000 to 1,010 and values from 1 to 11 have the same Std dev and very different Spread.\n- **CV:** the coefficient of variation, Std dev divided by the absolute mean. It is the standard deviation as a fraction of the typical value, so it has no units.\n- **Ties:** the share of values that are equal to at least one other value in the dataset.\n- **N:** the number of values in the dataset.\n\nThe results: **Width** is the rank-bound width and **Rank error** the absolute actual rank error, each at p50 and at p99.\n")
+    prop_fns = [("Spread", lambda t: num(t["sd_ln_abs"])), ("Decades", lambda t: num(t["log10_dynamic_range"])), ("Std dev", lambda t: num(t["sd"])),
+                ("CV", lambda t: num(t["sd"]) / abs(num(t["mean"])) if num(t["sd"]) is not None and num(t["mean"]) else None),
+                ("Ties", lambda t: num(t["tie_share"])), ("N", lambda t: float(t["size"]))]
+    crow, corr = [], {}
+    for metric, qk, col in (("Width at p50", "0.5", "rank_bound_width"), ("Width at p99", "0.99", "rank_bound_width"), ("Rank error at p50", "0.5", "rank_err"), ("Rank error at p99", "0.99", "rank_err")):
+        for level in range(1, 17):
+            obs = [(truth[d][int(r["size"])], abs(float(r[col]))) for d in names for r in quant[d]
+                   if int(r["level"]) == level and r["q"] == qk and int(r["size"]) >= 1000]
+            cells = [metric, level]
+            for label, fn in prop_fns:
+                pairs_ = [(fn(t), y) for t, y in obs if fn(t) is not None]
+                c = spearman([a for a, _ in pairs_], [y for _, y in pairs_]) if len(pairs_) > 3 else None
+                corr[(metric, level, label)] = c
+                cells.append("" if c is None else ("%+.2f" % c).replace("-", "−"))
+            cells.append(len(obs))
+            crow.append(cells)
+    md.append(table(["Result", "Level"] + [l for l, _ in prop_fns] + ["Datasets × sizes"], crow))
+    cw = lambda level, label: corr.get(("Width at p50", level, label)) or 0.0
+    headline.update(corr_w50_spread_l1=cw(1, "Spread"), corr_w50_spread_l5=cw(5, "Spread"), corr_w50_spread_l16=cw(16, "Spread"), corr_w50_ties_l1=cw(1, "Ties"), corr_w50_ties_l5=cw(5, "Ties"), corr_w50_ties_l16=cw(16, "Ties"), corr_w50_n_l5=cw(5, "N"), corr_w50_n_l16=cw(16, "N"))
+    md.append("What these datasets show:\n\n- **At coarse levels, how widely the data is spread on a log scale governs the bounds.** Up to level 5, Spread, Decades and CV all track the width at p50 (Spread is %s at level 1 and %s at level 5): data spread over more log-scale distance puts a smaller share of values in any one bucket. Std dev tracks it less well, because it measures spread in units, not in ratios.\n- **At fine levels, ties and the number of values take over.** Once buckets are narrower than the gaps between distinct values, a finer level cannot split a repeated value, so the width is the share of that value. The correlation with Ties rises from %s at level 1 to %s at level 5 and %s at level 16, while Spread fades to %s.\n- **N matters only at fine levels.** It is %s at level 5 and %s at level 16: when most buckets hold one value, each bucket's share is about 1/N, so more values mean narrower bounds.\n- **The actual rank error follows the same pattern** and is never larger than the width, because the returned value lies inside the selected bucket.\n- **These are observations from synthetic datasets, not laws.** Mixtures break the pattern: a dataset can be wide overall and still have a dense cluster at one quantile (see %s and %s). Check the bounds on your own data with `euler_sketch_quantile_with_bounds`.\n" % (sg(cw(1, "Spread")), sg(cw(5, "Spread")), sg(cw(1, "Ties")), sg(cw(5, "Ties")), sg(cw(16, "Ties")), sg(cw(16, "Spread")), sg(cw(5, "N")), sg(cw(16, "N")), link("batch_two_sizes"), link("sensor_temperature")))
     md.append("### Four reference distributions at level 5 and 1M values\n")
-    md.append("The specification quotes this table under [Bounds, sums and subtraction](../docs/SPEC.md#bounds-sums-and-subtraction).\n")
+    md.append("The specification quotes this table under [Bounds, sums and subtraction](../docs/SPEC.md#bounds-sums-and-subtraction), to give a reader of the rank-bound functions a feel for how wide the bounds are at the default level. These four are the shapes people most often have in mind: a long-tailed lognormal, an exponential, a heavy-tailed Pareto, and whole numbers with no tail. The first three show the bounds tightening toward the tail, and the last shows them widening to about 2α at the top, where the buckets are widest.\n")
     rows = []
     for d, label in (("lognormal_0_1", "Lognormal (σ = 1)"), ("exponential_100", "Exponential"), ("pareto_15", "Pareto (shape 1.5)"), ("integers_1_1000", "Whole numbers 1 to 1,000, uniform")):
         if d in quant:
             q = qrows(d, 10 ** 6, 5)
             if q:
-                rows.append([label] + [p(float(q[k]["rank_bound_width"])) for k in ("0.5", "0.9", "0.99", "0.999")])
+                rows.append(["%s, %s" % (label, link(d))] + [p(float(q[k]["rank_bound_width"])) for k in ("0.5", "0.9", "0.99", "0.999")])
                 for k, l in (("0.5", "p50"), ("0.9", "p90"), ("0.99", "p99"), ("0.999", "p99.9")):
                     headline["width_%s_%s" % (d, l)] = float(q[k]["rank_bound_width"])
     md.append(table(["Distribution", "p50", "p90", "p99", "p99.9"], rows))
@@ -551,35 +571,82 @@ def results_page(out):
     md.append("- `all_identical` (every value 42.0) shows that nothing averages out when all values sit at one point of a bucket; `bucket_edge_pair` is half 1.0, on the lower edge of its bucket, and half the double just below it, at the top of the bucket beneath. Each value is off by nearly α, in opposite directions, so the sum cancels while every single estimate is at the limit.\n- `mixed_signs_cancel` shows cancellation: the error is small next to the sum of absolute values and large next to the sum itself, and the bound width says so.\n- For `largest_doubles` the exact sum overflows a double, and the sketch's `sum` is an error, as the specification requires. Its `mean` is still returned.\n\nEvery row is in [`results/sums/`](results/sums).\n")
 
     # ---- KLL and t-digest ----
-    md.append("## Value error of KLL and t-digest at equal size\n")
-    md.append("KLL (Apache DataSketches) bounds the error in rank. t-digest is usually accurate in rank near the tails, with no hard bound. Neither bounds the error in the returned value. This section measures that value error at the same quantiles, with each sketch set to the largest size that is at most the EulerSketch's size at level 5, and reports the rank error too, so the comparison is fair in both directions.\n\n- KLL is randomized, so it was run 5 times; the table gives its median, and its worst run in parentheses.\n- \"Value error\" is |estimate − exact| ÷ |exact|. \"Rank error\" is the true rank of the returned value minus q.\n- Where even the smallest KLL (k = 8) is larger than the EulerSketch, the setting column says so.\n")
+    md.append("## Comparison with KLL and t-digest\n")
+    md.append("KLL (Apache DataSketches) bounds the error in rank. t-digest is usually accurate in rank near the tails, with no hard bound. Neither bounds the error in the returned value. This section measures that value error, and the rank error beside it so the comparison is fair in both directions, in three ways: at equal size, at equal accuracy, and with each library at its default setting. It covers 15 datasets at 1M and 10M values.\n\n- KLL is randomized, so it was run 5 times. Tables give its median, and its worst run in parentheses. Its figures change from one benchmark run to the next; every other figure on this page is reproduced exactly.\n- \"Value error\" is |estimate − exact| ÷ |exact|. \"Rank error\" is the true rank of the returned value minus q.\n")
     rankd = {d: result("rank_comparison", d) for d in names}
-    for n in (10 ** 6, 10 ** 7):
-        rows = []
+    dd_rows = [r for d in names for r in rankd[d] if r["sketch"] == "ddsketch"]
+    if dd_rows:
+        dd_out = [r for r in dd_rows if float(r["value_rel_err"]) > levels[int(r["eulersketch_level"])] * (1 + 1e-9)]
+        dd_ratio = max(float(r["value_rel_err"]) / levels[int(r["eulersketch_level"])] for r in dd_rows)
+        headline.update(ddsketch_rank_rows=len(dd_rows), ddsketch_rank_outside=len(dd_out))
+        md.append("DDSketch is not in these tables. It gives the same guarantee as EulerSketch, a relative error on the value, so its errors are of the same size: across the %s DDSketch estimates measured here at the same relative accuracy, %s, and the largest %s. Its rows are in the result files with the others.\n" % (b(len(dd_rows)), "none was outside the guarantee" if not dd_out else "%d were outside the guarantee" % len(dd_out), "reached the allowed error without passing it" if dd_ratio >= 0.9995 else "was %.1f%% of the allowed error" % (100 * dd_ratio)))
+    md.append("### At equal size\n")
+    md.append("Each sketch is set to the largest size that is at most the EulerSketch's. At level 5 even the smallest KLL (k = 8) is larger than the EulerSketch, so KLL is shown at that smallest setting. At level 8 all three are the same size.\n")
+    for level in (5, 8):
+        for n in (10 ** 6, 10 ** 7):
+            rows = []
+            for d in names:
+                rr = [r for r in rankd[d] if int(r["size"]) == n and r["eulersketch_level"] == str(level) and r["match"] in ("equal_size", "smallest_possible")]
+                q = qrows(d, n, level)
+                if not rr or not q:
+                    continue
+                e_bytes = int(srow(d, n, level)["eulersketch_bytes"])
+                for qk, ql in (("0.5", "p50"), ("0.99", "p99"), ("0.999", "p99.9")):
+                    k = [r for r in rr if r["sketch"] == "kll" and float(r["q"]) == float(qk)]
+                    t = [r for r in rr if r["sketch"] == "tdigest" and float(r["q"]) == float(qk)]
+                    kv = [float(r["value_rel_err"]) for r in k]
+                    kr = [abs(float(r["rank_err"])) for r in k]
+                    tv, tr = float(t[0]["value_rel_err"]), abs(float(t[0]["rank_err"]))
+                    ev, er = float(q[qk]["rel_err"]), abs(float(q[qk]["rank_err"]))
+                    rows.append([link(d) if ql == "p50" else "", ql, g(float(q[qk]["exact"]), 5),
+                                 p(ev), "%s (%s)" % (p(median(kv)), p(max(kv))), p(tv),
+                                 p(er), "%s (%s)" % (p(median(kr)), p(max(kr))), p(tr),
+                                 "%s B; KLL %s, %s B; t-digest %s, %s B" % (b(e_bytes), k[0]["setting"], b(int(k[0]["bytes"])), t[0]["setting"].replace("compression=", "δ="), b(int(t[0]["bytes"]))) if ql == "p50" else ""])
+                    if d == "api_latency_ms" and n == 10 ** 6 and level == 5:
+                        headline["latency_%s_euler" % ql] = ev
+                        headline["latency_%s_kll" % ql] = median(kv)
+                        headline["latency_%s_tdigest" % ql] = tv
+            if rows:
+                md.append("#### %s values, sized to match EulerSketch level %d (about %s)\n" % (n_label(n), level, p(levels[level])))
+                md.append(table(["Dataset", "Quantile", "Exact value", "Value error: EulerSketch", "KLL", "t-digest", "\\|Rank error\\|: EulerSketch", "KLL", "t-digest", "Sizes (EulerSketch; KLL; t-digest)"], rows))
+
+    md.append("### At equal accuracy\n")
+    md.append("How large must a KLL or a t-digest be to return values as accurate as an EulerSketch's? For each dataset, each library was tried at growing settings (KLL at k = 8, 16, 32 and so on up to 65,535, its largest; t-digest at compression 25, 50, 100, 200, 500 and so on up to 20,000) until its value error at p50, p99 and p99.9 was within the EulerSketch level's relative error, in all 5 runs for KLL. The table gives the first setting that got there and its size. \"Not reached\" means even the largest setting tried was outside it at one of the three quantiles; its size is given in parentheses.\n\nThis is a measurement on one dataset, not a guarantee: KLL and t-digest promise nothing about the value, so the same setting can miss on other data.\n")
+    for level in (5, 8):
+        rows, ratio_k, ratio_t, miss_k, miss_t, cases = [], [], [], 0, 0, 0
         for d in names:
-            rr = [r for r in rankd[d] if int(r["size"]) == n and r["eulersketch_level"] == "5"]
-            q = qrows(d, n, 5)
-            if not rr or not q:
-                continue
-            e_bytes = int(srow(d, n, 5)["eulersketch_bytes"])
-            for qk, ql in (("0.5", "p50"), ("0.99", "p99"), ("0.999", "p99.9")):
-                k = [r for r in rr if r["sketch"] == "kll" and float(r["q"]) == float(qk)]
-                t = [r for r in rr if r["sketch"] == "tdigest" and float(r["q"]) == float(qk)]
-                kv = [float(r["value_rel_err"]) for r in k]
-                kr = [abs(float(r["rank_err"])) for r in k]
-                tv, tr = float(t[0]["value_rel_err"]), abs(float(t[0]["rank_err"]))
-                ev, er = float(q[qk]["rel_err"]), abs(float(q[qk]["rank_err"]))
-                rows.append(["`%s`" % d if ql == "p50" else "", ql, g(float(q[qk]["exact"]), 5),
-                             p(ev), "%s (%s)" % (p(median(kv)), p(max(kv))), p(tv),
-                             p(er), "%s (%s)" % (p(median(kr)), p(max(kr))), p(tr),
-                             "%s B; KLL %s, %s B; t-digest %s, %s B" % (b(e_bytes), k[0]["setting"], b(int(k[0]["bytes"])), t[0]["setting"].replace("compression=", "δ="), b(int(t[0]["bytes"]))) if ql == "p50" else ""])
-                if d == "api_latency_ms" and n == 10 ** 6:
-                    headline["latency_%s_euler" % ql] = ev
-                    headline["latency_%s_kll" % ql] = median(kv)
-                    headline["latency_%s_tdigest" % ql] = tv
+            for n in (10 ** 6, 10 ** 7):
+                rr = [r for r in rankd[d] if int(r["size"]) == n and r["eulersketch_level"] == str(level) and r["match"] in ("equal_accuracy", "accuracy_not_reached")]
+                sr = srow(d, n, level)
+                if not rr or not sr:
+                    continue
+                e_bytes = int(sr["eulersketch_bytes"])
+                cells = [link(d), n_label(n), b(e_bytes)]
+                cases += 1
+                for sk in ("kll", "tdigest"):
+                    one = [r for r in rr if r["sketch"] == sk]
+                    size_ = max(int(r["bytes"]) for r in one)
+                    setting = one[0]["setting"].replace("compression=", "compression ").replace("k=", "k = ")
+                    if one[0]["match"] == "equal_accuracy":
+                        cells += [setting, b(size_), times(size_ / e_bytes)]
+                        (ratio_k if sk == "kll" else ratio_t).append(size_ / e_bytes)
+                    else:
+                        cells += ["not reached", "(%s at %s)" % (b(size_), setting), ""]
+                        if sk == "kll":
+                            miss_k += 1
+                        else:
+                            miss_t += 1
+                rows.append(cells)
         if rows:
-            md.append("### At %s values, sized to match EulerSketch level 5\n" % n_label(n))
-            md.append(table(["Dataset", "Quantile", "Exact value", "Value error: EulerSketch", "KLL", "t-digest", "\\|Rank error\\|: EulerSketch", "KLL", "t-digest", "Sizes (EulerSketch; KLL; t-digest)"], rows))
+            md.append("#### Within the relative error of EulerSketch level %d (about %s)\n" % (level, p(levels[level])))
+            md.append(table(["Dataset", "Values", "EulerSketch bytes", "KLL setting", "KLL bytes", "KLL ÷ EulerSketch", "t-digest setting", "t-digest bytes", "t-digest ÷ EulerSketch"], rows))
+            headline["equal_accuracy_l%d" % level] = dict(cases=cases, kll_not_reached=miss_k, tdigest_not_reached=miss_t, kll_median_ratio=median(ratio_k) if ratio_k else None, tdigest_median_ratio=median(ratio_t) if ratio_t else None)
+            small_t = sum(1 for x in ratio_t if x < 1)
+            md.append("At level %d, over these %d cases: KLL reached the accuracy in %d, at a median %s the EulerSketch's size, and did not reach it at its largest setting in %d. t-digest reached it in %d, at a median %s the EulerSketch's size, and was the smaller of the two in %d.\n" % (level, cases, len(ratio_k), times(median(ratio_k)) if ratio_k else "n/a", miss_k, len(ratio_t), times(median(ratio_t)) if ratio_t else "n/a", small_t))
+            headline["equal_accuracy_l%d" % level]["tdigest_smaller"] = small_t
+    md.append("What these datasets show:\n\n- **KLL needs from about ten to a few thousand times the bytes, or does not get there.** A rank-error sketch has to resolve ranks in the tail finely enough for the value to follow, and in a long tail that takes a very large sketch.\n- **t-digest gets there at a size close to EulerSketch's.** It was larger on most of the heavy-tailed and spiky datasets and smaller on several others, the uniform one most of all.\n- **The difference that remains is the guarantee.** Each t-digest setting above was found by measuring against the exact answer, dataset by dataset, at three quantiles. An EulerSketch level gives its relative error on any data and at every quantile, without that search.\n")
+
+
     rows = []
     for d in names:
         rr = [r for r in rankd[d] if int(r["size"]) == 10 ** 6 and r["match"] == "default"]
@@ -596,22 +663,40 @@ def results_page(out):
         cells.append("%s; %s; %s" % (b(int(srow(d, 10 ** 6, 5)["eulersketch_bytes"])), b(int(kb)), b(int(tb))))
         rows.append(cells)
     if rows:
-        md.append("### At 1M values, each library at its default setting\n")
+        md.append("### Each library at its default setting, 1M values\n")
         md.append("KLL at k = 200 and t-digest at compression 100, against EulerSketch at its default level 5. Sizes differ here; the last column gives them.\n")
         md.append(table(["Dataset", "p99 value error: EulerSketch", "KLL", "t-digest", "p99.9 value error: EulerSketch", "KLL", "t-digest", "Bytes (EulerSketch; KLL; t-digest)"], rows))
-    md.append("What these datasets show: on smooth data all three return values close to the truth at the median. In long tails and around spikes, a small error in rank becomes a large error in value for the rank-error sketches, while EulerSketch stays within α. On rank error the order is the other way round wherever many values share a bucket. Every row, including each KLL run, is in [`results/rank_comparison/`](results/rank_comparison).\n")
+    md.append("What these datasets show: on smooth data all three return values close to the truth at the median. In long tails and around spikes, a small error in rank becomes a large error in value for the rank-error sketches, while EulerSketch stays within α. On rank error the order is the other way round wherever many values share a bucket.\n")
     d = "api_latency_ms"
     if d in rankd and rankd[d]:
         n = 10 ** 6
         bg = plots.Background(d)
         q = qrows(d, n, 5)
-        rr = [r for r in rankd[d] if int(r["size"]) == n and r["eulersketch_level"] == "5"]
+        rr = [r for r in rankd[d] if int(r["size"]) == n and r["eulersketch_level"] == "5" and r["match"] in ("equal_size", "smallest_possible")]
         pick = lambda s: [(float(r["q"]), float(r["estimate"])) for r in rr if r["sketch"] == s and r["trial"] == "0"]
-        fig = plots.DatasetFigure(bg, "api_latency_ms: estimates of p1 to p99.9 at equal size", "each marker sits at the height of the q asked for and at the value the sketch returned (1M values, sized to EulerSketch level 5)").draw().overlay_estimates([("EulerSketch", plots.BLUE, [(float(k), float(q[k]["estimate"])) for k, _ in QS]), ("KLL", plots.ORANGE, pick("kll")), ("t-digest", plots.AQUA, pick("tdigest"))])
+        fig = plots.DatasetFigure(bg, "api_latency_ms: estimates of p1 to p99.9 at equal size", "each marker sits at the height of the q asked for and at the value the sketch returned (1M values, sized to EulerSketch level 5)", cdf_height=360).draw().overlay_estimates([("EulerSketch", plots.BLUE, [(float(k), float(q[k]["estimate"])) for k, _ in QS]), ("KLL", plots.ORANGE, pick("kll")), ("t-digest", plots.AQUA, pick("tdigest"))])
         alt = "The distribution of api_latency_ms with the p1 to p99.9 estimates of EulerSketch, KLL and t-digest marked on the cumulative panel. EulerSketch's markers sit on the curve at every quantile. In the tail, where the curve is nearly flat between the timeout spikes, the KLL and t-digest markers sit far to the left or right of it: a small rank error there is a large value error. The tables above hold every number."
         with open(os.path.join(fig_dir, "estimates_api_latency_ms.svg"), "w") as fh:
             fh.write(fig.render(alt))
         md.append("![%s](figures/estimates_api_latency_ms.svg)\n" % alt)
+    md.append("### What the result files hold\n")
+    md.append("[`results/rank_comparison/`](results/rank_comparison) has one file per dataset, and one row per sketch, setting, run and quantile. EulerSketch's own rows are in [`results/quantiles/`](results/quantiles).\n")
+    md.append(table(["Column", "Meaning"], [
+        ["`dataset`", "The dataset's name in the [catalog](DATASETS.md)"],
+        ["`size`", "How many values the sketch was built from: the first 1,000,000 or 10,000,000 of the dataset"],
+        ["`eulersketch_level`", "The EulerSketch accuracy level this row is matched against, 5 or 8. It is 0 for the default-setting rows, which are matched against nothing"],
+        ["`match`", "Why this setting was chosen. `equal_size`: the largest setting whose bytes are at most the EulerSketch's. `smallest_possible`: the library's smallest setting, used when even that is larger than the EulerSketch. `equal_accuracy`: the first setting on the ladder whose value error at p50, p99 and p99.9 is within the level's relative error. `accuracy_not_reached`: the largest setting on the ladder, which was still outside it. `default`: the library's default setting. `same_accuracy`: DDSketch built at the level's relative accuracy"],
+        ["`sketch`", "`kll`, `tdigest` or `ddsketch`"],
+        ["`setting`", "The library's parameter: k for KLL, compression for t-digest, relative accuracy for DDSketch"],
+        ["`bytes`", "The sketch's serialized size: `toByteArray` for KLL, `smallByteSize` for t-digest, the compact encoding for DDSketch"],
+        ["`trial`", "The run number, 0 to 4 for KLL, which is randomized, and 0 for the others"],
+        ["`q`", "The quantile asked for, from 0.01 to 0.999"],
+        ["`exact`", "The exact quantile of the raw values, from the committed ground truth"],
+        ["`estimate`", "The value the sketch returned"],
+        ["`value_rel_err`", "\\|estimate − exact\\| ÷ \\|exact\\|"],
+        ["`true_rank_at_or_below`", "The share of the raw values at or below the estimate: the rank the returned value really has"],
+        ["`rank_err`", "`true_rank_at_or_below` minus `q`"],
+    ]))
 
     # ---- Two-sample tests ----
     md.append("## Two-sample tests\n")
@@ -689,12 +774,15 @@ def results_page(out):
     # ---- The short version ----
     h = headline
     lines = ["## The short version\n"]
-    if "smooth5_10m_euler" in h:
-        lines.append("- **Size.** At level 5 (about 1%%) and 10M values, a sketch averages %s bytes over five smooth distributions, against %s bytes for DDSketch's protobuf encoding (%.1f× larger) and %s for its compact encoding (%.1f×). Each level roughly doubles the size." % (b(h["smooth5_10m_euler"]), b(h["smooth5_10m_proto"]), h["smooth5_10m_proto"] / h["smooth5_10m_euler"], b(h["smooth5_10m_compact"]), h["smooth5_10m_compact"] / h["smooth5_10m_euler"]))
+    if "catalog_10m_euler" in h:
+        lines.append("- **Size.** At level 5 (about 1%%) and 10M values, a sketch averages %s bytes over %d datasets, against %s bytes for DDSketch's compact encoding (%.1f× larger), before any compression. Each level roughly doubles the size." % (b(h["catalog_10m_euler"]), h["catalog_10m_datasets"], b(h["catalog_10m_compact"]), h["catalog_10m_compact"] / h["catalog_10m_euler"]))
     lines.append("- **Accuracy.** %s quantile estimates were checked against exact values across %d datasets, 16 levels and up to 100M values. %s were outside the guarantee." % (b(h["accuracy_checks"]), len(names), b(h["accuracy_outside"])))
     lines.append("- **Bounds.** The true sum or mean was inside the reported bounds in %s of %s checks. Rank-bound width depends on the data: it shrinks as the data's spread on a log scale grows, and a repeated value sets a floor." % (b(h["sum_inside"]), b(h["sum_total"])))
     if "latency_p99_kll" in h:
         lines.append("- **Against rank-error sketches.** On the latency dataset with timeout spikes, at 1M values and equal size, the value error at p99 was %s for EulerSketch, %s for KLL and %s for t-digest." % (p(h["latency_p99_euler"]), p(h["latency_p99_kll"]), p(h["latency_p99_tdigest"])))
+        ea = h.get("equal_accuracy_l5")
+        if ea and ea.get("tdigest_median_ratio") and ea.get("kll_median_ratio"):
+            lines[-1] += " To match level 5's value accuracy at p50, p99 and p99.9 on 15 datasets, t-digest needed a median %s the EulerSketch's size and KLL a median %s where it got there at all; neither guarantees it on other data." % (times(ea["tdigest_median_ratio"]), times(ea["kll_median_ratio"]))
     lines.append("- **Two-sample tests.** With identical arms, both tests reject at the nominal rate on sketches as on raw values. Tested per event on clustered data they over-reject, as any test would; one value per user restores the rate.\n")
     md[short_at] = "\n".join(lines)
 

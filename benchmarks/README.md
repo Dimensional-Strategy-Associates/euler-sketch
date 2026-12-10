@@ -55,13 +55,15 @@ Not every measurement runs on every dataset. Size and accuracy cover the whole c
 | Measurement | Datasets | Sizes | Levels | Why this scope |
 | --- | --- | --- | --- | --- |
 | Ground truth, profile and figure | All 57 | Every power of ten from 10 to 100M | n/a | Everything else compares against it |
-| Size of EulerSketch, with and without zstd | All 57 | Every size | 1 to 16 | Cheap: one pass builds all 16 levels |
-| Size of DDSketch (protobuf and compact encodings), with and without zstd | All 57 | Every size | 1 to 16 | The original format benchmark's comparison |
+| Size of EulerSketch | All 57 | Every size | 1 to 16 | Cheap: one pass builds all 16 levels |
+| Size of DDSketch at the same relative accuracy | All 57 | Every size | 1 to 16 | DDSketch is the closest algorithm. The results page compares with its compact encoding; the result files also hold its protobuf encoding, and every size after zstd |
 | Quantile error at p1, p10, p50, p90, p99, p99.9, against the guarantee | All 57 | Every size | 1 to 16 | The guarantee must hold everywhere |
 | Actual rank error and rank-bound width at the same quantiles | All 57 | Every size | 1 to 16 | Depends heavily on the data, so it needs the whole catalog |
 | Sum and mean error, and whether the bounds contain the truth | All 57 | Every size | 1 to 16 | Includes the mixed-sign and near-cancelling datasets |
 | Java core reads and rewrites every Rust-built sketch identically | All 57 | Every size | 1 to 16 | Shows the figures do not depend on the implementation |
 | Value and rank error of KLL and t-digest at equal encoded size | 15: the realistic mixtures and the original smooth distributions | 1M and 10M | 5 and 8 | Each needs a search for the setting that matches EulerSketch's size, repeated over seeds for KLL |
+| Smallest KLL and t-digest setting that matches EulerSketch's accuracy at p50, p99 and p99.9 | The same 15 | 1M and 10M | 5 and 8 | A fixed ladder of settings, five seeds for KLL |
+| Value and rank error of DDSketch at the same relative accuracy | The same 15 | 1M and 10M | 5 and 8 | In the result files only: same buckets, so nearly the same errors |
 | Two-sample tests: false-positive rate | 4 pairs with identical arms, one of them clustered | 2,000 per arm, 3,000 trials | 5, 8, 11 | Rates need thousands of trials, so samples are small |
 | Two-sample tests: power | 5 pairs with a real difference | 20,000 and 200,000 per arm | 5, 8, 11 | |
 | Mann-Whitney: actual error and guaranteed bound against sampling noise | All 9 pairs | 20,000, 200,000 and 2,000,000 per arm | 5, 8, 11 | The sizes of the study this reproduces |

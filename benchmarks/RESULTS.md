@@ -18,17 +18,17 @@ The measured sizes, errors, bounds, test behaviour and speed of EulerSketch, fro
 - [Accuracy of quantiles](#accuracy-of-quantiles)
 - [Rank error and rank-bound width](#rank-error-and-rank-bound-width)
 - [Sum and mean](#sum-and-mean)
-- [Value error of KLL and t-digest at equal size](#value-error-of-kll-and-t-digest-at-equal-size)
+- [Comparison with KLL and t-digest](#comparison-with-kll-and-t-digest)
 - [Two-sample tests](#two-sample-tests)
 - [Standard deviation from buckets](#standard-deviation-from-buckets)
 - [Speed](#speed)
 
 ## The short version
 
-- **Size.** At level 5 (about 1%) and 10M values, a sketch averages 691 bytes over five smooth distributions, against 5,159 bytes for DDSketch's protobuf encoding (7.5× larger) and 1,334 for its compact encoding (1.9×). Each level roughly doubles the size.
+- **Size.** At level 5 (about 1%) and 10M values, a sketch averages 721 bytes over 54 datasets, against 1,358 bytes for DDSketch's compact encoding (1.9× larger), before any compression. Each level roughly doubles the size.
 - **Accuracy.** 40,652 quantile estimates were checked against exact values across 57 datasets, 16 levels and up to 100M values. 0 were outside the guarantee.
 - **Bounds.** The true sum or mean was inside the reported bounds in 14,048 of 14,048 checks. Rank-bound width depends on the data: it shrinks as the data's spread on a log scale grows, and a repeated value sets a floor.
-- **Against rank-error sketches.** On the latency dataset with timeout spikes, at 1M values and equal size, the value error at p99 was 0.35% for EulerSketch, 79.9% for KLL and 18.7% for t-digest.
+- **Against rank-error sketches.** On the latency dataset with timeout spikes, at 1M values and equal size, the value error at p99 was 0.35% for EulerSketch, 66.7% for KLL and 18.7% for t-digest. To match level 5's value accuracy at p50, p99 and p99.9 on 15 datasets, t-digest needed a median 1.7× the EulerSketch's size and KLL a median 518× where it got there at all; neither guarantees it on other data.
 - **Two-sample tests.** With identical arms, both tests reject at the nominal rate on sketches as on raw values. Tested per event on clustered data they over-reject, as any test would; one value per user restores the rate.
 
 ## Environment
@@ -51,113 +51,115 @@ EulerSketch figures come from the Rust port (`rust/`), one `add` per value. The 
 
 ## Size
 
-A sketch's size depends on the range of its values and on its accuracy level, and only slowly on how many values it holds. Sizes are in bytes for one sketch. "zstd" compresses one sketch by itself at zstd's default level; Parquet compresses whole pages of sketches, which usually does better.
+A sketch's size depends on the range of its values and on its accuracy level, and only slowly on how many values it holds. Sizes are in bytes for one sketch, as encoded, before any compression.
 
-### The five smooth distributions of the original format benchmark, at level 5 (about 1%)
+Every size is set beside DDSketch's, built at the same relative accuracy on the same values, because DDSketch is the closest algorithm to EulerSketch: the same kind of buckets and the same guarantee on the value, so for one dataset and one accuracy the two hold nearly the same counts and differ only in how they are encoded. The comparison is with DDSketch's compact encoding, the smaller of its two. Its protobuf encoding is larger; those sizes, and both formats after zstd, are columns in [`results/size/`](results/size).
 
-Mean over `normal_100_15`, `uniform_0_1000`, `exponential_100`, `lognormal_4_1` and `pareto_15`. DDSketch is built at the same relative accuracy.
+The first two tables average over the same datasets on both sides and in every row: the datasets of the catalog that run to 100M values and that DDSketch accepted. That leaves out `single_value`, the stress case `full_double_range`, which stops at 1M values, and `largest_doubles`, which DDSketch rejects; all three are in the by-dataset table. Dataset names link to the [dataset catalog](DATASETS.md).
 
-| Values | EulerSketch | EulerSketch + zstd | DDSketch protobuf | protobuf + zstd | DDSketch compact | compact + zstd | protobuf ÷ EulerSketch | compact ÷ EulerSketch |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 10 | 14 | 23 | 1,049 | 79 | 40 | 48 | 75.0× | 2.9× |
-| 100 | 54 | 63 | 1,804 | 182 | 146 | 109 | 33.5× | 2.7× |
-| 1K | 115 | 124 | 2,340 | 299 | 372 | 216 | 20.3× | 3.2× |
-| 10K | 206 | 215 | 2,879 | 494 | 540 | 377 | 14.0× | 2.6× |
-| 100K | 335 | 344 | 3,638 | 686 | 768 | 591 | 10.9× | 2.3× |
-| 1M | 490 | 500 | 4,153 | 870 | 1,012 | 843 | 8.5× | 2.1× |
-| 10M | 691 | 701 | 5,159 | 1,197 | 1,334 | 1,125 | 7.5× | 1.9× |
-| 100M | 911 | 921 | 5,510 | 1,461 | 1,644 | 1,455 | 6.0× | 1.8× |
+### By number of values, at level 5 (about 1%)
 
-![Line chart of mean bytes per sketch against the number of values, on a log scale, for EulerSketch, DDSketch compact and DDSketch protobuf. EulerSketch is the smallest at every size; the table above holds every number.](figures/size_by_count.svg)
+| Values | EulerSketch, average | EulerSketch, largest | DDSketch compact, average | DDSketch compact, largest | Largest EulerSketch is | Average DDSketch ÷ EulerSketch | Datasets |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 10 | 14 | 21 | 36 | 46 | [`student_t_2`](DATASETS.md#student_t_2) | 2.6× | 54 |
+| 100 | 48 | 96 | 123 | 214 | [`loguniform_12_decades`](DATASETS.md#loguniform_12_decades) | 2.6× | 54 |
+| 1K | 125 | 447 | 382 | 1,425 | [`loguniform_12_decades`](DATASETS.md#loguniform_12_decades) | 3.1× | 54 |
+| 10K | 224 | 802 | 613 | 2,262 | [`loguniform_12_decades`](DATASETS.md#loguniform_12_decades) | 2.7× | 54 |
+| 100K | 360 | 1,305 | 815 | 2,768 | [`loguniform_12_decades`](DATASETS.md#loguniform_12_decades) | 2.3× | 54 |
+| 1M | 525 | 1,823 | 1,092 | 3,558 | [`loguniform_12_decades`](DATASETS.md#loguniform_12_decades) | 2.1× | 54 |
+| 10M | 721 | 2,342 | 1,358 | 4,727 | [`loguniform_12_decades`](DATASETS.md#loguniform_12_decades) | 1.9× | 54 |
+| 100M | 945 | 3,085 | 1,669 | 5,894 | [`student_t_2`](DATASETS.md#student_t_2) | 1.8× | 54 |
+
+![Line chart of mean bytes per sketch against the number of values, on a log scale, for EulerSketch and DDSketch compact. EulerSketch is the smaller at every size; the table above holds every number.](figures/size_by_count.svg)
 
 ### By accuracy level, at 10M values
 
-"Five smooth" is the mean over the same five distributions. "Catalog median" and "largest" are over every dataset in the catalog that has 10M values.
+Each level halves the relative error and roughly doubles the number of buckets.
 
-| Level | Relative error | EulerSketch, five smooth | + zstd | DDSketch compact | DDSketch protobuf | EulerSketch, catalog median | EulerSketch, largest |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | 15.9% | 82 | 91 | 125 | 350 | 76 | 268 (`student_t_2`) |
-| 2 | 7.98% | 135 | 144 | 216 | 671 | 130 | 437 (`student_t_2`) |
-| 3 | 4.00% | 227 | 236 | 389 | 1,313 | 226 | 726 (`student_t_2`) |
-| 4 | 2.00% | 391 | 400 | 721 | 2,594 | 377 | 1,262 (`student_t_2`) |
-| 5 | 1.00% | 691 | 701 | 1,334 | 5,159 | 656 | 2,342 (`loguniform_12_decades`) |
-| 6 | 0.50% | 1,236 | 1,246 | 2,509 | 10,291 | 1,056 | 4,326 (`loguniform_12_decades`) |
-| 7 | 0.25% | 2,226 | 2,223 | 4,782 | 20,556 | 1,894 | 7,953 (`loguniform_12_decades`) |
-| 8 | 0.12% | 4,009 | 3,968 | 9,100 | 41,078 | 3,418 | 14,519 (`loguniform_12_decades`) |
-| 9 | 0.0625% | 7,209 | 7,094 | 17,324 | 82,123 | 6,149 | 26,393 (`loguniform_12_decades`) |
-| 10 | 0.0312% | 12,887 | 12,574 | 32,850 | 164,215 | 10,772 | 49,005 (`loguniform_12_decades`) |
-| 11 | 0.0156% | 22,847 | 22,170 | 61,356 | 328,396 | 17,670 | 91,401 (`loguniform_12_decades`) |
-| 12 | 0.00781% | 40,202 | 38,713 | 111,590 | 656,760 | 28,766 | 164,780 (`loguniform_12_decades`) |
-| 13 | 0.00391% | 70,079 | 66,408 | 202,105 | 1,313,492 | 47,846 | 287,106 (`loguniform_12_decades`) |
-| 14 | 0.00195% | 121,025 | 110,732 | 367,293 | 2,626,949 | 84,204 | 486,241 (`loguniform_12_decades`) |
-| 15 | 0.000977% | 206,883 | 186,132 | 663,802 | 5,253,863 | 146,662 | 803,030 (`loguniform_12_decades`) |
-| 16 | 0.000488% | 349,358 | 299,141 | 1,186,118 | 10,507,692 | 222,287 | 1,366,770 (`loguniform_12_decades`) |
+| Level | Relative error | EulerSketch, average | EulerSketch, largest | DDSketch compact, average | DDSketch compact, largest | Largest EulerSketch is | Average DDSketch ÷ EulerSketch | Datasets |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 15.9% | 88 | 268 | 133 | 389 | [`student_t_2`](DATASETS.md#student_t_2) | 1.5× | 54 |
+| 2 | 7.98% | 143 | 437 | 227 | 736 | [`student_t_2`](DATASETS.md#student_t_2) | 1.6× | 54 |
+| 3 | 4.00% | 241 | 726 | 404 | 1,345 | [`student_t_2`](DATASETS.md#student_t_2) | 1.7× | 54 |
+| 4 | 2.00% | 414 | 1,262 | 734 | 2,511 | [`student_t_2`](DATASETS.md#student_t_2) | 1.8× | 54 |
+| 5 | 1.00% | 721 | 2,342 | 1,358 | 4,727 | [`loguniform_12_decades`](DATASETS.md#loguniform_12_decades) | 1.9× | 54 |
+| 6 | 0.50% | 1,273 | 4,326 | 2,539 | 9,027 | [`loguniform_12_decades`](DATASETS.md#loguniform_12_decades) | 2.0× | 54 |
+| 7 | 0.25% | 2,255 | 7,953 | 4,759 | 17,146 | [`loguniform_12_decades`](DATASETS.md#loguniform_12_decades) | 2.1× | 54 |
+| 8 | 0.12% | 3,996 | 14,519 | 8,864 | 32,497 | [`loguniform_12_decades`](DATASETS.md#loguniform_12_decades) | 2.2× | 54 |
+| 9 | 0.0625% | 7,064 | 26,393 | 16,295 | 61,557 | [`loguniform_12_decades`](DATASETS.md#loguniform_12_decades) | 2.3× | 54 |
+| 10 | 0.0312% | 12,435 | 49,005 | 30,354 | 114,830 | [`loguniform_12_decades`](DATASETS.md#loguniform_12_decades) | 2.4× | 54 |
+| 11 | 0.0156% | 21,765 | 91,401 | 55,978 | 209,384 | [`loguniform_12_decades`](DATASETS.md#loguniform_12_decades) | 2.6× | 54 |
+| 12 | 0.00781% | 37,720 | 164,780 | 101,854 | 372,290 | [`loguniform_12_decades`](DATASETS.md#loguniform_12_decades) | 2.7× | 54 |
+| 13 | 0.00391% | 64,751 | 287,106 | 184,999 | 672,843 | [`loguniform_12_decades`](DATASETS.md#loguniform_12_decades) | 2.9× | 54 |
+| 14 | 0.00195% | 109,973 | 486,241 | 333,262 | 1,276,554 | [`loguniform_12_decades`](DATASETS.md#loguniform_12_decades) | 3.0× | 54 |
+| 15 | 0.000977% | 183,991 | 803,030 | 588,415 | 2,275,617 | [`loguniform_12_decades`](DATASETS.md#loguniform_12_decades) | 3.2× | 54 |
+| 16 | 0.000488% | 304,443 | 1,366,770 | 1,013,449 | 3,691,652 | [`loguniform_12_decades`](DATASETS.md#loguniform_12_decades) | 3.3× | 54 |
 
-![Line chart of mean bytes per sketch against accuracy level 1 to 16 at 10M values, on a log scale, for EulerSketch, DDSketch compact and DDSketch protobuf. Each level roughly doubles the size; the table above holds every number.](figures/size_by_level.svg)
+![Line chart of mean bytes per sketch against accuracy level 1 to 16 at 10M values, on a log scale, for EulerSketch and DDSketch compact. Each level roughly doubles the size; the table above holds every number.](figures/size_by_level.svg)
 
 ### By dataset, at level 5 (about 1%) and each dataset's largest size
 
-Sorted by EulerSketch size. The profile columns describe the dataset: the standard deviation of ln|x| over nonzero values, the decades between the smallest and largest nonzero magnitude, and the share of values that are repeated.
+Sorted by EulerSketch size. Each name links to the dataset's description, exact statistics and figure.
 
-| Dataset | Values | Std dev of ln\|x\| | Decades | Tied | EulerSketch | + zstd | DDSketch protobuf | DDSketch compact | protobuf ÷ EulerSketch | compact ÷ EulerSketch |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `all_zeros` | 100M |  |  | 100.0% | 7 | 16 | 26 | 23 | 3.7× | 3.3× |
-| `single_value` | 1 | 0 | 0 | 0% | 7 | 16 | 30 | 22 | 4.3× | 3.1× |
-| `all_identical` | 100M | 0 | 0 | 100.0% | 11 | 20 | 30 | 26 | 2.7× | 2.4× |
-| `one_bucket_spread` | 100M | 0.00144 | 0.00217 | 0.000332% | 11 | 20 | 30 | 26 | 2.7× | 2.4× |
-| `bucket_edge_pair` | 100M | 5.55e-17 | 4.82e-17 | 100.0% | 13 | 22 | 37 | 30 | 2.8× | 2.3× |
-| `epoch_millis` | 100M | 0.0105 | 0.0158 | 0.16% | 14 | 23 | 38 | 31 | 2.7× | 2.2× |
-| `largest_doubles` | 100M | 8.05 | 8.25 | 100.0% | 26 | 35 | rejected | rejected |  |  |
-| `normal_100_1` | 100M | 0.01 | 0.0505 | 4.2e-05% | 30 | 39 | 78 | 48 | 2.6× | 1.6× |
-| `price_points` | 100M | 0.769 | 1.3 | 100.0% | 35 | 44 | 1,240 | 57 | 35.4× | 1.6× |
-| `small_integers_1_10` | 100M | 0.695 | 1 | 100.0% | 44 | 53 | 957 | 73 | 21.8× | 1.7× |
-| `sensor_temperature` | 100M | 0.172 | 1.7 | 100.0% | 47 | 56 | 116 | 66 | 2.5× | 1.4× |
-| `category_codes` | 100M | 0.848 | 1.08 | 100.0% | 54 | 63 | 1,029 | 79 | 19.1× | 1.5× |
-| `zero_inflated_counts` | 100M | 0.485 | 1.26 | 100.0% | 73 | 82 | 1,198 | 98 | 16.4× | 1.3× |
-| `poisson_5` | 100M | 0.506 | 1.34 | 100.0% | 85 | 94 | 1,286 | 120 | 15.1× | 1.4× |
-| `scores_near_one` | 100M | 0.0358 | 0.372 | 0.00024% | 97 | 106 | 383 | 138 | 3.9× | 1.4× |
-| `normal_100_10` | 100M | 0.101 | 0.545 | 4e-06% | 164 | 173 | 536 | 223 | 3.3× | 1.4× |
-| `batch_two_sizes` | 100M | 2.53 | 2.61 | 6e-06% | 170 | 172 | 2,456 | 222 | 14.4× | 1.3× |
-| `normal_100_15` | 100M | 0.155 | 1.05 | 4e-06% | 235 | 244 | 1,000 | 354 | 4.3× | 1.5× |
-| `negative_binomial_counts` | 100M | 1.13 | 2.48 | 100.0% | 311 | 321 | 2,342 | 562 | 7.5× | 1.8× |
-| `lognormal_0_025` | 100M | 0.25 | 1.23 | 2e-06% | 312 | 322 | 1,184 | 462 | 3.8× | 1.5× |
-| `weibull_5` | 100M | 0.257 | 1.8 | 2e-06% | 363 | 373 | 1,703 | 581 | 4.7× | 1.6× |
-| `gamma_9` | 100M | 0.343 | 1.87 | 2e-06% | 413 | 423 | 1,768 | 642 | 4.3× | 1.6× |
-| `pareto_3` | 100M | 0.333 | 2.84 | 0% | 446 | 456 | 2,661 | 791 | 6.0× | 1.8× |
-| `integers_1_1000` | 100M | 0.985 | 3 | 100.0% | 523 | 533 | 2,813 | 917 | 5.4× | 1.8× |
-| `metric_with_defaults` | 100M | 1.35 | 4.78 | 9.99% | 590 | 572 | 3,387 | 1,013 | 5.7× | 1.7× |
-| `bimodal_latency_ms` | 100M | 1.05 | 2.68 | 8e-06% | 653 | 663 | 2,528 | 1,024 | 3.9× | 1.6× |
-| `scores_beta_2_5` | 100M | 0.701 | 4.46 | 0% | 778 | 788 | 4,184 | 1,345 | 5.4× | 1.7× |
-| `pareto_15` | 100M | 0.667 | 5.08 | 2e-06% | 793 | 803 | 4,749 | 1,424 | 6.0× | 1.8× |
-| `temperature_celsius` | 100M | 1.04 | 2.7 | 100.0% | 804 | 788 | 5,016 | 1,464 | 6.2× | 1.8× |
-| `page_load_ms` | 100M | 0.867 | 3.88 | 2.00% | 833 | 843 | 3,640 | 1,333 | 4.4× | 1.6× |
-| `order_values` | 100M | 1.27 | 7.57 | 99.7% | 902 | 889 | 7,072 | 1,722 | 7.8× | 1.9× |
-| `gamma_2` | 100M | 0.803 | 5.32 | 4e-06% | 906 | 916 | 4,976 | 1,581 | 5.5× | 1.7× |
-| `lognormal_4_1` | 100M | 1 | 5.08 | 2e-06% | 976 | 986 | 4,760 | 1,652 | 4.9× | 1.7× |
-| `lognormal_0_1` | 100M | 1 | 5.09 | 0% | 978 | 988 | 4,768 | 1,642 | 4.9× | 1.7× |
-| `negative_only` | 100M | 1 | 4.91 | 0% | 982 | 992 | 4,592 | 1,631 | 4.7× | 1.7× |
-| `weibull_15` | 100M | 0.855 | 6.8 | 0% | 1,014 | 1,024 | 6,360 | 1,838 | 6.3× | 1.8× |
-| `pareto_11` | 100M | 0.909 | 6.98 | 4e-06% | 1,034 | 1,044 | 6,517 | 1,903 | 6.3× | 1.8× |
-| `zipf_integers` | 100M | 3.35 | 5 | 100.0% | 1,044 | 1,054 | 4,677 | 1,727 | 4.5× | 1.7× |
-| `clustered_events` | 100M | 1.12 | 5.73 | 2e-06% | 1,086 | 1,096 | 5,368 | 1,848 | 4.9× | 1.7× |
-| `uniform_0_1000` | 100M | 1 | 8.45 | 2e-06% | 1,127 | 1,137 | 7,888 | 2,150 | 7.0× | 1.9× |
-| `normal_100_30` | 100M | 0.361 | 7.04 | 2e-06% | 1,158 | 1,168 | 11,679 | 2,493 | 10.1× | 2.2× |
-| `api_latency_ms` | 100M | 1.94 | 5.44 | 2.00% | 1,248 | 1,258 | 5,097 | 1,978 | 4.1× | 1.6× |
-| `exponential_100` | 100M | 1.28 | 9.8 | 0% | 1,424 | 1,434 | 9,152 | 2,638 | 6.4× | 1.9× |
-| `session_length_s` | 100M | 1.85 | 10.4 | 27.7% | 1,527 | 1,537 | 9,697 | 2,854 | 6.4× | 1.9× |
-| `lognormal_0_2` | 100M | 2 | 9.78 | 0% | 1,787 | 1,797 | 9,128 | 3,103 | 5.1× | 1.7× |
-| `mixed_signs_cancel` | 100M | 1 | 5.02 | 0% | 1,806 | 1,816 | 9,159 | 3,081 | 5.1× | 1.7× |
-| `near_zero_threshold` | 100M | 14.6 | 23.3 | 34.7% | 1,830 | 1,438 | 7,146 | 2,689 | 3.9× | 1.5× |
-| `scores_beta_05_05` | 100M | 1.81 | 16.3 | 6e-06% | 1,959 | 1,969 | 15,232 | 3,900 | 7.8× | 2.0× |
-| `network_flow_bytes` | 100M | 1.88 | 11 | 99.2% | 1,969 | 1,920 | 10,262 | 3,368 | 5.2× | 1.7× |
-| `file_sizes_bytes` | 100M | 2.88 | 13 | 96.1% | 2,193 | 2,145 | 12,126 | 3,779 | 5.5× | 1.7× |
-| `payments` | 100M | 1.38 | 9.21 | 99.6% | 2,308 | 2,318 | 12,935 | 3,945 | 5.6× | 1.7× |
-| `gamma_05` | 100M | 2.22 | 16.8 | 0% | 2,338 | 2,348 | 15,688 | 4,390 | 6.7× | 1.9× |
-| `weibull_05` | 100M | 2.56 | 19.1 | 0% | 2,588 | 2,598 | 17,818 | 4,905 | 6.9× | 1.9× |
-| `student_t_3` | 100M | 1.21 | 10.4 | 2e-06% | 2,803 | 2,813 | 19,167 | 5,331 | 6.8× | 1.9× |
-| `loguniform_12_decades` | 100M | 7.98 | 12 | 2e-06% | 3,033 | 2,884 | 11,192 | 4,907 | 3.7× | 1.6× |
-| `student_t_2` | 100M | 1.28 | 12.3 | 0% | 3,085 | 3,095 | 22,023 | 5,894 | 7.1× | 1.9× |
-| `full_double_range` | 1M | 399 | 600 | 0% | 47,503 | 44,718 | 558,123 | 125,156 | 11.7× | 2.6× |
+| Dataset | Values | EulerSketch | DDSketch compact | DDSketch ÷ EulerSketch |
+| --- | --- | --- | --- | --- |
+| [`all_zeros`](DATASETS.md#all_zeros) | 100M | 7 | 23 | 3.3× |
+| [`single_value`](DATASETS.md#single_value) | 1 | 7 | 22 | 3.1× |
+| [`all_identical`](DATASETS.md#all_identical) | 100M | 11 | 26 | 2.4× |
+| [`one_bucket_spread`](DATASETS.md#one_bucket_spread) | 100M | 11 | 26 | 2.4× |
+| [`bucket_edge_pair`](DATASETS.md#bucket_edge_pair) | 100M | 13 | 30 | 2.3× |
+| [`epoch_millis`](DATASETS.md#epoch_millis) | 100M | 14 | 31 | 2.2× |
+| [`largest_doubles`](DATASETS.md#largest_doubles) | 100M | 26 | rejected |  |
+| [`normal_100_1`](DATASETS.md#normal_100_1) | 100M | 30 | 48 | 1.6× |
+| [`price_points`](DATASETS.md#price_points) | 100M | 35 | 57 | 1.6× |
+| [`small_integers_1_10`](DATASETS.md#small_integers_1_10) | 100M | 44 | 73 | 1.7× |
+| [`sensor_temperature`](DATASETS.md#sensor_temperature) | 100M | 47 | 66 | 1.4× |
+| [`category_codes`](DATASETS.md#category_codes) | 100M | 54 | 79 | 1.5× |
+| [`zero_inflated_counts`](DATASETS.md#zero_inflated_counts) | 100M | 73 | 98 | 1.3× |
+| [`poisson_5`](DATASETS.md#poisson_5) | 100M | 85 | 120 | 1.4× |
+| [`scores_near_one`](DATASETS.md#scores_near_one) | 100M | 97 | 138 | 1.4× |
+| [`normal_100_10`](DATASETS.md#normal_100_10) | 100M | 164 | 223 | 1.4× |
+| [`batch_two_sizes`](DATASETS.md#batch_two_sizes) | 100M | 170 | 222 | 1.3× |
+| [`normal_100_15`](DATASETS.md#normal_100_15) | 100M | 235 | 354 | 1.5× |
+| [`negative_binomial_counts`](DATASETS.md#negative_binomial_counts) | 100M | 311 | 562 | 1.8× |
+| [`lognormal_0_025`](DATASETS.md#lognormal_0_025) | 100M | 312 | 462 | 1.5× |
+| [`weibull_5`](DATASETS.md#weibull_5) | 100M | 363 | 581 | 1.6× |
+| [`gamma_9`](DATASETS.md#gamma_9) | 100M | 413 | 642 | 1.6× |
+| [`pareto_3`](DATASETS.md#pareto_3) | 100M | 446 | 791 | 1.8× |
+| [`integers_1_1000`](DATASETS.md#integers_1_1000) | 100M | 523 | 917 | 1.8× |
+| [`metric_with_defaults`](DATASETS.md#metric_with_defaults) | 100M | 590 | 1,013 | 1.7× |
+| [`bimodal_latency_ms`](DATASETS.md#bimodal_latency_ms) | 100M | 653 | 1,024 | 1.6× |
+| [`scores_beta_2_5`](DATASETS.md#scores_beta_2_5) | 100M | 778 | 1,345 | 1.7× |
+| [`pareto_15`](DATASETS.md#pareto_15) | 100M | 793 | 1,424 | 1.8× |
+| [`temperature_celsius`](DATASETS.md#temperature_celsius) | 100M | 804 | 1,464 | 1.8× |
+| [`page_load_ms`](DATASETS.md#page_load_ms) | 100M | 833 | 1,333 | 1.6× |
+| [`order_values`](DATASETS.md#order_values) | 100M | 902 | 1,722 | 1.9× |
+| [`gamma_2`](DATASETS.md#gamma_2) | 100M | 906 | 1,581 | 1.7× |
+| [`lognormal_4_1`](DATASETS.md#lognormal_4_1) | 100M | 976 | 1,652 | 1.7× |
+| [`lognormal_0_1`](DATASETS.md#lognormal_0_1) | 100M | 978 | 1,642 | 1.7× |
+| [`negative_only`](DATASETS.md#negative_only) | 100M | 982 | 1,631 | 1.7× |
+| [`weibull_15`](DATASETS.md#weibull_15) | 100M | 1,014 | 1,838 | 1.8× |
+| [`pareto_11`](DATASETS.md#pareto_11) | 100M | 1,034 | 1,903 | 1.8× |
+| [`zipf_integers`](DATASETS.md#zipf_integers) | 100M | 1,044 | 1,727 | 1.7× |
+| [`clustered_events`](DATASETS.md#clustered_events) | 100M | 1,086 | 1,848 | 1.7× |
+| [`uniform_0_1000`](DATASETS.md#uniform_0_1000) | 100M | 1,127 | 2,150 | 1.9× |
+| [`normal_100_30`](DATASETS.md#normal_100_30) | 100M | 1,158 | 2,493 | 2.2× |
+| [`api_latency_ms`](DATASETS.md#api_latency_ms) | 100M | 1,248 | 1,978 | 1.6× |
+| [`exponential_100`](DATASETS.md#exponential_100) | 100M | 1,424 | 2,638 | 1.9× |
+| [`session_length_s`](DATASETS.md#session_length_s) | 100M | 1,527 | 2,854 | 1.9× |
+| [`lognormal_0_2`](DATASETS.md#lognormal_0_2) | 100M | 1,787 | 3,103 | 1.7× |
+| [`mixed_signs_cancel`](DATASETS.md#mixed_signs_cancel) | 100M | 1,806 | 3,081 | 1.7× |
+| [`near_zero_threshold`](DATASETS.md#near_zero_threshold) | 100M | 1,830 | 2,689 | 1.5× |
+| [`scores_beta_05_05`](DATASETS.md#scores_beta_05_05) | 100M | 1,959 | 3,900 | 2.0× |
+| [`network_flow_bytes`](DATASETS.md#network_flow_bytes) | 100M | 1,969 | 3,368 | 1.7× |
+| [`file_sizes_bytes`](DATASETS.md#file_sizes_bytes) | 100M | 2,193 | 3,779 | 1.7× |
+| [`payments`](DATASETS.md#payments) | 100M | 2,308 | 3,945 | 1.7× |
+| [`gamma_05`](DATASETS.md#gamma_05) | 100M | 2,338 | 4,390 | 1.9× |
+| [`weibull_05`](DATASETS.md#weibull_05) | 100M | 2,588 | 4,905 | 1.9× |
+| [`student_t_3`](DATASETS.md#student_t_3) | 100M | 2,803 | 5,331 | 1.9× |
+| [`loguniform_12_decades`](DATASETS.md#loguniform_12_decades) | 100M | 3,033 | 4,907 | 1.6× |
+| [`student_t_2`](DATASETS.md#student_t_2) | 100M | 3,085 | 5,894 | 1.9× |
+| [`full_double_range`](DATASETS.md#full_double_range) | 1M | 47,503 | 125,156 | 2.6× |
 
 "Rejected" means the DDSketch library refused a value outside the range its mapping can index. Every size, level and dataset is in [`results/size/`](results/size).
 
@@ -193,99 +195,120 @@ EulerSketch guarantees the value it returns, not the rank. Two things were measu
 - **Actual rank error:** the true rank of the returned value in the raw data (the share of values at or below it) minus the q asked for.
 - **Rank-bound width:** the gap between the lower and upper rank bounds that `quantile_with_bounds` reports. The bounds are certain. Their width is the share of all values in the selected bucket.
 
-Both depend on the data. The table is for level 5 (about 1%) at each dataset's largest size, sorted by the standard deviation of ln|x|.
+Both depend on the data and on the accuracy level.
 
-| Dataset | Std dev of ln\|x\| | Decades | Tied | Width at p50 | Width at p90 | Width at p99 | Width at p99.9 | \|Rank error\| at p50 | \|Rank error\| at p99 |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `all_zeros` |  |  | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 50.0% | 1.00% |
-| `all_identical` | 0 | 0 | 100.0% | 100.0% | 100.0% | 100.0% | 100.0% | 50.0% | 99.0% |
-| `single_value` | 0 | 0 | 0% | 100.0% | 100.0% | 100.0% | 100.0% | 50.0% | 1.00% |
-| `bucket_edge_pair` | 5.55e-17 | 4.82e-17 | 100.0% | 50.0% | 50.0% | 50.0% | 50.0% | 50.0% | 1.00% |
-| `one_bucket_spread` | 0.00144 | 0.00217 | 0.000332% | 100.0% | 100.0% | 100.0% | 100.0% | 45.8% | 3.17% |
-| `normal_100_1` | 0.01 | 0.0505 | 4.2e-05% | 62.9% | 62.9% | 6.73% | 6.73% | 18.4% | 0.40% |
-| `epoch_millis` | 0.0105 | 0.0158 | 0.16% | 50.1% | 50.1% | 50.1% | 50.1% | 27.4% | 21.6% |
-| `scores_near_one` | 0.0358 | 0.372 | 0.00024% | 62.6% | 62.6% | 62.6% | 62.6% | 2.86% | 46.1% |
-| `normal_100_10` | 0.101 | 0.545 | 4e-06% | 7.99% | 3.74% | 0.75% | 0.11% | 1.90% | 0.15% |
-| `normal_100_15` | 0.155 | 1.05 | 4e-06% | 5.33% | 2.56% | 0.43% | 0.059% | 1.27% | 0.13% |
-| `sensor_temperature` | 0.172 | 1.7 | 100.0% | 52.3% | 16.5% | 16.5% | 0.82% | 4.30% | 4.89% |
-| `lognormal_0_025` | 0.25 | 1.23 | 2e-06% | 3.19% | 1.34% | 0.20% | 0.0282% | 1.58% | 0.086% |
-| `weibull_5` | 0.257 | 1.8 | 2e-06% | 3.45% | 2.33% | 0.47% | 0.0735% | 0.33% | 0.0146% |
-| `pareto_3` | 0.333 | 2.84 | 0% | 3.01% | 0.60% | 0.061% | 0.00595% | 0.17% | 0.0158% |
-| `gamma_9` | 0.343 | 1.87 | 2e-06% | 2.36% | 1.20% | 0.19% | 0.0312% | 0.26% | 0.0524% |
-| `normal_100_30` | 0.361 | 7.04 | 2e-06% | 2.67% | 1.62% | 0.32% | 0.0369% | 0.64% | 0.072% |
-| `zero_inflated_counts` | 0.485 | 1.26 | 100.0% | 80.0% | 4.48% | 1.01% | 0.16% | 30.0% | 0.33% |
-| `poisson_5` | 0.506 | 1.34 | 100.0% | 17.6% | 6.52% | 0.82% | 0.13% | 11.6% | 0.37% |
-| `pareto_15` | 0.667 | 5.08 | 2e-06% | 1.48% | 0.30% | 0.0297% | 0.00291% | 0.59% | 0.000268% |
-| `small_integers_1_10` | 0.695 | 1 | 100.0% | 10.0% | 10.00% | 10.00% | 10.00% | 0.00402% | 1.00% |
-| `scores_beta_2_5` | 0.701 | 4.46 | 0% | 1.23% | 0.89% | 0.23% | 0.051% | 0.00197% | 0.0169% |
-| `price_points` | 0.769 | 1.3 | 100.0% | 18.0% | 6.00% | 4.00% | 4.00% | 15.0% | 1.00% |
-| `gamma_2` | 0.803 | 5.32 | 4e-06% | 1.05% | 0.62% | 0.11% | 0.0171% | 0.0162% | 0.0295% |
-| `category_codes` | 0.848 | 1.08 | 100.0% | 10.7% | 3.58% | 2.69% | 2.69% | 1.66% | 1.00% |
-| `weibull_15` | 0.855 | 6.8 | 0% | 1.04% | 0.68% | 0.13% | 0.0214% | 0.47% | 0.0436% |
-| `page_load_ms` | 0.867 | 3.88 | 2.00% | 1.20% | 0.25% | 2.01% | 0.00653% | 0.00972% | 0.82% |
-| `pareto_11` | 0.909 | 6.98 | 4e-06% | 1.10% | 0.22% | 0.0222% | 0.0022% | 0.00158% | 0.00293% |
-| `integers_1_1000` | 0.985 | 3 | 100.0% | 1.00% | 1.80% | 2.00% | 0.80% | 0.30% | 0.80% |
-| `lognormal_0_1` | 1 | 5.09 | 0% | 0.80% | 0.35% | 0.0527% | 0.00662% | 0.39% | 0.0103% |
-| `uniform_0_1000` | 1 | 8.45 | 2e-06% | 1.00% | 1.82% | 1.96% | 0.77% | 0.23% | 0.76% |
-| `lognormal_4_1` | 1 | 5.08 | 2e-06% | 0.80% | 0.35% | 0.0526% | 0.00669% | 0.40% | 0.00813% |
-| `mixed_signs_cancel` | 1 | 5.02 | 0% | 0.000149% | 0.28% | 0.0489% | 0.00653% | 4.8e-05% | 0.0115% |
-| `negative_only` | 1 | 4.91 | 0% | 0.80% | 0.35% | 0.0528% | 0.00672% | 0.39% | 0.0108% |
-| `temperature_celsius` | 1.04 | 2.7 | 100.0% | 0.50% | 0.65% | 0.16% | 0.0239% | 0.24% | 0.0114% |
-| `bimodal_latency_ms` | 1.05 | 2.68 | 8e-06% | 0.85% | 0.64% | 0.12% | 0.0149% | 0.16% | 0.0214% |
-| `clustered_events` | 1.12 | 5.73 | 2e-06% | 0.71% | 0.32% | 0.0469% | 0.00616% | 0.35% | 0.0222% |
-| `negative_binomial_counts` | 1.13 | 2.48 | 100.0% | 6.32% | 0.76% | 0.0659% | 0.0126% | 6.27% | 0.0655% |
-| `student_t_3` | 1.21 | 10.4 | 2e-06% | 1.5e-05% | 0.34% | 0.0548% | 0.00579% | 5e-06% | 0.00652% |
-| `order_values` | 1.27 | 7.57 | 99.7% | 6.79% | 0.53% | 0.0243% | 0.00243% | 2.15% | 0.00598% |
-| `student_t_2` | 1.28 | 12.3 | 0% | 9.7e-05% | 0.29% | 0.0381% | 0.00394% | 2.8e-05% | 0.0182% |
-| `exponential_100` | 1.28 | 9.8 | 0% | 0.69% | 0.47% | 0.0928% | 0.0144% | 0.30% | 0.00984% |
-| `metric_with_defaults` | 1.35 | 4.78 | 9.99% | 1.43% | 0.59% | 2.00% | 2.00% | 0.70% | 1.00% |
-| `payments` | 1.38 | 9.21 | 99.6% | 0.37% | 0.16% | 0.0261% | 0.00261% | 0.10% | 0.00392% |
-| `scores_beta_05_05` | 1.81 | 16.3 | 6e-06% | 0.64% | 3.70% | 8.99% | 8.99% | 0.0923% | 5.38% |
-| `session_length_s` | 1.85 | 10.4 | 27.7% | 0.36% | 0.24% | 2.75% | 2.75% | 0.14% | 1.71% |
-| `network_flow_bytes` | 1.88 | 11 | 99.2% | 0.69% | 0.16% | 0.0119% | 0.00119% | 0.30% | 0.00471% |
-| `api_latency_ms` | 1.94 | 5.44 | 2.00% | 0.61% | 0.21% | 0.00907% | 0.30% | 0.29% | 0.00211% |
-| `lognormal_0_2` | 2 | 9.78 | 0% | 0.40% | 0.17% | 0.027% | 0.0033% | 0.19% | 0.0046% |
-| `gamma_05` | 2.22 | 16.8 | 0% | 0.43% | 0.34% | 0.0766% | 0.0118% | 0.17% | 0.0283% |
-| `batch_two_sizes` | 2.53 | 2.61 | 6e-06% | 10.3% | 6.09% | 1.23% | 0.28% | 2.87% | 0.24% |
-| `weibull_05` | 2.56 | 19.1 | 0% | 0.35% | 0.23% | 0.047% | 0.00688% | 0.0464% | 0.0232% |
-| `file_sizes_bytes` | 2.88 | 13 | 96.1% | 0.20% | 0.14% | 0.0176% | 0.00211% | 0.0342% | 0.00433% |
-| `zipf_integers` | 3.35 | 5 | 100.0% | 0.22% | 0.10% | 0.0869% | 0.0853% | 0.21% | 0.0391% |
-| `loguniform_12_decades` | 7.98 | 12 | 2e-06% | 0.0722% | 0.072% | 0.0722% | 0.0721% | 0.000968% | 0.0131% |
-| `largest_doubles` | 8.05 | 8.25 | 100.0% | 25.0% | 25.0% | 25.0% | 25.0% | 0.00156% | 1.00% |
-| `near_zero_threshold` | 14.6 | 23.3 | 34.7% | 50.0% | 0.0567% | 0.057% | 0.0567% | 25.0% | 0.00627% |
-| `full_double_range` | 399 | 600 | 0% | 0.0012% | 0.0015% | 0.0021% | 0.0017% | 0% | 0.0004% |
+### Rank bounds by accuracy level
 
-### How the data's profile relates to the rank results
+Four datasets that span the range of outcomes, each at its largest size: [`one_bucket_spread`](DATASETS.md#one_bucket_spread), [`normal_100_1`](DATASETS.md#normal_100_1), [`bimodal_latency_ms`](DATASETS.md#bimodal_latency_ms), [`poisson_5`](DATASETS.md#poisson_5). For every level from 1 to 16, a box is the certain rank bounds of p10, p50 or p99.9, the dot inside it is the true rank of the value the sketch returned, and the dashed line is the rank asked for. The upper strip magnifies the top 1% of ranks so the p99.9 boxes can be read.
 
-Spearman rank correlation across the datasets in the table above (level 5, largest size), between each property of the data and each result. A value near −1 means the result shrinks steadily as the property grows; near 0 means no steady relation.
+![Four columns of panels, one per dataset, with accuracy level 1 to 16 across and rank from 0 to 100% up. one_bucket_spread: all three boxes span nearly the whole scale up to level 7, then shrink level by level. normal_100_1: the boxes span the whole scale at levels 1 to 3 and are narrow from about level 9. bimodal_latency_ms: the boxes are narrow from level 1 and invisible from about level 5. poisson_5: the boxes stay the same size at every level, about 4% to 12% for p10 and 44% to 62% for p50, because the data is whole numbers and each one's copies share a bucket. In every panel the dot lies inside its box.](figures/rank_bounds_by_level.svg)
 
-| Property of the data | Width at p50 | Width at p99 | \|Rank error\| at p50 | \|Rank error\| at p99 | Datasets |
-| --- | --- | --- | --- | --- | --- |
-| Std dev of ln\|x\| | -0.69 | -0.58 | -0.56 | -0.50 | 56 |
-| Decades spanned | -0.76 | -0.67 | -0.65 | -0.60 | 56 |
-| Ordinary std dev | -0.51 | -0.44 | -0.41 | -0.34 | 55 |
-| Coefficient of variation | -0.70 | -0.69 | -0.57 | -0.58 | 54 |
-| Share of tied values | 0.44 | 0.43 | 0.36 | 0.44 | 57 |
+- **Narrow data needs a fine level.** `one_bucket_spread` and `normal_100_1` put most of their values in a handful of buckets at coarse levels, so the bounds say almost nothing until the buckets are narrower than the data.
+- **Wide data has tight bounds from the start.** `bimodal_latency_ms` covers several decades, so even a coarse bucket holds a small share of it.
+- **Ties set a floor that no level removes.** In `poisson_5` every copy of a whole number shares a bucket at every level. The dot moves between the two ends of the box from level to level, as the returned value falls just below or just above the repeated value.
+
+The bounds and ranks of every dataset, size, level and quantile are in [`results/quantiles/`](results/quantiles).
+
+### How the data's properties relate to the rank results
+
+Each row below is a Spearman rank correlation between one property of the data and one rank result, at one accuracy level, across every dataset and every size from 1,000 values up in the [dataset catalog](DATASETS.md). A value near −1 means the result shrinks steadily as the property grows, a value near +1 means it grows, and a value near 0 means no steady relation.
+
+The properties, all of the dataset and not of the sketch:
+
+- **Spread:** the standard deviation of ln|x| over the nonzero values. EulerSketch's buckets are equally wide in ln x, so this says roughly how many buckets the bulk of the data covers.
+- **Decades:** log10 of the largest magnitude divided by the smallest nonzero magnitude, that is, how many powers of ten the data spans from end to end. Spread describes the bulk and Decades the extremes.
+- **Std dev:** the ordinary standard deviation of x, in the data's own units. It measures differences where Spread measures ratios: values from 1,000 to 1,010 and values from 1 to 11 have the same Std dev and very different Spread.
+- **CV:** the coefficient of variation, Std dev divided by the absolute mean. It is the standard deviation as a fraction of the typical value, so it has no units.
+- **Ties:** the share of values that are equal to at least one other value in the dataset.
+- **N:** the number of values in the dataset.
+
+The results: **Width** is the rank-bound width and **Rank error** the absolute actual rank error, each at p50 and at p99.
+
+| Result | Level | Spread | Decades | Std dev | CV | Ties | N | Datasets × sizes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Width at p50 | 1 | −0.73 | −0.69 | −0.42 | −0.71 | +0.11 | +0.01 | 334 |
+| Width at p50 | 2 | −0.73 | −0.72 | −0.47 | −0.74 | +0.19 | +0.00 | 334 |
+| Width at p50 | 3 | −0.72 | −0.75 | −0.44 | −0.69 | +0.26 | +0.00 | 334 |
+| Width at p50 | 4 | −0.69 | −0.75 | −0.43 | −0.66 | +0.32 | −0.00 | 334 |
+| Width at p50 | 5 | −0.69 | −0.75 | −0.46 | −0.65 | +0.35 | −0.01 | 334 |
+| Width at p50 | 6 | −0.67 | −0.74 | −0.46 | −0.64 | +0.41 | −0.01 | 334 |
+| Width at p50 | 7 | −0.64 | −0.74 | −0.47 | −0.62 | +0.44 | −0.03 | 334 |
+| Width at p50 | 8 | −0.59 | −0.74 | −0.47 | −0.59 | +0.48 | −0.06 | 334 |
+| Width at p50 | 9 | −0.53 | −0.71 | −0.44 | −0.55 | +0.52 | −0.13 | 334 |
+| Width at p50 | 10 | −0.50 | −0.69 | −0.43 | −0.52 | +0.54 | −0.16 | 334 |
+| Width at p50 | 11 | −0.45 | −0.66 | −0.41 | −0.47 | +0.58 | −0.20 | 334 |
+| Width at p50 | 12 | −0.41 | −0.63 | −0.40 | −0.43 | +0.60 | −0.24 | 334 |
+| Width at p50 | 13 | −0.38 | −0.60 | −0.37 | −0.39 | +0.62 | −0.26 | 334 |
+| Width at p50 | 14 | −0.33 | −0.57 | −0.34 | −0.34 | +0.63 | −0.29 | 334 |
+| Width at p50 | 15 | −0.29 | −0.53 | −0.33 | −0.30 | +0.64 | −0.34 | 334 |
+| Width at p50 | 16 | −0.26 | −0.51 | −0.32 | −0.29 | +0.64 | −0.36 | 334 |
+| Width at p99 | 1 | −0.61 | −0.67 | −0.42 | −0.70 | +0.25 | −0.02 | 334 |
+| Width at p99 | 2 | −0.60 | −0.66 | −0.40 | −0.71 | +0.28 | −0.01 | 334 |
+| Width at p99 | 3 | −0.56 | −0.63 | −0.37 | −0.67 | +0.30 | −0.04 | 334 |
+| Width at p99 | 4 | −0.55 | −0.63 | −0.37 | −0.68 | +0.31 | −0.06 | 334 |
+| Width at p99 | 5 | −0.53 | −0.62 | −0.38 | −0.64 | +0.34 | −0.09 | 334 |
+| Width at p99 | 6 | −0.50 | −0.61 | −0.38 | −0.62 | +0.37 | −0.12 | 334 |
+| Width at p99 | 7 | −0.46 | −0.60 | −0.36 | −0.58 | +0.39 | −0.17 | 334 |
+| Width at p99 | 8 | −0.42 | −0.58 | −0.36 | −0.53 | +0.42 | −0.22 | 334 |
+| Width at p99 | 9 | −0.42 | −0.58 | −0.37 | −0.50 | +0.43 | −0.24 | 334 |
+| Width at p99 | 10 | −0.39 | −0.57 | −0.35 | −0.47 | +0.45 | −0.28 | 334 |
+| Width at p99 | 11 | −0.36 | −0.55 | −0.34 | −0.43 | +0.46 | −0.31 | 334 |
+| Width at p99 | 12 | −0.36 | −0.55 | −0.34 | −0.40 | +0.48 | −0.33 | 334 |
+| Width at p99 | 13 | −0.34 | −0.53 | −0.33 | −0.37 | +0.49 | −0.35 | 334 |
+| Width at p99 | 14 | −0.32 | −0.52 | −0.30 | −0.34 | +0.50 | −0.38 | 334 |
+| Width at p99 | 15 | −0.29 | −0.50 | −0.30 | −0.31 | +0.51 | −0.41 | 334 |
+| Width at p99 | 16 | −0.28 | −0.49 | −0.30 | −0.29 | +0.52 | −0.42 | 334 |
+| Rank error at p50 | 1 | −0.52 | −0.55 | −0.43 | −0.60 | +0.14 | −0.00 | 334 |
+| Rank error at p50 | 2 | −0.63 | −0.65 | −0.42 | −0.66 | +0.21 | −0.01 | 334 |
+| Rank error at p50 | 3 | −0.64 | −0.69 | −0.42 | −0.58 | +0.26 | +0.01 | 334 |
+| Rank error at p50 | 4 | −0.65 | −0.66 | −0.46 | −0.60 | +0.19 | −0.01 | 334 |
+| Rank error at p50 | 5 | −0.57 | −0.65 | −0.37 | −0.54 | +0.34 | +0.02 | 334 |
+| Rank error at p50 | 6 | −0.55 | −0.64 | −0.41 | −0.49 | +0.44 | +0.02 | 334 |
+| Rank error at p50 | 7 | −0.55 | −0.68 | −0.45 | −0.56 | +0.49 | +0.00 | 334 |
+| Rank error at p50 | 8 | −0.49 | −0.61 | −0.42 | −0.47 | +0.45 | −0.02 | 334 |
+| Rank error at p50 | 9 | −0.50 | −0.59 | −0.45 | −0.46 | +0.54 | +0.02 | 334 |
+| Rank error at p50 | 10 | −0.44 | −0.59 | −0.39 | −0.40 | +0.50 | −0.08 | 334 |
+| Rank error at p50 | 11 | −0.38 | −0.54 | −0.37 | −0.38 | +0.54 | −0.09 | 334 |
+| Rank error at p50 | 12 | −0.41 | −0.56 | −0.33 | −0.36 | +0.59 | −0.09 | 334 |
+| Rank error at p50 | 13 | −0.34 | −0.48 | −0.32 | −0.32 | +0.60 | −0.07 | 334 |
+| Rank error at p50 | 14 | −0.33 | −0.48 | −0.34 | −0.28 | +0.66 | −0.03 | 334 |
+| Rank error at p50 | 15 | −0.25 | −0.43 | −0.31 | −0.25 | +0.64 | −0.03 | 334 |
+| Rank error at p50 | 16 | −0.30 | −0.46 | −0.29 | −0.23 | +0.67 | −0.05 | 334 |
+| Rank error at p99 | 1 | −0.37 | −0.40 | −0.24 | −0.49 | +0.19 | −0.02 | 334 |
+| Rank error at p99 | 2 | −0.48 | −0.54 | −0.30 | −0.56 | +0.23 | −0.06 | 334 |
+| Rank error at p99 | 3 | −0.46 | −0.56 | −0.31 | −0.53 | +0.35 | +0.01 | 334 |
+| Rank error at p99 | 4 | −0.42 | −0.53 | −0.29 | −0.54 | +0.36 | −0.05 | 334 |
+| Rank error at p99 | 5 | −0.45 | −0.53 | −0.29 | −0.53 | +0.35 | −0.05 | 334 |
+| Rank error at p99 | 6 | −0.38 | −0.46 | −0.28 | −0.44 | +0.37 | −0.07 | 334 |
+| Rank error at p99 | 7 | −0.38 | −0.47 | −0.31 | −0.45 | +0.43 | −0.02 | 334 |
+| Rank error at p99 | 8 | −0.37 | −0.47 | −0.30 | −0.39 | +0.44 | −0.07 | 334 |
+| Rank error at p99 | 9 | −0.31 | −0.40 | −0.29 | −0.35 | +0.39 | −0.05 | 334 |
+| Rank error at p99 | 10 | −0.36 | −0.47 | −0.28 | −0.35 | +0.48 | −0.04 | 334 |
+| Rank error at p99 | 11 | −0.31 | −0.43 | −0.31 | −0.34 | +0.47 | −0.03 | 334 |
+| Rank error at p99 | 12 | −0.34 | −0.45 | −0.34 | −0.35 | +0.48 | −0.05 | 334 |
+| Rank error at p99 | 13 | −0.30 | −0.42 | −0.28 | −0.32 | +0.52 | −0.05 | 334 |
+| Rank error at p99 | 14 | −0.30 | −0.44 | −0.24 | −0.30 | +0.51 | −0.12 | 334 |
+| Rank error at p99 | 15 | −0.19 | −0.33 | −0.26 | −0.20 | +0.57 | −0.06 | 334 |
+| Rank error at p99 | 16 | −0.27 | −0.40 | −0.22 | −0.24 | +0.56 | −0.05 | 334 |
 
 What these datasets show:
 
-- **Spread on a log scale is the property that tracks the bound width.** Data spread over more log-scale distance puts a smaller share of values in any one bucket. Ordinary standard deviation tracks it less well, because it measures spread in units, not in ratios.
-- **Ties set a floor.** A value repeated many times puts all its copies in one bucket, so the width at a quantile that lands on a spike is at least that spike's share, at every level. `all_identical`, the count datasets and the price datasets show this.
-- **The actual rank error is usually far smaller than the width,** and never larger, because the returned value lies inside the selected bucket.
-- **These are observations from synthetic datasets, not laws.** Mixtures break the pattern: a dataset can be wide overall and still have a dense cluster at one quantile (see `batch_two_sizes` and `sensor_temperature`). Check the bounds on your own data with `euler_sketch_quantile_with_bounds`.
-
-![Scatter of rank-bound width at the median against the standard deviation of ln|x|, both on log scales, one point per dataset at level 5. Width falls as the spread grows; the table above holds every number.](figures/rank_width_by_spread.svg)
+- **At coarse levels, how widely the data is spread on a log scale governs the bounds.** Up to level 5, Spread, Decades and CV all track the width at p50 (Spread is −0.73 at level 1 and −0.69 at level 5): data spread over more log-scale distance puts a smaller share of values in any one bucket. Std dev tracks it less well, because it measures spread in units, not in ratios.
+- **At fine levels, ties and the number of values take over.** Once buckets are narrower than the gaps between distinct values, a finer level cannot split a repeated value, so the width is the share of that value. The correlation with Ties rises from +0.11 at level 1 to +0.35 at level 5 and +0.64 at level 16, while Spread fades to −0.26.
+- **N matters only at fine levels.** It is −0.01 at level 5 and −0.36 at level 16: when most buckets hold one value, each bucket's share is about 1/N, so more values mean narrower bounds.
+- **The actual rank error follows the same pattern** and is never larger than the width, because the returned value lies inside the selected bucket.
+- **These are observations from synthetic datasets, not laws.** Mixtures break the pattern: a dataset can be wide overall and still have a dense cluster at one quantile (see [`batch_two_sizes`](DATASETS.md#batch_two_sizes) and [`sensor_temperature`](DATASETS.md#sensor_temperature)). Check the bounds on your own data with `euler_sketch_quantile_with_bounds`.
 
 ### Four reference distributions at level 5 and 1M values
 
-The specification quotes this table under [Bounds, sums and subtraction](../docs/SPEC.md#bounds-sums-and-subtraction).
+The specification quotes this table under [Bounds, sums and subtraction](../docs/SPEC.md#bounds-sums-and-subtraction), to give a reader of the rank-bound functions a feel for how wide the bounds are at the default level. These four are the shapes people most often have in mind: a long-tailed lognormal, an exponential, a heavy-tailed Pareto, and whole numbers with no tail. The first three show the bounds tightening toward the tail, and the last shows them widening to about 2α at the top, where the buckets are widest.
 
 | Distribution | p50 | p90 | p99 | p99.9 |
 | --- | --- | --- | --- | --- |
-| Lognormal (σ = 1) | 0.81% | 0.35% | 0.051% | 0.0081% |
-| Exponential | 0.69% | 0.46% | 0.0883% | 0.016% |
-| Pareto (shape 1.5) | 1.48% | 0.31% | 0.0289% | 0.0027% |
-| Whole numbers 1 to 1,000, uniform | 1.01% | 1.79% | 2.01% | 0.79% |
+| Lognormal (σ = 1), [`lognormal_0_1`](DATASETS.md#lognormal_0_1) | 0.81% | 0.35% | 0.051% | 0.0081% |
+| Exponential, [`exponential_100`](DATASETS.md#exponential_100) | 0.69% | 0.46% | 0.0883% | 0.016% |
+| Pareto (shape 1.5), [`pareto_15`](DATASETS.md#pareto_15) | 1.48% | 0.31% | 0.0289% | 0.0027% |
+| Whole numbers 1 to 1,000, uniform, [`integers_1_1000`](DATASETS.md#integers_1_1000) | 1.01% | 1.79% | 2.01% | 0.79% |
 
 ### Width at p50 by level, 1M values
 
@@ -362,139 +385,351 @@ Selected datasets at level 5 (α about 1%):
 
 Every row is in [`results/sums/`](results/sums).
 
-## Value error of KLL and t-digest at equal size
+## Comparison with KLL and t-digest
 
-KLL (Apache DataSketches) bounds the error in rank. t-digest is usually accurate in rank near the tails, with no hard bound. Neither bounds the error in the returned value. This section measures that value error at the same quantiles, with each sketch set to the largest size that is at most the EulerSketch's size at level 5, and reports the rank error too, so the comparison is fair in both directions.
+KLL (Apache DataSketches) bounds the error in rank. t-digest is usually accurate in rank near the tails, with no hard bound. Neither bounds the error in the returned value. This section measures that value error, and the rank error beside it so the comparison is fair in both directions, in three ways: at equal size, at equal accuracy, and with each library at its default setting. It covers 15 datasets at 1M and 10M values.
 
-- KLL is randomized, so it was run 5 times; the table gives its median, and its worst run in parentheses.
+- KLL is randomized, so it was run 5 times. Tables give its median, and its worst run in parentheses. Its figures change from one benchmark run to the next; every other figure on this page is reproduced exactly.
 - "Value error" is |estimate − exact| ÷ |exact|. "Rank error" is the true rank of the returned value minus q.
-- Where even the smallest KLL (k = 8) is larger than the EulerSketch, the setting column says so.
 
-### At 1M values, sized to match EulerSketch level 5
+DDSketch is not in these tables. It gives the same guarantee as EulerSketch, a relative error on the value, so its errors are of the same size: across the 360 DDSketch estimates measured here at the same relative accuracy, none was outside the guarantee, and the largest reached the allowed error without passing it. Its rows are in the result files with the others.
 
-| Dataset | Quantile | Exact value | Value error: EulerSketch | KLL | t-digest | \|Rank error\|: EulerSketch | KLL | t-digest | Sizes (EulerSketch; KLL; t-digest) |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `uniform_0_1000` | p50 | 500 | 0.39% | 2.99% (8.29%) | 0.026% | 0.20% | 1.51% (4.12%) | 0.0135% | 589 B; KLL k=8, 1,124 B; t-digest δ=95, 566 B |
-|  | p99 | 990 | 0.76% | 1.65% (7.33%) | 0.000366% | 0.75% | 1.63% (7.27%) | 0.0003% |  |
-|  | p99.9 | 999 | 0.31% | 1.12% (6.26%) | 0.00192% | 0.10% | 1.10% (6.23%) | 0.0022% |  |
-| `normal_100_15` | p50 | 99.978 | 0.50% | 0.52% (1.70%) | 0.13% | 1.33% | 1.39% (4.55%) | 0.35% | 147 B; KLL k=8, 1,124 B; t-digest δ=5, 174 B |
-|  | p99 | 135 | 0.57% | 5.07% (7.56%) | 1.23% | 0.13% | 2.10% (3.99%) | 0.27% |  |
-|  | p99.9 | 146 | 0.34% | 8.69% (12.4%) | 0.63% | 0.0121% | 1.13% (2.85%) | 0.02% |  |
-| `lognormal_4_1` | p50 | 54.584 | 0.97% | 6.68% (15.6%) | 1.90% | 0.39% | 2.59% (5.76%) | 0.74% | 550 B; KLL k=8, 1,124 B; t-digest δ=91, 550 B |
-|  | p99 | 557 | 0.66% | 34.5% (68.6%) | 0.84% | 0.0173% | 0.78% (7.29%) | 0.022% |  |
-|  | p99.9 | 1,195 | 0.40% | 44.1% (65.1%) | 1.26% | 0.0015% | 0.51% (2.00%) | 0.0037% |  |
-| `exponential_100` | p50 | 69.374 | 0.95% | 3.92% (12.1%) | 0.69% | 0.33% | 1.38% (4.39%) | 0.24% | 744 B; KLL k=8, 1,124 B; t-digest δ=135, 742 B |
-|  | p99 | 460 | 0.14% | 15.6% (30.5%) | 0.20% | 0.0055% | 0.72% (3.06%) | 0.0083% |  |
-|  | p99.9 | 691 | 0.83% | 22.3% (53.7%) | 0.19% | 0.0067% | 0.36% (3.96%) | 0.0016% |  |
-| `pareto_15` | p50 | 1.5884 | 0.72% | 1.61% (4.22%) | 1.22% | 0.54% | 1.18% (3.33%) | 0.90% | 420 B; KLL k=8, 1,124 B; t-digest δ=57, 414 B |
-|  | p99 | 21.589 | 0.22% | 76.5% (269.6%) | 3.75% | 0.0026% | 1.09% (7.76%) | 0.054% |  |
-|  | p99.9 | 97.925 | 0.58% | 74.8% (90.9%) | 1.83% | 0.0008% | 0.72% (3.65%) | 0.002% |  |
-| `loguniform_12_decades` | p50 | 1,010 | 0.76% | 30.2% (84.3%) | 11.4% | 0.0257% | 0.95% (2.23%) | 0.38% | 1,823 B; KLL k=53, 1,816 B; t-digest δ=378, 1,822 B |
-|  | p99 | 7.6074e+08 | 0.0144% | 20.9% (42.5%) | 0.00718% | 0.0007% | 0.85% (2.01%) | 0.0003% |  |
-|  | p99.9 | 9.7369e+08 | 0.66% | 10.2% (29.2%) | 0.00127% | 0.026% | 0.39% (1.26%) | 0.0002% |  |
-| `api_latency_ms` | p50 | 3.1942 | 0.87% | 1.71% (4.91%) | 3.52% | 0.25% | 0.55% (1.63%) | 1.02% | 752 B; KLL k=8, 1,124 B; t-digest δ=137, 750 B |
-|  | p99 | 1,157 | 0.35% | 79.9% (2493.2%) | 18.7% | 0.0019% | 1.00% (4.95%) | 0.067% |  |
-|  | p99.9 | 30,000 | 0.0998% | 96.7% (98.8%) | 0% | 0.10% | 0.97% (3.15%) | 0.10% |  |
-| `page_load_ms` | p50 | 1,302 | 0.15% | 2.93% (3.52%) | 1.18% | 0.0892% | 1.79% (2.07%) | 0.72% | 502 B; KLL k=8, 1,124 B; t-digest δ=79, 494 B |
-|  | p99 | 30,000 | 0.0998% | 58.1% (70.0%) | 0.00542% | 0.82% | 2.43% (3.48%) | 1.18% |  |
-|  | p99.9 | 36,292 | 0.94% | 17.3% (75.2%) | 1.18% | 0.0033% | 0.0826% (4.38%) | 0.0041% |  |
-| `session_length_s` | p50 | 86.248 | 0.73% | 6.14% (16.8%) | 1.48% | 0.13% | 1.11% (2.95%) | 0.27% | 832 B; KLL k=8, 1,124 B; t-digest δ=157, 822 B |
-|  | p99 | 1,800 | 0.56% | 4.46% (46.1%) | 0% | 1.73% | 1.92% (5.86%) | 1.00% |  |
-|  | p99.9 | 1,800 | 0.56% | 0% (4.46%) | 0% | 2.63% | 0.10% (2.82%) | 0.10% |  |
-| `order_values` | p50 | 29.99 | 0.91% | 0% (16.6%) | 7.14% | 2.22% | 2.22% (3.62%) | 2.22% | 463 B; KLL k=8, 1,124 B; t-digest δ=70, 462 B |
-|  | p99 | 1,900 | 0.0204% | 56.4% (117.4%) | 4.63% | 0.0001% | 1.48% (3.68%) | 0.0528% |  |
-|  | p99.9 | 12,675 | 0.26% | 93.0% (95.1%) | 5.76% | 0.0002% | 2.38% (3.70%) | 0.0064% |  |
-| `payments` | p50 | 22.25 | 0.76% | 8.85% (10.6%) | 1.45% | 0.13% | 1.65% (1.90%) | 0.26% | 1,245 B; KLL k=21, 1,236 B; t-digest δ=246, 1,230 B |
-|  | p99 | 3,448 | 0.44% | 48.0% (88.8%) | 0.71% | 0.0058% | 1.34% (4.79%) | 0.0097% |  |
-|  | p99.9 | 19,699 | 0.16% | 88.0% (91.8%) | 0.59% | 0.0001% | 1.53% (2.57%) | 0.0005% |  |
-| `metric_with_defaults` | p50 | 240 | 0.97% | 4.66% (6.03%) | 1.38% | 0.69% | 3.31% (4.18%) | 0.99% | 351 B; KLL k=8, 1,124 B; t-digest δ=42, 350 B |
-|  | p99 | 60,000 | 0.79% | 0% (99.1%) | 0% | 1.00% | 1.00% (5.57%) | 1.00% |  |
-|  | p99.9 | 60,000 | 0.79% | 0% (98.9%) | 0% | 0.10% | 0.10% (3.81%) | 0.10% |  |
-| `file_sizes_bytes` | p50 | 13,514 | 0.15% | 14.3% (19.8%) | 3.17% | 0.0144% | 1.54% (2.22%) | 0.31% | 1,276 B; KLL k=21, 1,236 B; t-digest δ=256, 1,254 B |
-|  | p99 | 2.0514e+07 | 0.66% | 75.0% (86.6%) | 0.11% | 0.0062% | 2.16% (4.06%) | 0.0009% |  |
-|  | p99.9 | 2.1525e+08 | 0.27% | 92.1% (97.6%) | 1.45% | 0.0003% | 1.07% (3.07%) | 0.0015% |  |
-| `bimodal_latency_ms` | p50 | 168 | 0.38% | 2.90% (8.74%) | 33.3% | 0.16% | 1.32% (4.40%) | 7.80% | 401 B; KLL k=8, 1,124 B; t-digest δ=57, 390 B |
-|  | p99 | 1,973 | 0.25% | 15.3% (21.5%) | 1.16% | 0.0161% | 1.44% (2.50%) | 0.0666% |  |
-|  | p99.9 | 2,769 | 0.36% | 31.2% (43.0%) | 0.75% | 0.003% | 1.12% (3.10%) | 0.0063% |  |
-| `network_flow_bytes` | p50 | 1,667 | 0.88% | 4.80% (9.06%) | 0.074% | 0.29% | 1.66% (2.84%) | 0.0258% | 1,113 B; KLL k=8, 1,124 B; t-digest δ=216, 1,102 B |
-|  | p99 | 428,250 | 0.25% | 90.9% (998.9%) | 1.03% | 0.002% | 1.60% (5.03%) | 0.0066% |  |
-|  | p99.9 | 2.0352e+07 | 0.13% | 99.3% (99.8%) | 1.09% | 0.0003% | 1.92% (4.48%) | 0.0011% |  |
+### At equal size
 
-### At 10M values, sized to match EulerSketch level 5
+Each sketch is set to the largest size that is at most the EulerSketch's. At level 5 even the smallest KLL (k = 8) is larger than the EulerSketch, so KLL is shown at that smallest setting. At level 8 all three are the same size.
+
+#### 1M values, sized to match EulerSketch level 5 (about 1.00%)
 
 | Dataset | Quantile | Exact value | Value error: EulerSketch | KLL | t-digest | \|Rank error\|: EulerSketch | KLL | t-digest | Sizes (EulerSketch; KLL; t-digest) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `uniform_0_1000` | p50 | 500 | 0.46% | 4.75% (9.16%) | 0.0354% | 0.23% | 2.38% (4.57%) | 0.0172% | 851 B; KLL k=8, 1,364 B; t-digest δ=152, 838 B |
-|  | p99 | 990 | 0.77% | 1.87% (3.25%) | 0.00275% | 0.76% | 1.85% (3.22%) | 0.0025% |  |
-|  | p99.9 | 999 | 0.32% | 1.17% (2.97%) | 0.000844% | 0.10% | 1.16% (2.96%) | 0.00075% |  |
-| `normal_100_15` | p50 | 100 | 0.48% | 0.52% (1.61%) | 0.15% | 1.27% | 1.39% (4.28%) | 0.40% | 187 B; KLL k=8, 1,364 B; t-digest δ=5, 190 B |
-|  | p99 | 135 | 0.56% | 6.69% (7.79%) | 1.13% | 0.13% | 1.85% (3.69%) | 0.24% |  |
-|  | p99.9 | 146 | 0.39% | 9.74% (14.5%) | 0.70% | 0.013% | 1.52% (4.59%) | 0.0216% |  |
-| `lognormal_4_1` | p50 | 54.565 | 0.94% | 1.44% (10.0%) | 1.09% | 0.38% | 0.57% (4.22%) | 0.44% | 762 B; KLL k=8, 1,364 B; t-digest δ=131, 758 B |
-|  | p99 | 559 | 0.34% | 25.9% (42.9%) | 0.28% | 0.00913% | 1.13% (2.87%) | 0.00748% |  |
-|  | p99.9 | 1,201 | 0.12% | 51.8% (55.2%) | 0.35% | 0.00036% | 0.81% (1.01%) | 0.00122% |  |
-| `exponential_100` | p50 | 69.317 | 0.87% | 2.52% (10.4%) | 0.33% | 0.30% | 0.89% (3.72%) | 0.12% | 1,063 B; KLL k=8, 1,364 B; t-digest δ=201, 1,054 B |
-|  | p99 | 461 | 0.24% | 19.1% (86.5%) | 0.20% | 0.0109% | 1.02% (3.14%) | 0.0087% |  |
-|  | p99.9 | 691 | 0.83% | 25.7% (46.9%) | 0.0851% | 0.00589% | 0.49% (2.45%) | 0.00065% |  |
-| `pareto_15` | p50 | 1.5873 | 0.80% | 3.71% (4.32%) | 1.88% | 0.59% | 2.92% (3.07%) | 1.38% | 594 B; KLL k=8, 1,364 B; t-digest δ=97, 590 B |
-|  | p99 | 21.568 | 0.12% | 58.2% (70.1%) | 0.89% | 0.00172% | 2.70% (5.11%) | 0.0125% |  |
-|  | p99.9 | 102 | 0.59% | 79.5% (87.7%) | 3.21% | 0.00092% | 0.95% (2.16%) | 0.00467% |  |
-| `loguniform_12_decades` | p50 | 1,005 | 0.23% | 14.3% (34.9%) | 4.75% | 0.00808% | 0.54% (1.08%) | 0.17% | 2,342 B; KLL k=66, 2,324 B; t-digest δ=481, 2,310 B |
-|  | p99 | 7.5819e+08 | 0.35% | 9.29% (22.3%) | 0.0121% | 0.013% | 0.32% (0.73%) | 0.00036% |  |
-|  | p99.9 | 9.7279e+08 | 0.57% | 6.31% (23.7%) | 0.00225% | 0.0204% | 0.24% (0.98%) | 5e-05% |  |
-| `api_latency_ms` | p50 | 3.1954 | 0.83% | 5.19% (20.7%) | 4.39% | 0.25% | 1.72% (8.62%) | 1.27% | 1,012 B; KLL k=8, 1,364 B; t-digest δ=183, 990 B |
-|  | p99 | 1,123 | 0.64% | 16.4% (76.0%) | 21.2% | 0.00282% | 0.90% (3.30%) | 0.0749% |  |
-|  | p99.9 | 30,000 | 0.0998% | 96.7% (98.3%) | 0% | 0.10% | 0.96% (2.42%) | 0.10% |  |
-| `page_load_ms` | p50 | 1,300 | 0.0518% | 3.94% (4.98%) | 1.30% | 0.0319% | 2.31% (3.08%) | 0.77% | 656 B; KLL k=8, 1,364 B; t-digest δ=104, 646 B |
-|  | p99 | 30,000 | 0.0998% | 70.0% (75.2%) | 3.84e-06% | 0.83% | 3.48% (4.27%) | 1.18% |  |
-|  | p99.9 | 36,025 | 0.20% | 16.7% (75.0%) | 0.31% | 0.00063% | 0.0751% (4.38%) | 0.00107% |  |
-| `session_length_s` | p50 | 86.194 | 0.66% | 9.89% (36.3%) | 1.09% | 0.12% | 1.86% (6.25%) | 0.20% | 1,158 B; KLL k=8, 1,364 B; t-digest δ=227, 1,158 B |
-|  | p99 | 1,800 | 0.56% | 0% (57.0%) | 0% | 1.70% | 1.00% (8.15%) | 1.00% |  |
+| [`uniform_0_1000`](DATASETS.md#uniform_0_1000) | p50 | 500 | 0.39% | 2.71% (3.30%) | 0.026% | 0.20% | 1.36% (1.65%) | 0.0135% | 589 B; KLL k=8, 1,124 B; t-digest δ=95, 566 B |
+|  | p99 | 990 | 0.76% | 1.18% (7.35%) | 0.000366% | 0.75% | 1.16% (7.28%) | 0.0003% |  |
+|  | p99.9 | 999 | 0.31% | 1.35% (7.61%) | 0.00192% | 0.10% | 1.33% (7.59%) | 0.0022% |  |
+| [`normal_100_15`](DATASETS.md#normal_100_15) | p50 | 99.978 | 0.50% | 0.92% (1.66%) | 0.13% | 1.33% | 2.43% (4.43%) | 0.35% | 147 B; KLL k=8, 1,124 B; t-digest δ=5, 174 B |
+|  | p99 | 135 | 0.57% | 2.66% (6.83%) | 1.23% | 0.13% | 0.86% (3.36%) | 0.27% |  |
+|  | p99.9 | 146 | 0.34% | 8.17% (12.2%) | 0.63% | 0.0121% | 0.98% (2.78%) | 0.02% |  |
+| [`lognormal_4_1`](DATASETS.md#lognormal_4_1) | p50 | 54.584 | 0.97% | 2.10% (3.02%) | 1.90% | 0.39% | 0.82% (1.21%) | 0.74% | 550 B; KLL k=8, 1,124 B; t-digest δ=91, 550 B |
+|  | p99 | 557 | 0.66% | 41.3% (45.6%) | 0.84% | 0.0173% | 2.64% (3.30%) | 0.022% |  |
+|  | p99.9 | 1,195 | 0.40% | 69.0% (73.1%) | 1.26% | 0.0015% | 2.65% (3.71%) | 0.0037% |  |
+| [`exponential_100`](DATASETS.md#exponential_100) | p50 | 69.374 | 0.95% | 3.53% (16.4%) | 0.69% | 0.33% | 1.22% (5.36%) | 0.24% | 744 B; KLL k=8, 1,124 B; t-digest δ=135, 742 B |
+|  | p99 | 460 | 0.14% | 13.2% (33.8%) | 0.20% | 0.0055% | 0.83% (3.74%) | 0.0083% |  |
+|  | p99.9 | 691 | 0.83% | 38.5% (55.9%) | 0.19% | 0.0067% | 1.31% (4.64%) | 0.0016% |  |
+| [`pareto_15`](DATASETS.md#pareto_15) | p50 | 1.5884 | 0.72% | 3.31% (4.97%) | 1.22% | 0.54% | 2.37% (3.49%) | 0.90% | 420 B; KLL k=8, 1,124 B; t-digest δ=57, 414 B |
+|  | p99 | 21.589 | 0.22% | 24.2% (52.1%) | 3.75% | 0.0026% | 0.46% (1.99%) | 0.054% |  |
+|  | p99.9 | 97.925 | 0.58% | 81.9% (132.2%) | 1.83% | 0.0008% | 0.61% (2.23%) | 0.002% |  |
+| [`loguniform_12_decades`](DATASETS.md#loguniform_12_decades) | p50 | 1,010 | 0.76% | 5.65% (32.3%) | 11.4% | 0.0257% | 0.21% (1.01%) | 0.38% | 1,823 B; KLL k=53, 1,816 B; t-digest δ=378, 1,822 B |
+|  | p99 | 7.6074e+08 | 0.0144% | 24.6% (32.6%) | 0.00718% | 0.0007% | 0.81% (1.44%) | 0.0003% |  |
+|  | p99.9 | 9.7369e+08 | 0.66% | 19.7% (27.5%) | 0.00127% | 0.026% | 0.80% (1.17%) | 0.0002% |  |
+| [`api_latency_ms`](DATASETS.md#api_latency_ms) | p50 | 3.1942 | 0.87% | 6.87% (14.4%) | 3.52% | 0.25% | 1.90% (4.93%) | 1.02% | 752 B; KLL k=8, 1,124 B; t-digest δ=137, 750 B |
+|  | p99 | 1,157 | 0.35% | 66.7% (332.2%) | 18.7% | 0.0019% | 1.78% (3.44%) | 0.067% |  |
+|  | p99.9 | 30,000 | 0.0998% | 96.7% (99.1%) | 0% | 0.10% | 0.97% (4.34%) | 0.10% |  |
+| [`page_load_ms`](DATASETS.md#page_load_ms) | p50 | 1,302 | 0.15% | 2.50% (5.47%) | 1.18% | 0.0892% | 1.49% (3.38%) | 0.72% | 502 B; KLL k=8, 1,124 B; t-digest δ=79, 494 B |
+|  | p99 | 30,000 | 0.0998% | 0% (19.8%) | 0.00542% | 0.82% | 0.82% (1.33%) | 1.18% |  |
+|  | p99.9 | 36,292 | 0.94% | 17.3% (41.5%) | 1.18% | 0.0033% | 0.0826% (0.0826%) | 0.0041% |  |
+| [`session_length_s`](DATASETS.md#session_length_s) | p50 | 86.248 | 0.73% | 2.06% (24.7%) | 1.48% | 0.13% | 0.38% (4.81%) | 0.27% | 832 B; KLL k=8, 1,124 B; t-digest δ=157, 822 B |
+|  | p99 | 1,800 | 0.56% | 3.38% (44.1%) | 0% | 1.73% | 1.86% (5.53%) | 1.00% |  |
+|  | p99.9 | 1,800 | 0.56% | 0% (17.5%) | 0% | 2.63% | 0.10% (3.60%) | 0.10% |  |
+| [`order_values`](DATASETS.md#order_values) | p50 | 29.99 | 0.91% | 0% (16.6%) | 7.14% | 2.22% | 2.22% (4.47%) | 2.22% | 463 B; KLL k=8, 1,124 B; t-digest δ=70, 462 B |
+|  | p99 | 1,900 | 0.0204% | 53.1% (72.1%) | 4.63% | 0.0001% | 1.48% (3.62%) | 0.0528% |  |
+|  | p99.9 | 12,675 | 0.26% | 92.6% (95.8%) | 5.76% | 0.0002% | 2.23% (4.52%) | 0.0064% |  |
+| [`payments`](DATASETS.md#payments) | p50 | 22.25 | 0.76% | 8.40% (19.7%) | 1.45% | 0.13% | 1.49% (3.40%) | 0.26% | 1,245 B; KLL k=21, 1,236 B; t-digest δ=246, 1,230 B |
+|  | p99 | 3,448 | 0.44% | 58.0% (451.1%) | 0.71% | 0.0058% | 0.79% (2.10%) | 0.0097% |  |
+|  | p99.9 | 19,699 | 0.16% | 70.8% (89.5%) | 0.59% | 0.0001% | 0.41% (1.85%) | 0.0005% |  |
+| [`metric_with_defaults`](DATASETS.md#metric_with_defaults) | p50 | 240 | 0.97% | 2.54% (7.46%) | 1.38% | 0.69% | 1.81% (5.15%) | 0.99% | 351 B; KLL k=8, 1,124 B; t-digest δ=42, 350 B |
+|  | p99 | 60,000 | 0.79% | 0% (99.0%) | 0% | 1.00% | 1.00% (4.72%) | 1.00% |  |
+|  | p99.9 | 60,000 | 0.79% | 0% (99.0%) | 0% | 0.10% | 0.10% (5.62%) | 0.10% |  |
+| [`file_sizes_bytes`](DATASETS.md#file_sizes_bytes) | p50 | 13,514 | 0.15% | 18.0% (31.4%) | 3.17% | 0.0144% | 1.99% (2.75%) | 0.31% | 1,276 B; KLL k=21, 1,236 B; t-digest δ=256, 1,254 B |
+|  | p99 | 2.0514e+07 | 0.66% | 78.5% (3506.2%) | 0.11% | 0.0062% | 1.41% (4.74%) | 0.0009% |  |
+|  | p99.9 | 2.1525e+08 | 0.27% | 95.6% (243.7%) | 1.45% | 0.0003% | 1.00% (2.31%) | 0.0015% |  |
+| [`bimodal_latency_ms`](DATASETS.md#bimodal_latency_ms) | p50 | 168 | 0.38% | 2.71% (4.61%) | 33.3% | 0.16% | 1.24% (1.81%) | 7.80% | 401 B; KLL k=8, 1,124 B; t-digest δ=57, 390 B |
+|  | p99 | 1,973 | 0.25% | 13.3% (24.1%) | 1.16% | 0.0161% | 1.17% (3.07%) | 0.0666% |  |
+|  | p99.9 | 2,769 | 0.36% | 32.9% (42.1%) | 0.75% | 0.003% | 1.30% (2.89%) | 0.0063% |  |
+| [`network_flow_bytes`](DATASETS.md#network_flow_bytes) | p50 | 1,667 | 0.88% | 9.60% (15.7%) | 0.074% | 0.29% | 3.00% (4.75%) | 0.0258% | 1,113 B; KLL k=8, 1,124 B; t-digest δ=216, 1,102 B |
+|  | p99 | 428,250 | 0.25% | 68.0% (94.1%) | 1.03% | 0.002% | 1.01% (5.32%) | 0.0066% |  |
+|  | p99.9 | 2.0352e+07 | 0.13% | 99.3% (99.8%) | 1.09% | 0.0003% | 1.91% (3.95%) | 0.0011% |  |
+
+#### 10M values, sized to match EulerSketch level 5 (about 1.00%)
+
+| Dataset | Quantile | Exact value | Value error: EulerSketch | KLL | t-digest | \|Rank error\|: EulerSketch | KLL | t-digest | Sizes (EulerSketch; KLL; t-digest) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [`uniform_0_1000`](DATASETS.md#uniform_0_1000) | p50 | 500 | 0.46% | 2.55% (10.0%) | 0.0354% | 0.23% | 1.27% (5.02%) | 0.0172% | 851 B; KLL k=8, 1,364 B; t-digest δ=152, 838 B |
+|  | p99 | 990 | 0.77% | 0.88% (4.03%) | 0.00275% | 0.76% | 0.87% (4.00%) | 0.0025% |  |
+|  | p99.9 | 999 | 0.32% | 0.54% (4.90%) | 0.000844% | 0.10% | 0.54% (4.90%) | 0.00075% |  |
+| [`normal_100_15`](DATASETS.md#normal_100_15) | p50 | 100 | 0.48% | 0.79% (1.82%) | 0.15% | 1.27% | 2.11% (4.81%) | 0.40% | 187 B; KLL k=8, 1,364 B; t-digest δ=5, 190 B |
+|  | p99 | 135 | 0.56% | 5.21% (8.33%) | 1.13% | 0.13% | 1.77% (4.07%) | 0.24% |  |
+|  | p99.9 | 146 | 0.39% | 7.92% (12.0%) | 0.70% | 0.013% | 0.92% (2.67%) | 0.0216% |  |
+| [`lognormal_4_1`](DATASETS.md#lognormal_4_1) | p50 | 54.565 | 0.94% | 7.54% (18.0%) | 1.09% | 0.38% | 3.13% (7.89%) | 0.44% | 762 B; KLL k=8, 1,364 B; t-digest δ=131, 758 B |
+|  | p99 | 559 | 0.34% | 38.0% (62.1%) | 0.28% | 0.00913% | 2.23% (7.75%) | 0.00748% |  |
+|  | p99.9 | 1,201 | 0.12% | 53.3% (77.2%) | 0.35% | 0.00036% | 0.89% (5.25%) | 0.00122% |  |
+| [`exponential_100`](DATASETS.md#exponential_100) | p50 | 69.317 | 0.87% | 4.18% (10.7%) | 0.33% | 0.30% | 1.43% (3.85%) | 0.12% | 1,063 B; KLL k=8, 1,364 B; t-digest δ=201, 1,054 B |
+|  | p99 | 461 | 0.24% | 27.9% (35.4%) | 0.20% | 0.0109% | 1.74% (3.21%) | 0.0087% |  |
+|  | p99.9 | 691 | 0.83% | 29.9% (54.2%) | 0.0851% | 0.00589% | 0.68% (4.11%) | 0.00065% |  |
+| [`pareto_15`](DATASETS.md#pareto_15) | p50 | 1.5873 | 0.80% | 0.91% (5.10%) | 1.88% | 0.59% | 0.69% (3.59%) | 1.38% | 594 B; KLL k=8, 1,364 B; t-digest δ=97, 590 B |
+|  | p99 | 21.568 | 0.12% | 71.7% (166.3%) | 0.89% | 0.00172% | 3.02% (5.83%) | 0.0125% |  |
+|  | p99.9 | 102 | 0.59% | 85.3% (89.1%) | 3.21% | 0.00092% | 1.63% (2.60%) | 0.00467% |  |
+| [`loguniform_12_decades`](DATASETS.md#loguniform_12_decades) | p50 | 1,005 | 0.23% | 7.24% (25.8%) | 4.75% | 0.00808% | 0.25% (0.82%) | 0.17% | 2,342 B; KLL k=66, 2,324 B; t-digest δ=481, 2,310 B |
+|  | p99 | 7.5819e+08 | 0.35% | 12.5% (25.3%) | 0.0121% | 0.013% | 0.42% (1.06%) | 0.00036% |  |
+|  | p99.9 | 9.7279e+08 | 0.57% | 12.3% (23.5%) | 0.00225% | 0.0204% | 0.48% (0.97%) | 5e-05% |  |
+| [`api_latency_ms`](DATASETS.md#api_latency_ms) | p50 | 3.1954 | 0.83% | 4.06% (6.88%) | 4.39% | 0.25% | 1.18% (2.13%) | 1.27% | 1,012 B; KLL k=8, 1,364 B; t-digest δ=183, 990 B |
+|  | p99 | 1,123 | 0.64% | 70.5% (86.5%) | 21.2% | 0.00282% | 2.41% (6.93%) | 0.0749% |  |
+|  | p99.9 | 30,000 | 0.0998% | 96.8% (99.4%) | 0% | 0.10% | 1.79% (6.82%) | 0.10% |  |
+| [`page_load_ms`](DATASETS.md#page_load_ms) | p50 | 1,300 | 0.0518% | 3.49% (12.6%) | 1.30% | 0.0319% | 2.15% (7.00%) | 0.77% | 656 B; KLL k=8, 1,364 B; t-digest δ=104, 646 B |
+|  | p99 | 30,000 | 0.0998% | 14.5% (69.0%) | 3.84e-06% | 0.83% | 1.28% (3.37%) | 1.18% |  |
+|  | p99.9 | 36,025 | 0.20% | 16.7% (28.8%) | 0.31% | 0.00063% | 0.0751% (2.18%) | 0.00107% |  |
+| [`session_length_s`](DATASETS.md#session_length_s) | p50 | 86.194 | 0.66% | 10.2% (23.3%) | 1.09% | 0.12% | 1.81% (4.54%) | 0.20% | 1,158 B; KLL k=8, 1,364 B; t-digest δ=227, 1,158 B |
+|  | p99 | 1,800 | 0.56% | 0% (0%) | 0% | 1.70% | 1.00% (1.00%) | 1.00% |  |
 |  | p99.9 | 1,800 | 0.56% | 0% (0%) | 0% | 2.60% | 0.10% (0.10%) | 0.10% |  |
-| `order_values` | p50 | 29.99 | 0.91% | 0% (16.7%) | 8.01% | 2.14% | 2.14% (4.90%) | 2.14% | 666 B; KLL k=8, 1,364 B; t-digest δ=110, 662 B |
-|  | p99 | 1,910 | 0.51% | 54.3% (69.7%) | 3.49% | 0.00601% | 1.56% (3.20%) | 0.0406% |  |
-|  | p99.9 | 12,931 | 0.26% | 90.2% (94.8%) | 2.91% | 0.00028% | 1.53% (3.40%) | 0.00312% |  |
-| `payments` | p50 | 22.31 | 0.49% | 2.20% (6.19%) | 1.73% | 0.0868% | 0.41% (1.12%) | 0.32% | 1,751 B; KLL k=40, 1,740 B; t-digest δ=353, 1,742 B |
-|  | p99 | 3,443 | 0.57% | 31.1% (122.5%) | 0.23% | 0.00753% | 0.61% (0.65%) | 0.00282% |  |
-|  | p99.9 | 20,054 | 0.38% | 85.8% (88.2%) | 0.35% | 0.00058% | 1.19% (1.53%) | 0.00052% |  |
-| `metric_with_defaults` | p50 | 240 | 0.98% | 4.06% (8.50%) | 0.89% | 0.71% | 2.96% (6.29%) | 0.64% | 474 B; KLL k=8, 1,364 B; t-digest δ=68, 470 B |
-|  | p99 | 60,000 | 0.79% | 98.6% (98.8%) | 0% | 1.00% | 1.70% (2.49%) | 1.00% |  |
-|  | p99.9 | 60,000 | 0.79% | 0% (98.6%) | 0% | 0.10% | 0.10% (2.60%) | 0.10% |  |
-| `file_sizes_bytes` | p50 | 13,465 | 0.21% | 8.62% (21.2%) | 3.29% | 0.0202% | 0.90% (1.94%) | 0.32% | 1,713 B; KLL k=38, 1,700 B; t-digest δ=342, 1,710 B |
-|  | p99 | 2.0300e+07 | 0.38% | 604.4% (1118.0%) | 0.42% | 0.0032% | 0.89% (1.01%) | 0.00355% |  |
-|  | p99.9 | 2.1191e+08 | 0.17% | 32.5% (95.8%) | 0.60% | 0.00029% | 0.0521% (1.91%) | 0.00066% |  |
-| `bimodal_latency_ms` | p50 | 168 | 0.38% | 3.85% (11.4%) | 48.9% | 0.16% | 1.77% (6.03%) | 8.97% | 519 B; KLL k=8, 1,364 B; t-digest δ=76, 510 B |
-|  | p99 | 1,970 | 0.43% | 18.3% (69.4%) | 0.38% | 0.0257% | 1.74% (6.02%) | 0.023% |  |
-|  | p99.9 | 2,763 | 0.58% | 23.5% (41.8%) | 0.46% | 0.00464% | 0.56% (2.82%) | 0.00362% |  |
-| `network_flow_bytes` | p50 | 1,667 | 0.88% | 2.94% (6.24%) | 0.28% | 0.28% | 0.99% (2.01%) | 0.0967% | 1,527 B; KLL k=23, 1,504 B; t-digest δ=301, 1,510 B |
-|  | p99 | 434,681 | 0.76% | 80.9% (155.6%) | 1.68% | 0.00459% | 0.49% (2.86%) | 0.0101% |  |
-|  | p99.9 | 2.0010e+07 | 0.18% | 87.2% (97.6%) | 0.69% | 0.00014% | 0.24% (0.85%) | 0.00042% |  |
+| [`order_values`](DATASETS.md#order_values) | p50 | 29.99 | 0.91% | 0% (0.0333%) | 8.01% | 2.14% | 2.14% (2.86%) | 2.14% | 666 B; KLL k=8, 1,364 B; t-digest δ=110, 662 B |
+|  | p99 | 1,910 | 0.51% | 35.0% (91.6%) | 3.49% | 0.00601% | 0.57% (5.41%) | 0.0406% |  |
+|  | p99.9 | 12,931 | 0.26% | 83.4% (93.7%) | 2.91% | 0.00028% | 0.77% (2.69%) | 0.00312% |  |
+| [`payments`](DATASETS.md#payments) | p50 | 22.31 | 0.49% | 2.51% (4.80%) | 1.73% | 0.0868% | 0.45% (0.89%) | 0.32% | 1,751 B; KLL k=40, 1,740 B; t-digest δ=353, 1,742 B |
+|  | p99 | 3,443 | 0.57% | 46.8% (1554.9%) | 0.23% | 0.00753% | 0.83% (0.97%) | 0.00282% |  |
+|  | p99.9 | 20,054 | 0.38% | 79.2% (184.2%) | 0.35% | 0.00058% | 0.51% (1.21%) | 0.00052% |  |
+| [`metric_with_defaults`](DATASETS.md#metric_with_defaults) | p50 | 240 | 0.98% | 2.96% (9.29%) | 0.89% | 0.71% | 2.14% (6.88%) | 0.64% | 474 B; KLL k=8, 1,364 B; t-digest δ=68, 470 B |
+|  | p99 | 60,000 | 0.79% | 98.9% (99.1%) | 0% | 1.00% | 3.25% (6.69%) | 1.00% |  |
+|  | p99.9 | 60,000 | 0.79% | 0% (99.0%) | 0% | 0.10% | 0.10% (5.11%) | 0.10% |  |
+| [`file_sizes_bytes`](DATASETS.md#file_sizes_bytes) | p50 | 13,465 | 0.21% | 5.82% (20.9%) | 3.29% | 0.0202% | 0.57% (1.91%) | 0.32% | 1,713 B; KLL k=38, 1,700 B; t-digest δ=342, 1,710 B |
+|  | p99 | 2.0300e+07 | 0.38% | 62.3% (458.4%) | 0.42% | 0.0032% | 0.81% (1.29%) | 0.00355% |  |
+|  | p99.9 | 2.1191e+08 | 0.17% | 78.9% (95.9%) | 0.60% | 0.00029% | 0.38% (1.97%) | 0.00066% |  |
+| [`bimodal_latency_ms`](DATASETS.md#bimodal_latency_ms) | p50 | 168 | 0.38% | 3.33% (6.53%) | 48.9% | 0.16% | 1.51% (2.47%) | 8.97% | 519 B; KLL k=8, 1,364 B; t-digest δ=76, 510 B |
+|  | p99 | 1,970 | 0.43% | 22.8% (45.2%) | 0.38% | 0.0257% | 0.92% (2.78%) | 0.023% |  |
+|  | p99.9 | 2,763 | 0.58% | 22.6% (36.1%) | 0.46% | 0.00464% | 0.51% (1.74%) | 0.00362% |  |
+| [`network_flow_bytes`](DATASETS.md#network_flow_bytes) | p50 | 1,667 | 0.88% | 0.90% (4.98%) | 0.28% | 0.28% | 0.31% (1.71%) | 0.0967% | 1,527 B; KLL k=23, 1,504 B; t-digest δ=301, 1,510 B |
+|  | p99 | 434,681 | 0.76% | 88.5% (95250.6%) | 1.68% | 0.00459% | 0.69% (2.87%) | 0.0101% |  |
+|  | p99.9 | 2.0010e+07 | 0.18% | 97.2% (1971.4%) | 0.69% | 0.00014% | 0.60% (2.44%) | 0.00042% |  |
 
-### At 1M values, each library at its default setting
+#### 1M values, sized to match EulerSketch level 8 (about 0.12%)
+
+| Dataset | Quantile | Exact value | Value error: EulerSketch | KLL | t-digest | \|Rank error\|: EulerSketch | KLL | t-digest | Sizes (EulerSketch; KLL; t-digest) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [`uniform_0_1000`](DATASETS.md#uniform_0_1000) | p50 | 500 | 0.00924% | 0.14% (0.43%) | 0.0031% | 0.0038% | 0.0675% (0.22%) | 0.0016% | 3,195 B; KLL k=118, 3,104 B; t-digest δ=701, 3,190 B |
+|  | p99 | 990 | 0.12% | 0.22% (0.59%) | 0.001% | 0.11% | 0.21% (0.59%) | 0.0005% |  |
+|  | p99.9 | 999 | 0.0568% | 0.17% (0.36%) | 0.000118% | 0.0558% | 0.17% (0.35%) | 0.0005% |  |
+| [`normal_100_15`](DATASETS.md#normal_100_15) | p50 | 99.978 | 0.12% | 0.65% (1.15%) | 0.00954% | 0.32% | 1.73% (3.05%) | 0.0239% | 717 B; KLL k=8, 1,124 B; t-digest δ=125, 710 B |
+|  | p99 | 135 | 0.048% | 6.51% (9.18%) | 0.0423% | 0.014% | 2.49% (3.58%) | 0.0097% |  |
+|  | p99.9 | 146 | 0.0317% | 13.1% (13.9%) | 0.0199% | 0.0016% | 3.39% (4.00%) | 0.0011% |  |
+| [`lognormal_4_1`](DATASETS.md#lognormal_4_1) | p50 | 54.584 | 0.0983% | 0.73% (1.59%) | 0.0253% | 0.0357% | 0.29% (0.62%) | 0.0078% | 3,141 B; KLL k=118, 3,104 B; t-digest δ=686, 3,126 B |
+|  | p99 | 557 | 0.0422% | 4.98% (54.7%) | 0.0445% | 0.0016% | 0.15% (0.71%) | 0.0016% |  |
+|  | p99.9 | 1,195 | 0.0255% | 41.1% (59.3%) | 0.12% | 0.0001% | 0.15% (0.50%) | 0.0004% |  |
+| [`exponential_100`](DATASETS.md#exponential_100) | p50 | 69.374 | 0.0762% | 0.72% (1.31%) | 0.00249% | 0.0261% | 0.25% (0.46%) | 0.0005% | 4,124 B; KLL k=161, 3,896 B; t-digest δ=910, 4,118 B |
+|  | p99 | 460 | 0.0101% | 6.89% (7.03%) | 0.0163% | 0.0004% | 0.27% (0.38%) | 0.0003% |  |
+|  | p99.9 | 691 | 0.0467% | 24.8% (44.6%) | 0.0165% | 0.0003% | 0.32% (0.57%) | 0% |  |
+| [`pareto_15`](DATASETS.md#pareto_15) | p50 | 1.5884 | 0.0996% | 0.79% (1.86%) | 0.0379% | 0.0786% | 0.60% (1.36%) | 0.029% | 2,290 B; KLL k=78, 2,284 B; t-digest δ=488, 2,262 B |
+|  | p99 | 21.589 | 0.0934% | 31.8% (89.7%) | 0.0782% | 0.0011% | 0.63% (0.90%) | 0.0013% |  |
+|  | p99.9 | 97.925 | 0.0456% | 69.8% (76.1%) | 0.17% | 0.0001% | 0.52% (0.79%) | 0.0002% |  |
+| [`loguniform_12_decades`](DATASETS.md#loguniform_12_decades) | p50 | 1,010 | 0.12% | 2.98% (5.02%) | 0.19% | 0.0044% | 0.10% (0.18%) | 0.007% | 10,374 B; KLL k=433, 10,348 B; t-digest δ=2365, 10,342 B |
+|  | p99 | 7.6074e+08 | 0.11% | 3.58% (8.96%) | 0.00183% | 0.004% | 0.13% (0.34%) | 0.0001% |  |
+|  | p99.9 | 9.7369e+08 | 0.0352% | 1.15% (2.81%) | 0.00172% | 0.0017% | 0.047% (0.11%) | 0.0002% |  |
+| [`api_latency_ms`](DATASETS.md#api_latency_ms) | p50 | 3.1942 | 0.00739% | 2.12% (2.43%) | 0.12% | 0.0026% | 0.68% (0.72%) | 0.039% | 4,047 B; KLL k=158, 4,040 B; t-digest δ=902, 4,046 B |
+|  | p99 | 1,157 | 0.0285% | 13.6% (332.2%) | 0.72% | 0.0004% | 0.0736% (0.66%) | 0.0032% |  |
+|  | p99.9 | 30,000 | 0.0203% | 0% (95.8%) | 0% | 0.21% | 0.10% (0.86%) | 0.10% |  |
+| [`page_load_ms`](DATASETS.md#page_load_ms) | p50 | 1,302 | 0.0165% | 0.73% (1.69%) | 0.00277% | 0.0099% | 0.45% (1.02%) | 0.0017% | 2,703 B; KLL k=96, 2,668 B; t-digest δ=585, 2,694 B |
+|  | p99 | 30,000 | 0.0203% | 0% (0%) | 0% | 1.18% | 0.82% (0.82%) | 0.82% |  |
+|  | p99.9 | 36,292 | 0.0598% | 17.3% (17.3%) | 0.0256% | 0.0002% | 0.0826% (0.0826%) | 0% |  |
+| [`session_length_s`](DATASETS.md#session_length_s) | p50 | 86.248 | 0.0979% | 2.02% (2.85%) | 0.0404% | 0.0197% | 0.37% (0.54%) | 0.0073% | 4,531 B; KLL k=179, 4,512 B; t-digest δ=1029, 4,526 B |
+|  | p99 | 1,800 | 0.0708% | 0% (0%) | 0% | 1.00% | 1.00% (1.00%) | 1.00% |  |
+|  | p99.9 | 1,800 | 0.0708% | 0% (0%) | 0% | 0.10% | 0.10% (0.10%) | 0.10% |  |
+| [`order_values`](DATASETS.md#order_values) | p50 | 29.99 | 0.0385% | 0% (0%) | 1.02% | 2.22% | 2.22% (2.22%) | 2.22% | 1,708 B; KLL k=48, 1,696 B; t-digest δ=359, 1,702 B |
+|  | p99 | 1,900 | 0.0996% | 59.7% (693.2%) | 0.18% | 0.0016% | 0.92% (1.98%) | 0.0017% |  |
+|  | p99.9 | 12,675 | 0.12% | 63.0% (92.4%) | 0.22% | 0.0004% | 0.24% (2.16%) | 0.0002% |  |
+| [`payments`](DATASETS.md#payments) | p50 | 22.25 | 0.11% | 1.08% (1.53%) | 0.0206% | 0.02% | 0.20% (0.28%) | 0.0031% | 6,550 B; KLL k=269, 6,508 B; t-digest δ=1466, 6,526 B |
+|  | p99 | 3,448 | 0.0668% | 16.0% (34.5%) | 0.0198% | 0.0008% | 0.19% (0.32%) | 0.0003% |  |
+|  | p99.9 | 19,699 | 0.0436% | 42.6% (171.2%) | 0.0802% | 0.0001% | 0.0499% (0.11%) | 0.0001% |  |
+| [`metric_with_defaults`](DATASETS.md#metric_with_defaults) | p50 | 240 | 0.0975% | 0.85% (2.45%) | 0.0242% | 0.0668% | 0.60% (1.74%) | 0.0164% | 1,859 B; KLL k=53, 1,816 B; t-digest δ=389, 1,846 B |
+|  | p99 | 60,000 | 0.085% | 0% (0%) | 0% | 1.00% | 1.00% (1.00%) | 1.00% |  |
+|  | p99.9 | 60,000 | 0.085% | 0% (0%) | 0% | 1.90% | 0.10% (0.10%) | 0.10% |  |
+| [`file_sizes_bytes`](DATASETS.md#file_sizes_bytes) | p50 | 13,514 | 0.0232% | 0.85% (1.67%) | 0.0893% | 0.0014% | 0.0842% (0.17%) | 0.0098% | 6,439 B; KLL k=264, 6,404 B; t-digest δ=1472, 6,414 B |
+|  | p99 | 2.0514e+07 | 0.0355% | 18.6% (25.6%) | 0.0122% | 0.0005% | 0.19% (0.20%) | 0.0004% |  |
+|  | p99.9 | 2.1525e+08 | 0.11% | 47.1% (211.4%) | 0.088% | 0.0001% | 0.0712% (0.093%) | 0% |  |
+| [`bimodal_latency_ms`](DATASETS.md#bimodal_latency_ms) | p50 | 168 | 0.0117% | 1.49% (2.62%) | 0.19% | 0.0034% | 0.62% (1.19%) | 0.0753% | 2,235 B; KLL k=75, 2,220 B; t-digest δ=474, 2,230 B |
+|  | p99 | 1,973 | 0.12% | 8.31% (15.1%) | 0.0375% | 0.0076% | 0.59% (1.20%) | 0.0021% |  |
+|  | p99.9 | 2,769 | 0.0126% | 19.8% (33.0%) | 0.0347% | 0.0002% | 0.38% (1.32%) | 0.0003% |  |
+| [`network_flow_bytes`](DATASETS.md#network_flow_bytes) | p50 | 1,667 | 0.00317% | 0.72% (1.14%) | 0.0174% | 0.0042% | 0.25% (0.37%) | 0.0157% | 5,260 B; KLL k=210, 5,224 B; t-digest δ=1178, 5,254 B |
+|  | p99 | 428,250 | 0.12% | 38.3% (47.5%) | 0.17% | 0.0013% | 0.18% (0.20%) | 0.0013% |  |
+|  | p99.9 | 2.0352e+07 | 0.00723% | 89.3% (737.7%) | 0.17% | 0% | 0.20% (0.28%) | 0.0002% |  |
+
+#### 10M values, sized to match EulerSketch level 8 (about 0.12%)
+
+| Dataset | Quantile | Exact value | Value error: EulerSketch | KLL | t-digest | \|Rank error\|: EulerSketch | KLL | t-digest | Sizes (EulerSketch; KLL; t-digest) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [`uniform_0_1000`](DATASETS.md#uniform_0_1000) | p50 | 500 | 0.0808% | 0.65% (1.07%) | 0.00167% | 0.0403% | 0.32% (0.54%) | 0.00083% | 4,865 B; KLL k=184, 4,828 B; t-digest δ=1048, 4,862 B |
+|  | p99 | 990 | 0.11% | 0.17% (0.29%) | 0.000139% | 0.11% | 0.17% (0.29%) | 0.00015% |  |
+|  | p99.9 | 999 | 0.0514% | 0.21% (0.54%) | 4.33e-05% | 0.0506% | 0.21% (0.53%) | 3e-05% |  |
+| [`normal_100_15`](DATASETS.md#normal_100_15) | p50 | 100 | 0.11% | 0.55% (1.51%) | 0.00491% | 0.29% | 1.47% (4.00%) | 0.0132% | 994 B; KLL k=8, 1,364 B; t-digest δ=182, 990 B |
+|  | p99 | 135 | 0.0646% | 3.91% (7.84%) | 0.0194% | 0.016% | 1.42% (4.26%) | 0.00488% |  |
+|  | p99.9 | 146 | 0.0206% | 11.3% (12.3%) | 0.0179% | 0.00063% | 2.23% (2.83%) | 0.00055% |  |
+| [`lognormal_4_1`](DATASETS.md#lognormal_4_1) | p50 | 54.565 | 0.0645% | 0.51% (0.67%) | 0.0101% | 0.0257% | 0.20% (0.27%) | 0.00399% | 4,532 B; KLL k=170, 4,524 B; t-digest δ=974, 4,518 B |
+|  | p99 | 559 | 0.0267% | 7.87% (17.0%) | 0.0185% | 0.00073% | 0.19% (0.35%) | 0.00038% |  |
+|  | p99.9 | 1,201 | 0.00704% | 21.6% (160.5%) | 0.0132% | 3e-05% | 0.0619% (0.17%) | 3e-05% |  |
+| [`exponential_100`](DATASETS.md#exponential_100) | p50 | 69.317 | 0.00597% | 0.10% (0.43%) | 0.0116% | 0.002% | 0.0363% (0.15%) | 0.00382% | 6,236 B; KLL k=244, 6,236 B; t-digest δ=1356, 6,230 B |
+|  | p99 | 461 | 0.11% | 3.94% (7.24%) | 0.00462% | 0.00493% | 0.18% (0.28%) | 8e-05% |  |
+|  | p99.9 | 691 | 0.0467% | 14.6% (25.3%) | 0.00235% | 0.0003% | 0.17% (0.47%) | 1e-05% |  |
+| [`pareto_15`](DATASETS.md#pareto_15) | p50 | 1.5873 | 0.0775% | 0.34% (0.48%) | 0.00997% | 0.0588% | 0.25% (0.36%) | 0.00753% | 3,418 B; KLL k=119, 3,408 B; t-digest δ=724, 3,406 B |
+|  | p99 | 21.568 | 0.00501% | 7.36% (79.7%) | 0.0669% | 4e-05% | 0.10% (0.58%) | 0.00084% |  |
+|  | p99.9 | 102 | 0.0332% | 67.1% (77.2%) | 0.0632% | 5e-05% | 0.42% (0.80%) | 7e-05% |  |
+| [`loguniform_12_decades`](DATASETS.md#loguniform_12_decades) | p50 | 1,005 | 0.10% | 2.38% (5.92%) | 0.14% | 0.0036% | 0.086% (0.22%) | 0.00488% | 14,519 B; KLL k=599, 14,512 B; t-digest δ=3217, 14,494 B |
+|  | p99 | 7.5819e+08 | 0.0196% | 1.68% (3.41%) | 0.00119% | 0.00084% | 0.0612% (0.13%) | 4e-05% |  |
+|  | p99.9 | 9.7279e+08 | 0.0566% | 2.87% (7.38%) | 0.00321% | 0.00187% | 0.11% (0.28%) | 8e-05% |  |
+| [`api_latency_ms`](DATASETS.md#api_latency_ms) | p50 | 3.1954 | 0.0463% | 0.54% (2.17%) | 0.0554% | 0.0141% | 0.16% (0.69%) | 0.0168% | 5,761 B; KLL k=223, 5,740 B; t-digest δ=1256, 5,742 B |
+|  | p99 | 1,123 | 0.014% | 74.1% (345.3%) | 0.17% | 6e-05% | 0.17% (0.67%) | 0.00091% |  |
+|  | p99.9 | 30,000 | 0.0203% | 0% (83.3%) | 0% | 0.20% | 0.10% (0.23%) | 0.10% |  |
+| [`page_load_ms`](DATASETS.md#page_load_ms) | p50 | 1,300 | 0.0781% | 0.67% (0.97%) | 0.0256% | 0.0467% | 0.40% (0.59%) | 0.0155% | 3,805 B; KLL k=136, 3,760 B; t-digest δ=806, 3,758 B |
+|  | p99 | 30,000 | 0.0203% | 0% (0%) | 0% | 1.18% | 0.82% (0.82%) | 0.82% |  |
+|  | p99.9 | 36,025 | 0.0706% | 11.4% (16.7%) | 0.027% | 0.00019% | 0.0447% (0.0751%) | 6e-05% |  |
+| [`session_length_s`](DATASETS.md#session_length_s) | p50 | 86.194 | 0.035% | 0.79% (1.15%) | 0.0241% | 0.00657% | 0.14% (0.21%) | 0.00446% | 6,709 B; KLL k=264, 6,668 B; t-digest δ=1475, 6,662 B |
+|  | p99 | 1,800 | 0.0708% | 0% (0%) | 0% | 1.00% | 1.00% (1.00%) | 1.00% |  |
+|  | p99.9 | 1,800 | 0.0708% | 0% (0%) | 0% | 0.10% | 0.10% (0.10%) | 0.10% |  |
+| [`order_values`](DATASETS.md#order_values) | p50 | 29.99 | 0.0385% | 0% (0%) | 0.78% | 2.14% | 2.14% (2.14%) | 2.14% | 2,746 B; KLL k=89, 2,728 B; t-digest δ=577, 2,742 B |
+|  | p99 | 1,910 | 0.12% | 43.9% (413.6%) | 0.0825% | 0.00138% | 0.64% (0.86%) | 0.00106% |  |
+|  | p99.9 | 12,931 | 0.11% | 74.8% (85.2%) | 0.30% | 0.0001% | 0.32% (0.90%) | 0.00038% |  |
+| [`payments`](DATASETS.md#payments) | p50 | 22.31 | 0.12% | 0.58% (1.79%) | 0.00265% | 0.0219% | 0.10% (0.32%) | 0.00262% | 9,614 B; KLL k=391, 9,608 B; t-digest δ=2106, 9,582 B |
+|  | p99 | 3,443 | 0.0471% | 5.56% (16.0%) | 0.00654% | 0.00051% | 0.0679% (0.26%) | 8e-05% |  |
+|  | p99.9 | 20,054 | 0.00648% | 34.3% (196.2%) | 0.00745% | 1e-05% | 0.0747% (0.19%) | 1e-05% |  |
+| [`metric_with_defaults`](DATASETS.md#metric_with_defaults) | p50 | 240 | 0.11% | 0.69% (1.14%) | 0.0113% | 0.0759% | 0.49% (0.82%) | 0.00836% | 2,564 B; KLL k=80, 2,528 B; t-digest δ=535, 2,550 B |
+|  | p99 | 60,000 | 0.085% | 0% (0%) | 0% | 1.00% | 1.00% (1.00%) | 1.00% |  |
+|  | p99.9 | 60,000 | 0.085% | 0% (0%) | 0% | 1.90% | 0.10% (0.10%) | 0.10% |  |
+| [`file_sizes_bytes`](DATASETS.md#file_sizes_bytes) | p50 | 13,465 | 0.0901% | 1.20% (2.27%) | 0.0749% | 0.00928% | 0.12% (0.22%) | 0.00769% | 9,232 B; KLL k=374, 9,216 B; t-digest δ=2042, 9,206 B |
+|  | p99 | 2.0300e+07 | 0.0125% | 11.1% (12.8%) | 0.0118% | 0.00011% | 0.0933% (0.11%) | 0.0001% |  |
+|  | p99.9 | 2.1191e+08 | 0.0426% | 54.3% (8173.9%) | 0.00659% | 8e-05% | 0.0969% (0.10%) | 1e-05% |  |
+| [`bimodal_latency_ms`](DATASETS.md#bimodal_latency_ms) | p50 | 168 | 0.0129% | 0.72% (1.57%) | 0.19% | 0.00539% | 0.30% (0.69%) | 0.0796% | 3,081 B; KLL k=104, 3,056 B; t-digest δ=646, 3,078 B |
+|  | p99 | 1,970 | 0.0562% | 6.25% (12.7%) | 0.00538% | 0.00307% | 0.30% (0.62%) | 0.00033% |  |
+|  | p99.9 | 2,763 | 0.0423% | 18.7% (20.6%) | 0.00239% | 0.00037% | 0.34% (0.41%) | 3e-05% |  |
+| [`network_flow_bytes`](DATASETS.md#network_flow_bytes) | p50 | 1,667 | 0.00317% | 0.36% (0.78%) | 0.011% | 0.00301% | 0.14% (0.28%) | 0.00301% | 7,881 B; KLL k=317, 7,880 B; t-digest δ=1711, 7,878 B |
+|  | p99 | 434,681 | 0.11% | 19.3% (28.3%) | 0.0395% | 0.00071% | 0.11% (0.14%) | 0.00027% |  |
+|  | p99.9 | 2.0010e+07 | 0.0469% | 983.8% (8391.9%) | 0.024% | 6e-05% | 0.0757% (0.093%) | 4e-05% |  |
+
+### At equal accuracy
+
+How large must a KLL or a t-digest be to return values as accurate as an EulerSketch's? For each dataset, each library was tried at growing settings (KLL at k = 8, 16, 32 and so on up to 65,535, its largest; t-digest at compression 25, 50, 100, 200, 500 and so on up to 20,000) until its value error at p50, p99 and p99.9 was within the EulerSketch level's relative error, in all 5 runs for KLL. The table gives the first setting that got there and its size. "Not reached" means even the largest setting tried was outside it at one of the three quantiles; its size is given in parentheses.
+
+This is a measurement on one dataset, not a guarantee: KLL and t-digest promise nothing about the value, so the same setting can miss on other data.
+
+#### Within the relative error of EulerSketch level 5 (about 1.00%)
+
+| Dataset | Values | EulerSketch bytes | KLL setting | KLL bytes | KLL ÷ EulerSketch | t-digest setting | t-digest bytes | t-digest ÷ EulerSketch |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [`uniform_0_1000`](DATASETS.md#uniform_0_1000) | 1M | 589 | k = 256 | 6,268 | 11× | compression 25 | 270 | 0.5× |
+| [`uniform_0_1000`](DATASETS.md#uniform_0_1000) | 10M | 851 | k = 256 | 6,532 | 7.7× | compression 25 | 270 | 0.3× |
+| [`normal_100_15`](DATASETS.md#normal_100_15) | 1M | 147 | k = 4096 | 93,180 | 634× | compression 25 | 254 | 1.7× |
+| [`normal_100_15`](DATASETS.md#normal_100_15) | 10M | 187 | k = 4096 | 96,876 | 518× | compression 25 | 286 | 1.5× |
+| [`lognormal_4_1`](DATASETS.md#lognormal_4_1) | 1M | 550 | k = 32768 | 638,888 | 1,162× | compression 100 | 582 | 1.1× |
+| [`lognormal_4_1`](DATASETS.md#lognormal_4_1) | 10M | 762 | k = 32768 | 753,528 | 989× | compression 200 | 1,062 | 1.4× |
+| [`exponential_100`](DATASETS.md#exponential_100) | 1M | 744 | k = 16384 | 345,028 | 464× | compression 100 | 582 | 0.8× |
+| [`exponential_100`](DATASETS.md#exponential_100) | 10M | 1,063 | k = 16384 | 384,324 | 362× | compression 200 | 1,054 | 1.0× |
+| [`pareto_15`](DATASETS.md#pareto_15) | 1M | 420 | not reached | (1,019,480 at k = 65535) |  | compression 200 | 1,030 | 2.5× |
+| [`pareto_15`](DATASETS.md#pareto_15) | 10M | 594 | k = 65535 | 1,502,132 | 2,529× | compression 500 | 2,390 | 4.0× |
+| [`loguniform_12_decades`](DATASETS.md#loguniform_12_decades) | 1M | 1,823 | k = 8192 | 177,112 | 97× | compression 1000 | 4,534 | 2.5× |
+| [`loguniform_12_decades`](DATASETS.md#loguniform_12_decades) | 10M | 2,342 | k = 4096 | 96,876 | 41× | compression 2000 | 9,126 | 3.9× |
+| [`api_latency_ms`](DATASETS.md#api_latency_ms) | 1M | 752 | k = 32768 | 638,888 | 850× | compression 1000 | 4,486 | 6.0× |
+| [`api_latency_ms`](DATASETS.md#api_latency_ms) | 10M | 1,012 | k = 32768 | 753,528 | 745× | compression 1000 | 4,638 | 4.6× |
+| [`page_load_ms`](DATASETS.md#page_load_ms) | 1M | 502 | k = 32768 | 638,888 | 1,273× | compression 100 | 606 | 1.2× |
+| [`page_load_ms`](DATASETS.md#page_load_ms) | 10M | 656 | k = 65535 | 1,502,132 | 2,290× | compression 200 | 1,078 | 1.6× |
+| [`session_length_s`](DATASETS.md#session_length_s) | 1M | 832 | k = 512 | 12,184 | 15× | compression 200 | 1,014 | 1.2× |
+| [`session_length_s`](DATASETS.md#session_length_s) | 10M | 1,158 | k = 512 | 12,472 | 11× | compression 200 | 1,046 | 0.9× |
+| [`order_values`](DATASETS.md#order_values) | 1M | 463 | k = 65535 | 1,019,480 | 2,202× | compression 500 | 2,310 | 5.0× |
+| [`order_values`](DATASETS.md#order_values) | 10M | 666 | not reached | (1,502,132 at k = 65535) |  | compression 500 | 2,390 | 3.6× |
+| [`payments`](DATASETS.md#payments) | 1M | 1,245 | not reached | (1,019,480 at k = 65535) |  | compression 500 | 2,382 | 1.9× |
+| [`payments`](DATASETS.md#payments) | 10M | 1,751 | not reached | (1,502,132 at k = 65535) |  | compression 500 | 2,422 | 1.4× |
+| [`metric_with_defaults`](DATASETS.md#metric_with_defaults) | 1M | 351 | k = 128 | 3,304 | 9.4× | compression 100 | 598 | 1.7× |
+| [`metric_with_defaults`](DATASETS.md#metric_with_defaults) | 10M | 474 | k = 256 | 6,532 | 14× | compression 100 | 614 | 1.3× |
+| [`file_sizes_bytes`](DATASETS.md#file_sizes_bytes) | 1M | 1,276 | not reached | (1,019,480 at k = 65535) |  | compression 500 | 2,302 | 1.8× |
+| [`file_sizes_bytes`](DATASETS.md#file_sizes_bytes) | 10M | 1,713 | k = 65535 | 1,502,132 | 877× | compression 1000 | 4,646 | 2.7× |
+| [`bimodal_latency_ms`](DATASETS.md#bimodal_latency_ms) | 1M | 401 | k = 16384 | 345,028 | 860× | compression 200 | 1,038 | 2.6× |
+| [`bimodal_latency_ms`](DATASETS.md#bimodal_latency_ms) | 10M | 519 | k = 8192 | 194,056 | 374× | compression 200 | 1,062 | 2.0× |
+| [`network_flow_bytes`](DATASETS.md#network_flow_bytes) | 1M | 1,113 | not reached | (1,019,480 at k = 65535) |  | compression 500 | 2,334 | 2.1× |
+| [`network_flow_bytes`](DATASETS.md#network_flow_bytes) | 10M | 1,527 | not reached | (1,502,132 at k = 65535) |  | compression 500 | 2,398 | 1.6× |
+
+At level 5, over these 30 cases: KLL reached the accuracy in 23, at a median 518× the EulerSketch's size, and did not reach it at its largest setting in 7. t-digest reached it in 30, at a median 1.7× the EulerSketch's size, and was the smaller of the two in 5.
+
+#### Within the relative error of EulerSketch level 8 (about 0.12%)
+
+| Dataset | Values | EulerSketch bytes | KLL setting | KLL bytes | KLL ÷ EulerSketch | t-digest setting | t-digest bytes | t-digest ÷ EulerSketch |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [`uniform_0_1000`](DATASETS.md#uniform_0_1000) | 1M | 3,195 | k = 4096 | 93,180 | 29× | compression 100 | 598 | 0.2× |
+| [`uniform_0_1000`](DATASETS.md#uniform_0_1000) | 10M | 4,865 | k = 2048 | 48,960 | 10× | compression 50 | 398 | 0.1× |
+| [`normal_100_15`](DATASETS.md#normal_100_15) | 1M | 717 | k = 32768 | 638,888 | 891× | compression 50 | 374 | 0.5× |
+| [`normal_100_15`](DATASETS.md#normal_100_15) | 10M | 994 | k = 32768 | 753,528 | 758× | compression 200 | 1,070 | 1.1× |
+| [`lognormal_4_1`](DATASETS.md#lognormal_4_1) | 1M | 3,141 | not reached | (1,019,480 at k = 65535) |  | compression 1000 | 4,486 | 1.4× |
+| [`lognormal_4_1`](DATASETS.md#lognormal_4_1) | 10M | 4,532 | not reached | (1,502,132 at k = 65535) |  | compression 500 | 2,414 | 0.5× |
+| [`exponential_100`](DATASETS.md#exponential_100) | 1M | 4,124 | not reached | (1,019,480 at k = 65535) |  | compression 500 | 2,350 | 0.6× |
+| [`exponential_100`](DATASETS.md#exponential_100) | 10M | 6,236 | not reached | (1,502,132 at k = 65535) |  | compression 500 | 2,430 | 0.4× |
+| [`pareto_15`](DATASETS.md#pareto_15) | 1M | 2,290 | not reached | (1,019,480 at k = 65535) |  | compression 1000 | 4,502 | 2.0× |
+| [`pareto_15`](DATASETS.md#pareto_15) | 10M | 3,418 | not reached | (1,502,132 at k = 65535) |  | compression 1000 | 4,638 | 1.4× |
+| [`loguniform_12_decades`](DATASETS.md#loguniform_12_decades) | 1M | 10,374 | k = 32768 | 638,888 | 62× | compression 5000 | 21,678 | 2.1× |
+| [`loguniform_12_decades`](DATASETS.md#loguniform_12_decades) | 10M | 14,519 | k = 32768 | 753,528 | 52× | compression 5000 | 22,310 | 1.5× |
+| [`api_latency_ms`](DATASETS.md#api_latency_ms) | 1M | 4,047 | not reached | (1,019,480 at k = 65535) |  | compression 2000 | 8,766 | 2.2× |
+| [`api_latency_ms`](DATASETS.md#api_latency_ms) | 10M | 5,761 | not reached | (1,502,132 at k = 65535) |  | compression 5000 | 22,254 | 3.9× |
+| [`page_load_ms`](DATASETS.md#page_load_ms) | 1M | 2,703 | not reached | (1,019,480 at k = 65535) |  | compression 500 | 2,350 | 0.9× |
+| [`page_load_ms`](DATASETS.md#page_load_ms) | 10M | 3,805 | not reached | (1,502,132 at k = 65535) |  | compression 500 | 2,414 | 0.6× |
+| [`session_length_s`](DATASETS.md#session_length_s) | 1M | 4,531 | k = 4096 | 93,180 | 21× | compression 500 | 2,294 | 0.5× |
+| [`session_length_s`](DATASETS.md#session_length_s) | 10M | 6,709 | k = 8192 | 194,056 | 29× | compression 500 | 2,382 | 0.4× |
+| [`order_values`](DATASETS.md#order_values) | 1M | 1,708 | not reached | (1,019,480 at k = 65535) |  | compression 2000 | 8,814 | 5.2× |
+| [`order_values`](DATASETS.md#order_values) | 10M | 2,746 | not reached | (1,502,132 at k = 65535) |  | compression 2000 | 8,974 | 3.3× |
+| [`payments`](DATASETS.md#payments) | 1M | 6,550 | not reached | (1,019,480 at k = 65535) |  | compression 1000 | 4,518 | 0.7× |
+| [`payments`](DATASETS.md#payments) | 10M | 9,614 | not reached | (1,502,132 at k = 65535) |  | compression 1000 | 4,646 | 0.5× |
+| [`metric_with_defaults`](DATASETS.md#metric_with_defaults) | 1M | 1,859 | k = 1024 | 24,108 | 13× | compression 200 | 1,022 | 0.5× |
+| [`metric_with_defaults`](DATASETS.md#metric_with_defaults) | 10M | 2,564 | k = 2048 | 48,960 | 19× | compression 500 | 2,398 | 0.9× |
+| [`file_sizes_bytes`](DATASETS.md#file_sizes_bytes) | 1M | 6,439 | not reached | (1,019,480 at k = 65535) |  | compression 2000 | 8,750 | 1.4× |
+| [`file_sizes_bytes`](DATASETS.md#file_sizes_bytes) | 10M | 9,232 | not reached | (1,502,132 at k = 65535) |  | compression 2000 | 8,990 | 1.0× |
+| [`bimodal_latency_ms`](DATASETS.md#bimodal_latency_ms) | 1M | 2,235 | not reached | (1,019,480 at k = 65535) |  | compression 1000 | 4,486 | 2.0× |
+| [`bimodal_latency_ms`](DATASETS.md#bimodal_latency_ms) | 10M | 3,081 | not reached | (1,502,132 at k = 65535) |  | compression 1000 | 4,662 | 1.5× |
+| [`network_flow_bytes`](DATASETS.md#network_flow_bytes) | 1M | 5,260 | not reached | (1,019,480 at k = 65535) |  | compression 10000 | 43,118 | 8.2× |
+| [`network_flow_bytes`](DATASETS.md#network_flow_bytes) | 10M | 7,881 | not reached | (1,502,132 at k = 65535) |  | compression 2000 | 9,150 | 1.2× |
+
+At level 8, over these 30 cases: KLL reached the accuracy in 10, at a median 29× the EulerSketch's size, and did not reach it at its largest setting in 20. t-digest reached it in 30, at a median 1.0× the EulerSketch's size, and was the smaller of the two in 15.
+
+What these datasets show:
+
+- **KLL needs from about ten to a few thousand times the bytes, or does not get there.** A rank-error sketch has to resolve ranks in the tail finely enough for the value to follow, and in a long tail that takes a very large sketch.
+- **t-digest gets there at a size close to EulerSketch's.** It was larger on most of the heavy-tailed and spiky datasets and smaller on several others, the uniform one most of all.
+- **The difference that remains is the guarantee.** Each t-digest setting above was found by measuring against the exact answer, dataset by dataset, at three quantiles. An EulerSketch level gives its relative error on any data and at every quantile, without that search.
+
+### Each library at its default setting, 1M values
 
 KLL at k = 200 and t-digest at compression 100, against EulerSketch at its default level 5. Sizes differ here; the last column gives them.
 
 | Dataset | p99 value error: EulerSketch | KLL | t-digest | p99.9 value error: EulerSketch | KLL | t-digest | Bytes (EulerSketch; KLL; t-digest) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `uniform_0_1000` | 0.76% | 0.29% (0.36%) | 0.000761% | 0.31% | 0.11% (0.41%) | 0.00134% | 589; 5,000; 598 |
-| `normal_100_15` | 0.57% | 0.58% (1.50%) | 0.0915% | 0.34% | 3.42% (5.27%) | 0.016% | 147; 5,000; 606 |
-| `lognormal_4_1` | 0.66% | 6.89% (21.8%) | 0.63% | 0.40% | 15.1% (210.8%) | 0.84% | 550; 5,000; 582 |
-| `exponential_100` | 0.14% | 3.73% (7.66%) | 0.15% | 0.83% | 8.12% (17.4%) | 0.11% | 744; 5,000; 582 |
-| `pareto_15` | 0.22% | 9.93% (18.1%) | 1.90% | 0.58% | 45.6% (100.1%) | 2.02% | 420; 5,000; 590 |
-| `loguniform_12_decades` | 0.0144% | 3.57% (8.29%) | 0.0216% | 0.66% | 1.74% (7.82%) | 0.00504% | 1,823; 5,000; 598 |
-| `api_latency_ms` | 0.35% | 90.1% (171.5%) | 48.7% | 0.0998% | 0% (83.3%) | 0% | 752; 5,000; 598 |
-| `page_load_ms` | 0.0998% | 0% (0%) | 0% | 0.94% | 17.3% (230.2%) | 0.73% | 502; 5,000; 606 |
+| `uniform_0_1000` | 0.76% | 0.34% (0.39%) | 0.000761% | 0.31% | 0.0612% (0.12%) | 0.00134% | 589; 5,000; 598 |
+| `normal_100_15` | 0.57% | 1.48% (2.16%) | 0.0915% | 0.34% | 4.61% (8.11%) | 0.016% | 147; 5,000; 606 |
+| `lognormal_4_1` | 0.66% | 3.52% (12.7%) | 0.63% | 0.40% | 8.18% (26.6%) | 0.84% | 550; 5,000; 582 |
+| `exponential_100` | 0.14% | 1.23% (4.83%) | 0.15% | 0.83% | 12.9% (15.5%) | 0.11% | 744; 5,000; 582 |
+| `pareto_15` | 0.22% | 14.9% (34.4%) | 1.90% | 0.58% | 59.9% (88.6%) | 2.02% | 420; 5,000; 590 |
+| `loguniform_12_decades` | 0.0144% | 4.08% (10.2%) | 0.0216% | 0.66% | 5.46% (8.40%) | 0.00504% | 1,823; 5,000; 598 |
+| `api_latency_ms` | 0.35% | 41.5% (167.2%) | 48.7% | 0.0998% | 0% (83.3%) | 0% | 752; 5,000; 598 |
+| `page_load_ms` | 0.0998% | 0% (0%) | 0% | 0.94% | 17.3% (76.3%) | 0.73% | 502; 5,000; 606 |
 | `session_length_s` | 0.56% | 0% (0%) | 0% | 0.56% | 0% (0%) | 0% | 832; 5,000; 598 |
-| `order_values` | 0.0204% | 21.3% (32.6%) | 2.45% | 0.26% | 27.4% (60.9%) | 5.07% | 463; 5,000; 598 |
-| `payments` | 0.44% | 23.0% (61.9%) | 2.22% | 0.16% | 75.4% (282.2%) | 4.07% | 1,245; 5,000; 582 |
+| `order_values` | 0.0204% | 12.0% (25.3%) | 2.45% | 0.26% | 897.7% (1279.5%) | 5.07% | 463; 5,000; 598 |
+| `payments` | 0.44% | 14.7% (90.7%) | 2.22% | 0.16% | 44.9% (166.0%) | 4.07% | 1,245; 5,000; 582 |
 | `metric_with_defaults` | 0.79% | 0% (0%) | 0% | 0.79% | 0% (0%) | 0% | 351; 5,000; 598 |
-| `file_sizes_bytes` | 0.66% | 20.8% (77.0%) | 2.93% | 0.27% | 65.9% (100.1%) | 1.53% | 1,276; 5,000; 598 |
-| `bimodal_latency_ms` | 0.25% | 3.35% (9.10%) | 0.14% | 0.36% | 3.39% (18.1%) | 0.0301% | 401; 5,000; 582 |
-| `network_flow_bytes` | 0.25% | 17.1% (208.5%) | 11.9% | 0.13% | 102.9% (1267.9%) | 8.99% | 1,113; 5,000; 598 |
+| `file_sizes_bytes` | 0.66% | 12.8% (115.2%) | 2.93% | 0.27% | 42.4% (169.9%) | 1.53% | 1,276; 5,000; 598 |
+| `bimodal_latency_ms` | 0.25% | 3.19% (5.07%) | 0.14% | 0.36% | 12.7% (33.1%) | 0.0301% | 401; 5,000; 582 |
+| `network_flow_bytes` | 0.25% | 120.0% (200.2%) | 11.9% | 0.13% | 78.5% (814.7%) | 8.99% | 1,113; 5,000; 598 |
 
-What these datasets show: on smooth data all three return values close to the truth at the median. In long tails and around spikes, a small error in rank becomes a large error in value for the rank-error sketches, while EulerSketch stays within α. On rank error the order is the other way round wherever many values share a bucket. Every row, including each KLL run, is in [`results/rank_comparison/`](results/rank_comparison).
+What these datasets show: on smooth data all three return values close to the truth at the median. In long tails and around spikes, a small error in rank becomes a large error in value for the rank-error sketches, while EulerSketch stays within α. On rank error the order is the other way round wherever many values share a bucket.
 
 ![The distribution of api_latency_ms with the p1 to p99.9 estimates of EulerSketch, KLL and t-digest marked on the cumulative panel. EulerSketch's markers sit on the curve at every quantile. In the tail, where the curve is nearly flat between the timeout spikes, the KLL and t-digest markers sit far to the left or right of it: a small rank error there is a large value error. The tables above hold every number.](figures/estimates_api_latency_ms.svg)
+
+### What the result files hold
+
+[`results/rank_comparison/`](results/rank_comparison) has one file per dataset, and one row per sketch, setting, run and quantile. EulerSketch's own rows are in [`results/quantiles/`](results/quantiles).
+
+| Column | Meaning |
+| --- | --- |
+| `dataset` | The dataset's name in the [catalog](DATASETS.md) |
+| `size` | How many values the sketch was built from: the first 1,000,000 or 10,000,000 of the dataset |
+| `eulersketch_level` | The EulerSketch accuracy level this row is matched against, 5 or 8. It is 0 for the default-setting rows, which are matched against nothing |
+| `match` | Why this setting was chosen. `equal_size`: the largest setting whose bytes are at most the EulerSketch's. `smallest_possible`: the library's smallest setting, used when even that is larger than the EulerSketch. `equal_accuracy`: the first setting on the ladder whose value error at p50, p99 and p99.9 is within the level's relative error. `accuracy_not_reached`: the largest setting on the ladder, which was still outside it. `default`: the library's default setting. `same_accuracy`: DDSketch built at the level's relative accuracy |
+| `sketch` | `kll`, `tdigest` or `ddsketch` |
+| `setting` | The library's parameter: k for KLL, compression for t-digest, relative accuracy for DDSketch |
+| `bytes` | The sketch's serialized size: `toByteArray` for KLL, `smallByteSize` for t-digest, the compact encoding for DDSketch |
+| `trial` | The run number, 0 to 4 for KLL, which is randomized, and 0 for the others |
+| `q` | The quantile asked for, from 0.01 to 0.999 |
+| `exact` | The exact quantile of the raw values, from the committed ground truth |
+| `estimate` | The value the sketch returned |
+| `value_rel_err` | \|estimate − exact\| ÷ \|exact\| |
+| `true_rank_at_or_below` | The share of the raw values at or below the estimate: the rank the returned value really has |
+| `rank_err` | `true_rank_at_or_below` minus `q` |
 
 ## Two-sample tests
 

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 300" width="760" height="300" role="img" font-family="Helvetica, Arial, sans-serif">
 <title>Bytes per sketch by number of values, level 5 (about 1%)</title>
-<desc>Mean encoded bytes over five smooth distributions at each size. 10 values: EulerSketch 14, DDSketch compact 40, DDSketch protobuf 1,049; 100 values: EulerSketch 54, DDSketch compact 146, DDSketch protobuf 1,804; 1K values: EulerSketch 115, DDSketch compact 372, DDSketch protobuf 2,340; 10K values: EulerSketch 206, DDSketch compact 540, DDSketch protobuf 2,879; 100K values: EulerSketch 335, DDSketch compact 768, DDSketch protobuf 3,638; 1M values: EulerSketch 490, DDSketch compact 1,012, DDSketch protobuf 4,153; 10M values: EulerSketch 691, DDSketch compact 1,334, DDSketch protobuf 5,159; 100M values: EulerSketch 911, DDSketch compact 1,644, DDSketch protobuf 5,510.</desc>
+<desc>Mean encoded bytes over the catalog at each size. 10 values: EulerSketch 14, DDSketch compact 36; 100 values: EulerSketch 48, DDSketch compact 123; 1K values: EulerSketch 125, DDSketch compact 382; 10K values: EulerSketch 224, DDSketch compact 613; 100K values: EulerSketch 360, DDSketch compact 815; 1M values: EulerSketch 525, DDSketch compact 1,092; 10M values: EulerSketch 721, DDSketch compact 1,358; 100M values: EulerSketch 945, DDSketch compact 1,669.</desc>
 <rect width="760" height="300" fill="#ffffff"/>
 <text x="64" y="16" font-size="13" fill="#191919" text-anchor="start" font-weight="bold">Bytes per sketch by number of values, level 5 (about 1%)</text>
 <line x1="64" y1="260" x2="610" y2="260" stroke="#e4e4e4" stroke-width="1"/>
@@ -20,37 +20,26 @@
 <text x="507.62" y="275" font-size="11" fill="#666666" text-anchor="middle">10M</text>
 <text x="575.88" y="275" font-size="11" fill="#666666" text-anchor="middle">100M</text>
 <text transform="rotate(-90 12 147)" x="12" y="147" font-size="11" fill="#666666" text-anchor="middle">bytes (log scale)</text>
-<path d="M98.12 248.99 L166.38 204.95 L234.62 179.98 L302.88 160.99 L371.12 145.15 L439.38 132.67 L507.62 121.41 L575.88 112.38" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round"/>
-<circle cx="98.12" cy="248.99" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
-<circle cx="166.38" cy="204.95" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
-<circle cx="234.62" cy="179.98" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
-<circle cx="302.88" cy="160.99" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
-<circle cx="371.12" cy="145.15" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
-<circle cx="439.38" cy="132.67" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
-<circle cx="507.62" cy="121.41" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
-<circle cx="575.88" cy="112.38" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
-<path d="M98.12 214.64 L166.38 172.29 L234.62 141.67 L302.88 129.48 L371.12 117.99 L439.38 108.94 L507.62 99.9 L575.88 93.08" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round"/>
-<circle cx="98.12" cy="214.64" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
-<circle cx="166.38" cy="172.29" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
-<circle cx="234.62" cy="141.67" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
-<circle cx="302.88" cy="129.48" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
-<circle cx="371.12" cy="117.99" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
-<circle cx="439.38" cy="108.94" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
-<circle cx="507.62" cy="99.9" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
-<circle cx="575.88" cy="93.08" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
-<path d="M98.12 107.76 L166.38 90.03 L234.62 81.52 L302.88 74.73 L371.12 67.09 L439.38 62.75 L507.62 55.65 L575.88 53.5" fill="none" stroke="#00b894" stroke-width="2" stroke-linejoin="round"/>
-<circle cx="98.12" cy="107.76" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
-<circle cx="166.38" cy="90.03" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
-<circle cx="234.62" cy="81.52" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
-<circle cx="302.88" cy="74.73" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
-<circle cx="371.12" cy="67.09" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
-<circle cx="439.38" cy="62.75" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
-<circle cx="507.62" cy="55.65" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
-<circle cx="575.88" cy="53.5" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
-<circle cx="622" cy="53.5" r="4" fill="#00b894" stroke="#ffffff" stroke-width="1.5"/>
-<text x="630" y="57.5" font-size="10.5" fill="#191919" text-anchor="start">DDSketch protobuf</text>
-<circle cx="622" cy="93.08" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
-<text x="630" y="97.08" font-size="10.5" fill="#191919" text-anchor="start">DDSketch compact</text>
-<circle cx="622" cy="112.38" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
-<text x="630" y="116.38" font-size="10.5" fill="#191919" text-anchor="start">EulerSketch</text>
+<path d="M98.12 249.34 L166.38 208.64 L234.62 177.37 L302.88 158.3 L371.12 142.8 L439.38 130.4 L507.62 120.02 L575.88 111.19" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="98.12" cy="249.34" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="166.38" cy="208.64" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="234.62" cy="177.37" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="302.88" cy="158.3" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="371.12" cy="142.8" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="439.38" cy="130.4" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="507.62" cy="120.02" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="575.88" cy="111.19" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<path d="M98.12 217.71 L166.38 177.99 L234.62 140.85 L302.88 125.32 L371.12 116.02 L439.38 106.45 L507.62 99.32 L575.88 92.58" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="98.12" cy="217.71" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="166.38" cy="177.99" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="234.62" cy="140.85" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="302.88" cy="125.32" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="371.12" cy="116.02" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="439.38" cy="106.45" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="507.62" cy="99.32" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="575.88" cy="92.58" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="622" cy="92.58" r="4" fill="#f47230" stroke="#ffffff" stroke-width="1.5"/>
+<text x="630" y="96.58" font-size="10.5" fill="#191919" text-anchor="start">DDSketch compact</text>
+<circle cx="622" cy="111.19" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
+<text x="630" y="115.19" font-size="10.5" fill="#191919" text-anchor="start">EulerSketch</text>
 </svg>

@@ -34,7 +34,7 @@ The normative definition of EulerSketch: the byte format, the math, the rules of
 
 ## Overview
 
-EulerSketch v1 stores a relative-error quantile sketch as integer bucket counts, bit-packed in blocks of 16, with each store laid out densely or sparsely, whichever is smaller. At 1% accuracy and 10M values a sketch averages about 691 bytes across five smooth distributions, 7.5× smaller than DDSketch's protobuf encoding (5,159 bytes) and 1.9× smaller than its compact encoding (1,334 bytes), as measured by the [public benchmark](../benchmarks/RESULTS.md#size).
+EulerSketch v1 stores a relative-error quantile sketch as integer bucket counts, bit-packed in blocks of 16, with each store laid out densely or sparsely, whichever is smaller. At 1% accuracy and 10M values a sketch averages about 721 bytes across the 54 datasets of the [public benchmark](../benchmarks/RESULTS.md#size), 1.9× smaller than DDSketch's compact encoding (1,358 bytes), the smaller of DDSketch's two encodings.
 
 The sketch answers quantile queries such as the median with a guaranteed relative error on the returned value: at 1% accuracy, a reported median of 50 means the true median lies between about 49.5 and 50.5. It uses the same logarithmic bucket mapping as DDSketch, so its accuracy guarantee and exact mergeability carry over.
 
@@ -76,7 +76,7 @@ A quantile query walks the counts in index order until the running total reaches
 - **Merges are exact.** Sketches with the same m share bucket boundaries, so merging adds counts bucket by bucket and matches a sketch built from all the values at once. Because the result does not depend on the order in which values arrive or how the data is split, a large dataset can be sketched in parallel across a cluster and the partial sketches merged at the end.
 - **Signs and zero are handled separately.** Negative values go in a mirror store keyed on |v|, and zero gets its own count.
 
-EulerSketch keeps this mapping unchanged (see [Index mapping](#index-mapping)). What it changes serves two aims. First, several small storage savings add up: integer counts instead of doubles, bit-packing in blocks of 16, a dense or sparse layout per store and a header of only 3 bytes at common accuracies together make a sketch about 7.5× smaller than DDSketch's protobuf encoding ([size results](../benchmarks/RESULTS.md#size)). Second, the design favors general-purpose use and interoperability: a whole-number m, whose powers of two form a ladder of 16 accuracy levels (level 5, m = 16, is 1%), lets any two sketches on the ladder merge, and one byte format with one portable logarithm lets Spark, Trino and other big data engines read, write and merge each other's sketches identically.
+EulerSketch keeps this mapping unchanged (see [Index mapping](#index-mapping)). What it changes serves two aims. First, several small storage savings add up: integer counts instead of doubles, bit-packing in blocks of 16, a dense or sparse layout per store and a header of only 3 bytes at common accuracies together make a sketch about half the size of DDSketch's compact encoding, the smaller of its two ([size results](../benchmarks/RESULTS.md#size)). Second, the design favors general-purpose use and interoperability: a whole-number m, whose powers of two form a ladder of 16 accuracy levels (level 5, m = 16, is 1%), lets any two sketches on the ladder merge, and one byte format with one portable logarithm lets Spark, Trino and other big data engines read, write and merge each other's sketches identically.
 
 ## Design decisions
 
@@ -85,7 +85,7 @@ The sizes of the finished format, against DDSketch's own encodings, come from th
 | Decision | v1 choice | Evidence |
 | --- | --- | --- |
 | Count type | Unsigned integers | Real Spark and Trino workloads almost always add values with weight 1. Doubles cost 8 bytes per bucket. |
-| Count encoding | Bit-packed in blocks of 16, one width byte per block | Smaller than DDSketch's encodings at 1% accuracy at every size from 10 to 100M values: 691 B at 10M values, against 1,334 B for DDSketch compact and 5,159 B for protobuf ([size results](../benchmarks/RESULTS.md#size)). Design benchmark: smaller than varints at every size from 1K to 100M, 704 B against 1,050 B at 10M values. |
+| Count encoding | Bit-packed in blocks of 16, one width byte per block | Smaller than DDSketch's compact encoding at 1% accuracy at every size from 10 to 100M values: 721 B at 10M values, against 1,358 B, averaged over 54 datasets ([size results](../benchmarks/RESULTS.md#size)). Design benchmark: smaller than varints at every size from 1K to 100M, 704 B against 1,050 B at 10M values. |
 | Block size | 16 | Design benchmark: blocks of 8, 32, 64, 128 and 256 were all larger at 1%; 128 adds about 15%. |
 | Bucket layout | Dense or sparse per store, flagged in the header | Design benchmark: columns of small integers stay sparse at any size: sparse takes 39% of dense at 1% accuracy and 15% at 0.1%. Long-tailed integer data (Zipf) saves 12–19% at 1%; smooth distributions stay dense. The flag costs no extra bytes. |
 | Mapping parameter | A whole-number scaling factor m, stored as a varint (1 byte up to m = 127); buckets use s = 3.125 m | Whole-number factors let a sketch merge with any sketch whose factor divides its own, at the coarser accuracy. Storing the factor keeps Spark and Trino on identical bucket boundaries; computing it would cost only about 9 ns per load (design benchmark). The constant 3.125 is exact in binary and puts the 1% level at m = 16, so every power of two from 1 (about 16%) to 32,768 (0.0005%) is a useful level. As a varint, m takes 1 byte at every level from 16% to 0.25%, so the header is 3 bytes instead of 6: 9–13% smaller for sketches of 1 to 100 values, though zstd in Parquet already compresses the repeated header bytes away. |
@@ -304,7 +304,7 @@ Values in x's own bucket may be below, equal to or above x, and the sketch canno
 The rank of x is the fraction of the sketch's values at or below x, the usual cumulative distribution convention. With N the total count:
 
 ```math
-\frac{B(x)}{N} \;\le\; \operatorname{rank}(x) \;\le\; \frac{B(x) + c(x)}{N}
+\frac{B(x)}{N} \;\le\; \mathrm{rank}(x) \;\le\; \frac{B(x) + c(x)}{N}
 ```
 
 - An empty sketch returns NULL. A NaN x is an error even then.

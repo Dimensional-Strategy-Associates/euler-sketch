@@ -20,6 +20,7 @@ Use it when most of these hold:
 - The summary should be **stored and merged later**: daily into monthly, partitions into totals, the rows of a cube into any slice.
 - More than one engine or language needs to read the same stored summaries.
 - Two groups need comparing from stored sketches rather than raw rows, such as the arms of an A/B experiment.
+- A sliding window over stored sketches should be cheap to move: add the newest period's sketch and subtract the oldest with `euler_sketch_subtract`, instead of merging the whole window again. See [Rolling windows with subtraction](patterns/rolling-windows.md).
 - A query uses `approx_percentile` today and should get a guarantee on the value instead. `euler_approx_percentile` and `euler_approx_percentiles` are one-call replacements. Switch to `euler_sketch_agg` as soon as the result should be stored or merged.
 
 ## When to use something else
@@ -64,6 +65,7 @@ The sizes below are measured bytes for one sketch of 10 million values, on two o
 - **Size grows by about 1.8 times per level** on this data, because each level doubles the number of buckets.
 - **Size depends on the range of the values, not much on their number.** The level-5 `api_latency_ms` sketch is 194 bytes at 1,000 values, 752 bytes at 1 million and 1,248 bytes at 100 million.
 - **Rule of thumb:** start at level 5. Go finer only when a specific decision needs it, such as telling apart values less than 2% apart or a drift threshold near 1%.
+- **For A/B tests, start at level 8.** If the sketches will be compared with `euler_sketch_ab_mann_whitney`, level 5 is likely too coarse: a difference smaller than a bucket is invisible to the test, and the certain bounds on its probability are about as wide as the test's own sampling noise at 20,000 values per arm and wider beyond that. Level 8 makes both eight times smaller. The math is under [Mann-Whitney: what bucketing changes](design/research-notes.md#mann-whitney-what-bucketing-changes).
 - **Use one level per column and record it.** Sketches at different levels merge at the coarser level. See [Storing sketches](usage/storing-sketches.md#record-the-accuracy-level).
 
 ## Core ideas in five minutes

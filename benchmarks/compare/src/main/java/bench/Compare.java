@@ -33,7 +33,7 @@ import org.apache.datasketches.kll.KllDoublesSketch;
  *
  * <pre>
  * Compare sizes NAME DATA SKETCHES OUT        sizes of EulerSketch and DDSketch, with and without zstd
- * Compare rank  NAME DATA SKETCHES TRUTH OUT  value and rank error of KLL and t-digest
+ * Compare rank  NAME DATA SKETCHES TRUTH OUT SIZES LEVELS  value and rank error of KLL, t-digest and DDSketch
  * </pre>
  */
 public final class Compare {
@@ -288,8 +288,89 @@ public final class Compare {
         for (int i = 0; i < QS.length; i++) {
           row(sb, name, n, level, d.smallByteSize() <= target ? "equal_size" : "smallest_possible", "tdigest", "compression=" + clo, d.smallByteSize(), 0, QS[i], exact[i], d.quantile(QS[i]), sorted);
         }
+        equalAccuracy(sb, name, n, level, values, exact, sorted, trials);
+        ddsketch(sb, name, n, level, values, exact, sorted);
       }
     }
     Files.writeString(Paths.get(outPath), sb.toString());
+  }
+
+  /** The quantiles the equal-accuracy search must get right: p50, p99 and p99.9. */
+  static final int[] ACCURACY_QS = {2, 4, 5};
+  static final int[] KLL_LADDER = {8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65535};
+  static final int[] TDIGEST_LADDER = {25, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000};
+
+  static boolean within(double estimate, double exact, double alpha) {
+    return estimate == exact || Math.abs(estimate - exact) <= alpha * Math.abs(exact);
+  }
+
+  /**
+   * The smallest setting of each library, from a fixed ladder, whose value error at p50, p99 and
+   * p99.9 is within the EulerSketch level's relative error: in every one of the runs for KLL,
+   * which is randomized. If no setting on the ladder reaches it, the largest one is reported as
+   * accuracy_not_reached.
+   */
+  static void equalAccuracy(StringBuilder sb, String name, int n, int level, double[] values, double[] exact,
+      double[] sorted, int trials) {
+    double alpha = LadderEulerSketch.accuracyOfLevel(level);
+    for (int step = 0; step < KLL_LADDER.length; step++) {
+      int k = KLL_LADDER[step];
+      KllDoublesSketch[] runs = new KllDoublesSketch[trials];
+      boolean ok = true;
+      for (int trial = 0; trial < trials; trial++) {
+        runs[trial] = kll(values, n, k);
+        for (int i : ACCURACY_QS) {
+          ok &= within(runs[trial].getQuantile(QS[i]), exact[i], alpha);
+        }
+      }
+      if (ok || step == KLL_LADDER.length - 1) {
+        for (int trial = 0; trial < trials; trial++) {
+          for (int i = 0; i < QS.length; i++) {
+            row(sb, name, n, level, ok ? "equal_accuracy" : "accuracy_not_reached", "kll", "k=" + k,
+                runs[trial].toByteArray().length, trial, QS[i], exact[i], runs[trial].getQuantile(QS[i]), sorted);
+          }
+        }
+        break;
+      }
+    }
+    for (int step = 0; step < TDIGEST_LADDER.length; step++) {
+      int compression = TDIGEST_LADDER[step];
+      MergingDigest d = tdigest(values, n, compression);
+      boolean ok = true;
+      for (int i : ACCURACY_QS) {
+        ok &= within(d.quantile(QS[i]), exact[i], alpha);
+      }
+      if (ok || step == TDIGEST_LADDER.length - 1) {
+        for (int i = 0; i < QS.length; i++) {
+          row(sb, name, n, level, ok ? "equal_accuracy" : "accuracy_not_reached", "tdigest",
+              "compression=" + compression, d.smallByteSize(), 0, QS[i], exact[i], d.quantile(QS[i]), sorted);
+        }
+        break;
+      }
+    }
+  }
+
+  /** DDSketch at the EulerSketch level's relative error, in its compact encoding. */
+  static void ddsketch(StringBuilder sb, String name, int n, int level, double[] values, double[] exact,
+      double[] sorted) {
+    double alpha = LadderEulerSketch.accuracyOfLevel(level);
+    DDSketch dd = DDSketches.unboundedDense(alpha);
+    try {
+      for (int i = 0; i < n; i++) {
+        dd.accept(values[i]);
+      }
+    } catch (IllegalArgumentException e) {
+      return; // a value beyond the range DDSketch's mapping can index
+    }
+    GrowingByteArrayOutput out = GrowingByteArrayOutput.withDefaultInitialCapacity();
+    try {
+      dd.encode(out, false);
+    } catch (IOException e) {
+      throw new IllegalStateException(e);
+    }
+    for (int i = 0; i < QS.length; i++) {
+      row(sb, name, n, level, "same_accuracy", "ddsketch", "relative_accuracy=" + alpha, out.numWrittenBytes(), 0,
+          QS[i], exact[i], dd.getValueAtQuantile(QS[i]), sorted);
+    }
   }
 }

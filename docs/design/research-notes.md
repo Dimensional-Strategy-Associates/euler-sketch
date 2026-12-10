@@ -74,7 +74,7 @@ The same inequality gives certain bounds computable from the sketch alone: σ̂ 
 For one arm, the mean of the bucket values differs from the true mean by at most the mean of the individual errors:
 
 ```math
-\bigl|\operatorname{mean}(\hat v) - \operatorname{mean}(x)\bigr| \le \operatorname{mean}|\hat v - x| \le \alpha \cdot \operatorname{mean}|x|
+\bigl|\mathrm{mean}(\hat v) - \mathrm{mean}(x)\bigr| \le \mathrm{mean}|\hat v - x| \le \alpha \cdot \mathrm{mean}|x|
 ```
 
 A difference of two arms' means can therefore be off by α × (mean|x| of A + mean|x| of B): for positive data, about 2α of the mean, or 2% at level 5. Real A/B effects are often 0.5% to 2% of the mean, the same size as the possible error.

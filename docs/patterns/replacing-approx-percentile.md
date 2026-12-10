@@ -12,7 +12,7 @@ Change `approx_percentile(x, 0.99)` to `euler_approx_percentile(x, 0.99)` to get
 
 ## The problem
 
-An engine's `approx_percentile` bounds the error in rank: the value returned is the true value at a rank near the one asked for. On long-tailed data, a small step in rank near the top can be a large step in value, so the p99 or p99.9 can be far off in the units people read. The benchmark measures this on latency data under [value error of rank-error sketches](../../benchmarks/RESULTS.md#value-error-of-kll-and-t-digest-at-equal-size).
+An engine's `approx_percentile` bounds the error in rank: the value returned is the true value at a rank near the one asked for. On long-tailed data, a small step in rank near the top can be a large step in value, so the p99 or p99.9 can be far off in the units people read. The benchmark measures this on latency data under [value error of rank-error sketches](../../benchmarks/RESULTS.md#comparison-with-kll-and-t-digest).
 
 `euler_approx_percentile` bounds the error in the value instead: the result is within the accuracy of the true percentile, about 1% at the default level 5.
 
