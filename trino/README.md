@@ -2,6 +2,8 @@
 
 The Trino plugin adds twenty-two SQL functions to Trino. Sketches are stored in ordinary `VARBINARY` columns, in the one byte format that every EulerSketch implementation reads and writes, so a sketch built by a Trino query is readable byte for byte by the Java, Rust and Python libraries and by the other engine plugins.
 
+New to EulerSketch? The [usage guide](../docs/USAGE.md) says when to use it and how, with [recipes for common cases](../docs/patterns/README.md). This README covers this implementation only.
+
 The plugin is in development and has not been released. The behaviour it implements is in [`docs/SPEC.md`](../docs/SPEC.md) under "Engine integration".
 
 ```sql

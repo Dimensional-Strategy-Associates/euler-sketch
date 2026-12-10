@@ -2,6 +2,8 @@
 
 The reference implementation of the EulerSketch v1 format in `docs/SPEC.md`.
 
+New to EulerSketch? The [usage guide](../docs/USAGE.md) says when to use it and how, with [recipes for common cases](../docs/patterns/README.md). This README covers this implementation only.
+
 ```
 mvn verify
 ```

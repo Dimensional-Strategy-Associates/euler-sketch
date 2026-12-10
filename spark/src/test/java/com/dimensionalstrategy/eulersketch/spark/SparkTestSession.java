@@ -18,6 +18,8 @@ final class SparkTestSession {
           .config("spark.sql.shuffle.partitions", "4")
           .config("spark.driver.bindAddress", "127.0.0.1")
           .config("spark.driver.host", "127.0.0.1")
+          // Tables the documentation examples create go under target/, never into the sources.
+          .config("spark.sql.warehouse.dir", new java.io.File("target/spark-warehouse").getAbsolutePath())
           .getOrCreate();
       session.sparkContext().setLogLevel("OFF");
     }

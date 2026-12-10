@@ -1,0 +1,40 @@
+name: Benchmarks
+
+# The benchmark's smoke run: every dataset regenerated up to 1,000 values and checked against the
+# committed SHA-256 fingerprints, every measurement compared with the committed results, and the
+# committed pages and figures compared with what the result files render to. The full run, up to
+# 100,000,000 values, is manual and is run for every release (see benchmarks/README.md).
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: benchmarks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    name: Benchmarks (smoke run)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+          rustc --version --verbose
+      - name: Smoke run
+        run: benchmarks/run.sh --smoke

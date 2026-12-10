@@ -1,0 +1,13 @@
+kind,key,count,bin
+meta,dataset,all_zeros,
+meta,size,100000000,
+meta,min,0.0,
+meta,max,0.0,
+zero,0,100000000,
+spike,0.0,100000000,
+quantile,p1,0.0,
+quantile,p10,0.0,
+quantile,p50,0.0,
+quantile,p90,0.0,
+quantile,p99,0.0,
+quantile,p99.9,0.0,

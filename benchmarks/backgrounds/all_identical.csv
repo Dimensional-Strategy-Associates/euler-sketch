@@ -1,0 +1,14 @@
+kind,key,count,bin
+meta,dataset,all_identical,
+meta,size,100000000,
+meta,min,42.0,
+meta,max,42.0,
+zero,0,0,
+pos,32,100000000,
+spike,42.0,100000000,32
+quantile,p1,42.0,
+quantile,p10,42.0,
+quantile,p50,42.0,
+quantile,p90,42.0,
+quantile,p99,42.0,
+quantile,p99.9,42.0,

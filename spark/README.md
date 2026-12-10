@@ -2,6 +2,8 @@
 
 The Apache Spark plugin adds twenty-two SQL functions to Spark. Sketches are stored in ordinary `BINARY` columns, in the one byte format that every EulerSketch implementation reads and writes, so a sketch built by a Spark job is readable byte for byte by the Java, Rust and Python libraries and by the other engine plugins.
 
+New to EulerSketch? The [usage guide](../docs/USAGE.md) says when to use it and how, with [recipes for common cases](../docs/patterns/README.md). This README covers this implementation only.
+
 The plugin is in development and has not been released. The behaviour it implements is in [`docs/SPEC.md`](../docs/SPEC.md) under "Engine integration".
 
 ```sql
@@ -188,7 +190,7 @@ daily.select(euler_sketch_quantile(col("sketch"), 0.99))
 
 In PySpark, call the SQL functions through `expr` or `call_function`. There is no Python package to install.
 
-```python
+```python pyspark
 from pyspark.sql import functions as F
 
 daily = requests.groupBy("day").agg(F.call_function("euler_sketch_agg", F.col("latency_ms")).alias("sketch"))

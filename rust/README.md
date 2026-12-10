@@ -2,6 +2,8 @@
 
 The Rust port of the EulerSketch core: a relative-error quantile sketch with exact merges and the same byte format as every other implementation. It is the base of the Python bindings and the PostgreSQL extension.
 
+New to EulerSketch? The [usage guide](../docs/USAGE.md) says when to use it and how, with [recipes for common cases](../docs/patterns/README.md). This README covers this implementation only.
+
 The crate is named `eulersketch`. It has not been released yet. It has no dependencies, at run time or for its tests, and needs Rust 1.85 or later.
 
 ```rust

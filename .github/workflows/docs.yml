@@ -1,0 +1,36 @@
+name: Docs
+
+# The documentation's own checks: every relative link and heading anchor resolves, every page
+# has the standard header, the README index and llms.txt list every page, the generated function
+# reference is current, the Java and Rust examples match the tested sources, and every Python
+# example runs and prints what the page shows.
+#
+# The SQL examples run where their engine is: in the Spark and Trino plugins' tests
+# (DocExamplesTest) and in the PostgreSQL workflow.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  docs:
+    name: Docs (links and examples)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Links, headers, indexes and mirrored examples
+        run: python3 docs/check_examples.py structure
+      # The examples run against the pure Python package, straight from the checkout.
+      - name: Python examples
+        run: python3 docs/check_examples.py python

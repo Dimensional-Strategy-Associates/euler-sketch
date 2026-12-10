@@ -94,6 +94,11 @@ jobs:
         run: |
           PATH="$PG_BIN:$PATH" python3 postgres/check_server.py \
             "host=localhost port=54329 user=postgres dbname=postgres"
+      # Every PostgreSQL example in the documentation, with the results the pages show.
+      - name: Run the documentation's PostgreSQL examples
+        run: |
+          PATH="$PG_BIN:$PATH" python3 docs/check_examples.py postgres \
+            "host=localhost port=54329 user=postgres dbname=postgres"
       - name: Show the server log
         if: failure()
         run: cat "$RUNNER_TEMP/postgres.log"

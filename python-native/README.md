@@ -2,6 +2,8 @@
 
 The compiled implementation of the [`eulersketch`](../python) Python package: the same two classes, written over the [Rust port](../rust) of the EulerSketch core. It has the same API as the pure Python package, gives the same bytes and the same quantiles, and is 20 to 50 times faster at adding values.
 
+New to EulerSketch? The [usage guide](../docs/USAGE.md) says when to use it and how, with [recipes for common cases](../docs/patterns/README.md). This README covers this implementation only.
+
 The package is named `eulersketch-native`. It has not been released yet. It needs Python 3.9 or later.
 
 ## Using it

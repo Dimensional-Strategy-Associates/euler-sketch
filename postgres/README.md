@@ -2,6 +2,8 @@
 
 The PostgreSQL extension adds an `eulersketch` column type and twenty-two SQL functions. A sketch is stored in the one byte format that every EulerSketch implementation reads and writes, so a sketch built by a PostgreSQL query is readable byte for byte by the Java, Rust and Python libraries and by the Spark and Trino plugins, and the other way round.
 
+New to EulerSketch? The [usage guide](../docs/USAGE.md) says when to use it and how, with [recipes for common cases](../docs/patterns/README.md). This README covers this implementation only.
+
 The extension is in development and has not been released. The behaviour it implements is in [`docs/SPEC.md`](../docs/SPEC.md) under "Engine integration".
 
 ```sql

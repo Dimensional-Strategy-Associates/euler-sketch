@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  The comparison half of the EulerSketch benchmark. It is not a module of the root build and is
+  never published: it exists to measure other sketches next to EulerSketch. Its four libraries
+  (DDSketch, DataSketches, t-digest and zstd) are benchmark-only and must never become a
+  dependency of a released package.
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <groupId>com.dimensionalstrategy</groupId>
+  <artifactId>eulersketch-benchmarks-compare</artifactId>
+  <version>0.1.0-SNAPSHOT</version>
+  <packaging>jar</packaging>
+  <name>EulerSketch benchmark comparisons</name>
+
+  <properties>
+    <!-- datasketches-java 9 needs Java 25. -->
+    <maven.compiler.release>25</maven.compiler.release>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <maven.deploy.skip>true</maven.deploy.skip>
+    <maven.install.skip>true</maven.install.skip>
+  </properties>
+
+  <dependencies>
+    <!-- The reference core, installed from this repository by run.sh. -->
+    <dependency>
+      <groupId>com.dimensionalstrategy</groupId>
+      <artifactId>eulersketch-core</artifactId>
+      <version>0.1.0-SNAPSHOT</version>
+    </dependency>
+    <!-- DDSketch, Datadog's own Java library, with protobuf for its protobuf encoding. -->
+    <dependency>
+      <groupId>com.datadoghq</groupId>
+      <artifactId>sketches-java</artifactId>
+      <version>0.8.3</version>
+    </dependency>
+    <dependency>
+      <groupId>com.google.protobuf</groupId>
+      <artifactId>protobuf-java</artifactId>
+      <version>3.25.5</version>
+    </dependency>
+    <!-- Apache DataSketches, for KLL. -->
+    <dependency>
+      <groupId>org.apache.datasketches</groupId>
+      <artifactId>datasketches-java</artifactId>
+      <version>9.1.0</version>
+    </dependency>
+    <dependency>
+      <groupId>com.tdunning</groupId>
+      <artifactId>t-digest</artifactId>
+      <version>3.3</version>
+    </dependency>
+    <dependency>
+      <groupId>com.github.luben</groupId>
+      <artifactId>zstd-jni</artifactId>
+      <version>1.5.7-6</version>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <version>3.14.0</version>
+      </plugin>
+    </plugins>
+  </build>
+</project>

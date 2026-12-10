@@ -2,6 +2,8 @@
 
 The pure Python port of the EulerSketch core: a relative-error quantile sketch with exact merges and the same byte format as every other implementation.
 
+New to EulerSketch? The [usage guide](../docs/USAGE.md) says when to use it and how, with [recipes for common cases](../docs/patterns/README.md). This README covers this implementation only.
+
 The package is named `eulersketch`. It has not been released yet. It uses only the standard library and needs Python 3.9 or later.
 
 ```python
