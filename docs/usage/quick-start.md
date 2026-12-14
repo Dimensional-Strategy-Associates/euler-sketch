@@ -4,7 +4,7 @@ The shortest path to a first result in Spark, Trino, PostgreSQL, Java, Rust and 
 
 **Read this when** you want to see EulerSketch work once before reading anything else.
 
-**Applies to:** EulerSketch 0.1.0 (in development, not yet released). No package has been published yet, so every part is built from this repository. BigQuery is planned and not part of this release.
+**Applies to:** EulerSketch 0.1.0 (in development, not yet released). No package has been published yet, so every part is built from this repository. BigQuery is not supported.
 
 - **Up:** [Usage guide](../USAGE.md)
 - **Related:** [Patterns: recipes for common uses](../patterns/README.md) · [Function reference](functions.md) · [Limits and gotchas](limits.md)
@@ -223,10 +223,6 @@ share at or below 100: 0.19960079840319359 to 0.2035928143712575
 ```
 
 **The compiled package.** `eulersketch-native`, in [`python-native/`](../../python-native), holds the same classes compiled from the Rust port. Install both with `pip install ./python ./python-native` (this needs a Rust toolchain until wheels are published). Nothing changes in the code: `import eulersketch` then uses the compiled classes, with the same bytes and the same results. `eulersketch.IMPLEMENTATION` says which is in use, `"native"` or `"pure"`.
-
-## BigQuery (planned)
-
-BigQuery is not supported in this release. The plan, a JavaScript aggregate wrapping the Rust port compiled to WebAssembly, is under [Engine integration (spec)](../SPEC.md#engine-integration).
 
 ## Where to go next
 
