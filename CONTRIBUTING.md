@@ -94,7 +94,7 @@ Each folder's README has the details, the supported versions and the commands fo
 
 `./mvnw` works in place of `mvn` where Maven is not installed: the Maven wrapper in the repository root needs only a JDK. The `Snapshot build` workflow (`.github/workflows/snapshot.yml`) builds the installable files of any commit when someone starts it by hand, as [Snapshot builds (README)](README.md#snapshot-builds) describes. It publishes nothing and tags nothing.
 
-CI jobs that run Maven keep its local repository between runs through the action in `.github/actions/maven-cache`, so that a job downloads from Maven Central only what has changed; use that action, not `cache: maven` of `actions/setup-java`, in a new job. `.mvn/maven.config` makes Maven, in CI and on your machine, try a refused download six more times before it gives up. The root `pom.xml` pins the version of every Maven plugin the build uses, so that every Maven version downloads the same ones.
+CI jobs that run Maven keep its local repository between runs through the action in `.github/actions/maven-cache`, so that a job downloads from Maven Central only what has changed; use that action, not `cache: maven` of `actions/setup-java`, in a new job. `.mvn/maven.config` makes Maven, in CI and on your machine, try a refused download six more times before it gives up (the setting has one name in Maven 3.9 and another in Maven 3.10, so the file holds both). The root `pom.xml` pins the version of every Maven plugin the build uses, so that every Maven version downloads the same ones.
 
 ## Adding a port or a plugin
 
