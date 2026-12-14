@@ -4,7 +4,7 @@ EulerSketch bounds the error of the **value** a quantile query returns, and its 
 
 **Read this when** you are choosing between EulerSketch and the function or sketch you would otherwise reach for.
 
-**Applies to:** EulerSketch 0.1.0 (in development, not yet released). Claims about other tools were checked against their documentation on 2026-12-09, for the versions named in each section. Those tools change, so check the linked pages for your version.
+**Applies to:** EulerSketch 0.1.0 (in development, not yet released). Claims about other tools were checked against their documentation on 2026-12-14, for the versions named in each section. Those tools change, so check the linked pages for your version.
 
 - **Up:** [Usage guide](../USAGE.md)
 - **Related:** [When to use something else](../USAGE.md#when-to-use-something-else) · [Replacing approx_percentile](../patterns/replacing-approx-percentile.md) · [SLO compliance from count bounds](../patterns/slo-compliance.md)
@@ -101,7 +101,7 @@ From the same stored sketch, in SQL in every supported engine:
 - **Certain bounds on ranks and counts.** `euler_sketch_rank_bounds` and `euler_sketch_count_between_bounds` return bounds that always contain the truth. Rank-error sketches estimate a rank with an error bound that holds with a stated probability. We haven't found another quantile sketch in these engines that returns bounds that are certain.
 - **Approximate sum and mean, with bounds** that always contain the true value.
 - **Subtraction,** the inverse of a merge, for rolling windows.
-- **Two-sample tests.** A Mann-Whitney test and a threshold test on two stored sketches. ClickHouse has `mannWhitneyUTest` as an aggregate over raw rows ([ClickHouse mannWhitneyUTest](https://clickhouse.com/docs/sql-reference/aggregate-functions/reference/mannwhitneyutest)). We haven't found a system that runs two-sample tests on stored sketches.
+- **Two-sample tests.** A Mann-Whitney test and a threshold test on two stored sketches. ClickHouse has `mannWhitneyUTest` as an aggregate over raw rows ([ClickHouse mannWhitneyUTest](https://clickhouse.com/docs/sql-reference/aggregate-functions/reference/mannwhitneyutest)). The Apache DataSketches library has a Kolmogorov-Smirnov test on two KLL or classic quantile sketches, called from Java or C++, which answers whether to reject at a chosen p-value ([DataSketches `KolmogorovSmirnov`](https://apache.github.io/datasketches-java/main/org/apache/datasketches/quantilescommon/KolmogorovSmirnov.html)). We haven't found a Mann-Whitney or threshold test on stored sketches, or any two-sample test on sketches among the SQL functions of Spark, Trino or PostgreSQL.
 
 ## Summary table
 

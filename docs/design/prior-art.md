@@ -4,7 +4,7 @@ Where EulerSketch's ideas come from and how it differs from each source. The buc
 
 **Read this when** you want to know what EulerSketch borrows, what it changes, and which existing systems do neighbouring things.
 
-**Applies to:** EulerSketch 0.1.0 (in development, not yet released). Claims about other systems were checked against the linked sources on 2026-12-09.
+**Applies to:** EulerSketch 0.1.0 (in development, not yet released). Claims about other systems were checked against the linked sources on 2026-12-14.
 
 - **Up:** [Design goals and rationale](../DESIGN.md)
 - **Related:** [Comparison with alternatives](../usage/comparison.md) · [Research notes](research-notes.md)
@@ -45,7 +45,9 @@ These systems are the precedent for keeping moments in plain columns and for run
 - **LinkedIn and Spotify** have described quantile metrics in A/B testing at scale, from mergeable histograms and from order statistics ([Liu and others, Large-Scale Online Experimentation with Quantile Metrics](https://arxiv.org/abs/1903.08762); [Spotify: Comparing quantiles at scale in online A/B testing](https://engineering.atspotify.com/2022/3/comparing-quantiles-at-scale-in-online-a-b-testing)).
 - **The moments sketch** makes the reverse trade: it stores moments, from which quantiles are estimated without a guarantee on the value ([Gan and others, Moment-Based Quantile Sketches for Efficient High Cardinality Aggregation Queries](https://arxiv.org/abs/1803.01969)).
 
-We haven't found a system that derives a guaranteed variance from a quantile sketch, or one that runs two-sample tests on stored sketches. Both statements describe what we found in the sources above on 2026-12-09, not a proof that none exists.
+Two-sample tests on stored sketches have one precedent we know of: the Apache DataSketches library has a Kolmogorov-Smirnov test on two KLL or classic quantile sketches, which answers whether to reject at a chosen p-value and does not return the p-value ([DataSketches `KolmogorovSmirnov`](https://apache.github.io/datasketches-java/main/org/apache/datasketches/quantilescommon/KolmogorovSmirnov.html)). It is a library call, not a SQL function in Spark, Trino or PostgreSQL. Eck, Kabakci-Zorlu and Ba run the same test in Spark from the points `approxQuantile` returns ([Two-sample KS test with approxQuantile in Apache Spark](https://arxiv.org/abs/2312.09380)).
+
+We haven't found a system that derives a guaranteed variance from a quantile sketch, or one that runs a Mann-Whitney or threshold test on stored sketches. Both statements describe what we found in the sources above and in a search on 2026-12-14, not a proof that none exists.
 
 ## Shared numerics
 
