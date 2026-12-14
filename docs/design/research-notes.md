@@ -178,7 +178,7 @@ For whole numbers and data on a few distinct values, many pairs are tied in the 
 
 ### Cost
 
-Both tests take one pass over the two sketches' buckets, so their cost depends on the number of buckets, not on the number of values. The benchmark timed the Rust port at about 107 microseconds per Mann-Whitney test on two level-5 sketches ([speed results](../../benchmarks/RESULTS.md#speed)). The exact whole-number arithmetic, wider than 128 bits, is most of that time.
+Both tests take one pass over the two sketches' buckets, so their cost depends on the number of buckets, not on the number of values. The benchmark timed the Rust port at about 110 microseconds per Mann-Whitney test on two level-5 sketches ([speed results](../../benchmarks/RESULTS.md#speed)). The exact whole-number arithmetic, wider than 128 bits, is most of that time.
 
 ## What stays outside the sketch
 
