@@ -6,13 +6,19 @@ New to EulerSketch? The [usage guide](../docs/USAGE.md) says when to use it and 
 
 The plugin is in development and has not been released. The behaviour it implements is in [`docs/SPEC.md`](../docs/SPEC.md) under "Engine integration".
 
-```sql
--- Build one sketch per day, at the default accuracy level 5 (about 1%).
-CREATE TABLE daily AS
-SELECT day, euler_sketch_agg(latency_ms) AS sketch
-FROM requests
-GROUP BY day;
-
+```sql trino
+WITH requests AS (
+  -- Example data: 9,000 requests over the first 90 days of 2026.
+  SELECT date_add('day', n % 90, DATE '2026-01-01') AS day,
+         20e0 + (n * 7919 % 1000) / 2e0 AS latency_ms
+  FROM UNNEST(sequence(0, 8999)) AS t(n)
+),
+daily AS (
+  -- One sketch per day, at the default accuracy level 5 (about 1%).
+  SELECT day, euler_sketch_agg(latency_ms) AS sketch
+  FROM requests
+  GROUP BY day
+)
 -- Merge the days into months and read quantiles from the merged sketches.
 SELECT month,
        euler_sketch_quantile(sketch, 0.5)                AS median,
@@ -22,8 +28,18 @@ FROM (
   SELECT date_trunc('month', day) AS month, euler_sketch_merge_agg(sketch) AS sketch
   FROM daily
   GROUP BY 1
-);
+)
+ORDER BY month;
 ```
+
+```text
+month | median | tail | requests
+2026-01-01 | 267.722 | [468.694, 517.987] | 3100
+2026-02-01 | 267.722 | [468.694, 517.987] | 2800
+2026-03-01 | 267.722 | [468.694, 517.987] | 3100
+```
+
+In practice `daily` is a table, created with `CREATE TABLE daily AS` over the same `SELECT`. Every example in this README runs in the plugin's tests, where there is no catalog to create tables in, so each one is a single query that carries its own rows. The block after an example is its result.
 
 ## Supported versions
 
@@ -125,9 +141,30 @@ Twelve more functions read more from the same sketches. None of them changes wha
 
 A result with several fields is a row with the names above. Read one field as `euler_sketch_rank_bounds(sketch, 250).upper`, or all of them:
 
-```sql
-SELECT t.value, t.lower, t.upper
-FROM (SELECT euler_sketch_sum_with_bounds(sketch) AS t FROM daily);
+```sql trino
+WITH requests AS (
+  -- Example data: 9,000 requests over the first 90 days of 2026.
+  SELECT date_add('day', n % 90, DATE '2026-01-01') AS day,
+         20e0 + (n * 7919 % 1000) / 2e0 AS latency_ms
+  FROM UNNEST(sequence(0, 8999)) AS t(n)
+),
+daily AS (
+  -- One sketch per day, at the default accuracy level 5 (about 1%).
+  SELECT day, euler_sketch_agg(latency_ms) AS sketch
+  FROM requests
+  GROUP BY day
+)
+SELECT day, t.value, t.lower, t.upper
+FROM (SELECT day, euler_sketch_sum_with_bounds(sketch) AS t FROM daily)
+WHERE day <= DATE '2026-01-03'
+ORDER BY day;
+```
+
+```text
+day | value | lower | upper
+2026-01-01 | 26762 | 26497.1 | 27032.3
+2026-01-02 | 27188.1 | 26918.9 | 27462.7
+2026-01-03 | 27146.4 | 26877.6 | 27420.6
 ```
 
 **Percentiles in one call.** `euler_approx_percentile(x, 0.99)` returns exactly what `euler_sketch_quantile(euler_sketch_agg(x), 0.99)` returns, with the same inputs, the same skipped values, the same accuracy levels and NULL over nothing to count. The result is always a double.
@@ -145,8 +182,14 @@ FROM (SELECT euler_sketch_sum_with_bounds(sketch) AS t FROM daily);
 
 **Comparing two groups.** The two `ab` functions compare two sketches, such as the arms of an A/B experiment, and return a two-sided p-value. They take sketches of any size and answer in one pass over the buckets.
 
-```sql
--- One value per event: do checkout latencies differ between the arms?
+One value per event: do checkout latencies differ between the arms? The example data is 10,000 checkout events, half in either arm.
+
+```sql trino
+WITH checkout_events AS (
+  SELECT IF(n % 2 = 0, 'control', 'treatment') AS arm,
+         20e0 + (n * 7919 % 1000) / 2e0 + 5e0 * (n % 2) AS latency_ms
+  FROM UNNEST(sequence(0, 9999)) AS t(n)
+)
 SELECT t.probability, t.p_value
 FROM (
   SELECT euler_sketch_ab_mann_whitney(
@@ -154,8 +197,22 @@ FROM (
            euler_sketch_agg(latency_ms) FILTER (WHERE arm = 'control')) AS t
   FROM checkout_events
 ) AS x;
+```
 
--- One value per user: does the share of users who spent more than 100 differ?
+```text
+probability | p_value
+0.510812 | 0.0611044
+```
+
+One value per user: does the share of users who spent more than 100 differ? The example data is 9,000 orders from 3,000 users, half in either arm.
+
+```sql trino
+WITH orders AS (
+  SELECT n % 3000 AS user_id,
+         IF(n % 2 = 0, 'control', 'treatment') AS arm,
+         (16e0 + n * 7919 % 400) / 4e0 + 2e0 * (n % 2) AS amount
+  FROM UNNEST(sequence(0, 8999)) AS t(n)
+)
 SELECT t.share_a, t.share_b, t.p_value
 FROM (
   SELECT euler_sketch_ab_threshold_test(
@@ -164,6 +221,11 @@ FROM (
            100) AS t
   FROM (SELECT user_id, arm, sum(amount) AS spend FROM orders GROUP BY user_id, arm) AS per_user
 ) AS x;
+```
+
+```text
+share_a | share_b | p_value
+0.890667 | 0.865333 | 0.0340225
 ```
 
 - **What a row is, is your choice.** A p-value assumes the values are independent. When users were assigned to the arms, a sketch of one value per user, as in the second query, meets that; a sketch of one value per event treats every event as independent, which overstates the evidence when a few users produce many events.
@@ -187,13 +249,13 @@ Write sketches to Iceberg, Hive or Delta tables as an ordinary `VARBINARY` colum
 
 The plugin needs Java 23 or later to build. From the repository root:
 
-```
+```console
 mvn verify -pl trino -am
 ```
 
 That compiles against Trino 467, runs the tests inside Trino 467 and packs `trino/target/eulersketch-trino-<version>-plugin.zip`. To run the same compiled classes inside another Trino version, on the Java that version needs, follow it with:
 
-```
+```console
 mvn verify -pl trino -am -Dtrino.version=484 -Dmaven.main.skip
 ```
 
@@ -204,7 +266,7 @@ The tests start a coordinator and two workers in one JVM from Trino's own test k
 
 A second check runs the engine suite against a real server with the zip installed, through Trino's HTTP interface. It needs only Python:
 
-```
+```console
 python3 trino/check_server.py http://localhost:8080
 ```
 

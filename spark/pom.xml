@@ -80,6 +80,8 @@
           <execution>
             <goals>
               <goal>compile</goal>
+              <!-- The Scala examples of the README, which a Java test runs. -->
+              <goal>testCompile</goal>
             </goals>
           </execution>
         </executions>

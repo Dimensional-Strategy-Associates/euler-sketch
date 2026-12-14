@@ -10,7 +10,7 @@ The package is named `eulersketch-native`. It has not been released yet. It need
 
 There is nothing to change in your code. Install this package next to `eulersketch` and keep writing `import eulersketch`: the two sketch classes are then the compiled ones.
 
-```
+```console
 pip install "eulersketch[native]"
 ```
 
@@ -56,13 +56,13 @@ Measured on one x86-64 Linux machine with Python 3.13, at accuracy level 5. Trea
 
 Building needs Rust 1.85 or later. From the repository root, into a virtual environment:
 
-```
+```console
 pip install ./python ./python-native
 ```
 
 Then run two sets of tests:
 
-```
+```console
 cd python
 EULERSKETCH_EXPECT_IMPLEMENTATION=native python -m unittest discover -s tests
 cd ../python-native
@@ -74,7 +74,7 @@ python -m unittest discover -s tests
 
 To check the compiled classes against the Java reference on random inputs, write cases with them installed and let the reference's runner check them:
 
-```
+```console
 python python/tests/random_cases.py /tmp/random-cases 1 300
 mvn -pl java test -Dtest=ConformanceTest -Dconformance.extraDir=/tmp/random-cases
 ```

@@ -6,6 +6,7 @@ New to EulerSketch? The [usage guide](../docs/USAGE.md) says when to use it and 
 
 The crate is named `eulersketch`. It has not been released yet. It has no dependencies, at run time or for its tests, and needs Rust 1.85 or later.
 
+<!-- example: rust/tests/doc_examples.rs#readme -->
 ```rust
 use eulersketch::LadderEulerSketch;
 
@@ -13,12 +14,12 @@ let mut sketch = LadderEulerSketch::of_accuracy_level(5)?; // about 1%
 for latency in latencies {
     sketch.add(latency)?;
 }
-sketch.add_i64(42)?;              // whole numbers, without an engine's cast
-sketch.add_decimal(1999, 2)?;     // 19.99, as an unscaled value and a scale
+sketch.add_i64(42)?; // whole numbers, without an engine's cast
+sketch.add_decimal(1999, 2)?; // 19.99, as an unscaled value and a scale
 let median = sketch.quantile(0.5)?; // None for an empty sketch
 
-let bytes = sketch.encode();      // the shared byte format
-let text = sketch.to_text();      // the same sketch as one line of Base64
+let bytes = sketch.encode(); // the shared byte format
+let text = sketch.to_text(); // the same sketch as one line of Base64
 let other = LadderEulerSketch::decode(&bytes)?;
 sketch.merge(&other)?;
 ```
@@ -69,7 +70,7 @@ Every implementation must produce identical bytes and identical quantiles. Three
 
 ## Testing
 
-```
+```console
 cargo test
 ```
 
@@ -77,7 +78,7 @@ This runs the unit tests, every case of the shared suite in `../conformance/v1/`
 
 To check the crate against the Java reference on random inputs, let Rust write cases with the results it computed and let the reference's runner check them:
 
-```
+```console
 cargo run --release --example random_cases -- /tmp/random-cases 1 2000
 mvn -pl java test -Dtest=ConformanceTest -Dconformance.extraDir=/tmp/random-cases
 ```

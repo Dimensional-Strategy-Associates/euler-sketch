@@ -55,6 +55,7 @@ Bucket counts are exact, so the same sketch answers more than quantile queries, 
 
 ## Java example
 
+<!-- example: java/src/test/java/com/dimensionalstrategy/eulersketch/docs/ReadmeExamples.java#root-readme -->
 ```java
 LadderEulerSketch sketch = LadderEulerSketch.ofAccuracyLevel(5);
 for (double latency : latencies) {
@@ -72,10 +73,23 @@ sketch.merge(other);
 
 The Spark plugin adds twenty-two functions to Spark SQL. Sketches live in ordinary binary columns. See [`spark/README.md`](spark/README.md) for setup and the full list.
 
-```sql
+```sql spark
+-- Example data: 9,000 requests over 90 days.
+CREATE TABLE requests USING parquet AS
+SELECT CAST(id % 90 AS INT) AS day, 20D + pmod(id * 7919, 1000) / 2D AS latency_ms
+FROM range(0, 9000);
+
+-- One sketch per day, stored in a table.
+CREATE TABLE daily USING parquet AS
 SELECT day, euler_sketch_agg(latency_ms) AS sketch FROM requests GROUP BY day;
 
-SELECT euler_sketch_quantile(euler_sketch_merge_agg(sketch), 0.99) FROM daily;
+-- The 99th percentile of all 90 days, from the stored sketches alone.
+SELECT euler_sketch_quantile(euler_sketch_merge_agg(sketch), 0.99) AS p99_ms FROM daily;
+```
+
+```text
+p99_ms
+517.987
 ```
 
 | Spark | Scala | Java versions tested |
@@ -90,15 +104,17 @@ SELECT euler_sketch_quantile(euler_sketch_merge_agg(sketch), 0.99) FROM daily;
 
 The Java core builds with Maven from the repository root, on any JDK from 8 up:
 
-```
+```console
 mvn verify -pl java
 ```
 
 This compiles the Java core as Java 8 bytecode, runs its tests and runs every conformance case. Continuous integration does the same on Java 8, 11, 17, 21 and 25.
 
+Maven does not have to be installed. The repository holds the Maven wrapper, so `./mvnw` (`mvnw.cmd` on Windows) works in place of `mvn` in every command here: it needs only a JDK, and fetches Maven itself the first time it runs.
+
 The Spark plugin builds from the root too, for one Spark line at a time, on a Java version that line runs on:
 
-```
+```console
 mvn verify -pl spark -am -Pspark-3.5
 ```
 
@@ -106,7 +122,7 @@ This starts a local Spark session and runs every engine case of the conformance 
 
 The Rust port builds with Cargo from `rust/`:
 
-```
+```console
 cargo test
 ```
 
@@ -114,7 +130,7 @@ This runs its tests and every conformance case. Continuous integration does the 
 
 The Python port needs no build. Its tests run from `python/`:
 
-```
+```console
 python -m unittest discover -s tests
 ```
 
@@ -122,11 +138,22 @@ This runs its tests and every conformance case. Continuous integration does the 
 
 The compiled Python package builds with Rust, from the repository root into a virtual environment:
 
-```
+```console
 pip install ./python ./python-native
 ```
 
 The same Python tests then run against the compiled classes, and the tests in `python-native/` compare them with the pure ones call by call. Continuous integration does both on Linux, macOS and Windows, and checks the compiled classes against the Java core on random inputs.
+
+### Snapshot builds
+
+Nothing has been released yet. To try a commit without building it yourself, run the `Snapshot build` workflow by hand, from the repository's Actions tab or with the GitHub command line:
+
+```console
+gh workflow run snapshot.yml --ref main -f parts=all
+gh run download <run id>
+```
+
+It builds the core jar, the Spark plugin jar for every Spark line, the Trino plugin zip, the Python wheels and the PostgreSQL extension for every supported version, and keeps them on the run's page for 90 days. `parts` can be `all`, `jvm`, `python` or `postgres`. Every artifact's name carries the commit it was built from. The workflow never runs by itself on a merge, publishes nothing to a package registry and creates no tag or release.
 
 ## Documentation
 
