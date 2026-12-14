@@ -6,9 +6,15 @@ New to EulerSketch? The [usage guide](../docs/USAGE.md) says when to use it and 
 
 The plugin is in development and has not been released. The behaviour it implements is in [`docs/SPEC.md`](../docs/SPEC.md) under "Engine integration".
 
-```sql
+```sql spark
+-- Example data: 9,000 requests over the first 90 days of 2026.
+CREATE TABLE requests USING parquet AS
+SELECT date_add(DATE '2026-01-01', CAST(id % 90 AS INT)) AS day,
+       20D + pmod(id * 7919, 1000) / 2D AS latency_ms
+FROM range(0, 9000);
+
 -- Build one sketch per day, at the default accuracy level 5 (about 1%).
-CREATE TABLE daily AS
+CREATE TABLE daily USING parquet AS
 SELECT day, euler_sketch_agg(latency_ms) AS sketch
 FROM requests
 GROUP BY day;
@@ -19,11 +25,21 @@ SELECT month,
        euler_sketch_quantiles(sketch, array(0.9, 0.99))  AS tail,
        euler_sketch_count(sketch)                        AS requests
 FROM (
-  SELECT date_trunc('month', day) AS month, euler_sketch_merge_agg(sketch) AS sketch
+  SELECT trunc(day, 'MM') AS month, euler_sketch_merge_agg(sketch) AS sketch
   FROM daily
   GROUP BY 1
-);
+)
+ORDER BY month;
 ```
+
+```text
+month | median | tail | requests
+2026-01-01 | 267.722 | [468.694, 517.987] | 3100
+2026-02-01 | 267.722 | [468.694, 517.987] | 2800
+2026-03-01 | 267.722 | [468.694, 517.987] | 3100
+```
+
+Every example in this README runs in the plugin's tests, in the order shown, and the block after an example is its result.
 
 ## Supported versions
 
@@ -44,7 +60,7 @@ The plugin needs two jars on the classpath: its own and `eulersketch-core`, the 
 
 Add the two jars to the cluster, then name the extension in the Spark configuration. Every session then has the functions, in SQL and in every language.
 
-```
+```properties
 spark.sql.extensions=com.dimensionalstrategy.eulersketch.spark.EulerSketchExtensions
 ```
 
@@ -52,6 +68,7 @@ With `spark-submit` or `spark-sql` that is `--conf spark.sql.extensions=...`. If
 
 Where the configuration cannot be changed, such as a notebook attached to a running cluster, add the functions to the session instead. They are then temporary functions that last as long as the session.
 
+<!-- example: spark/src/test/scala/com/dimensionalstrategy/eulersketch/spark/docs/ReadmeExamples.scala#register -->
 ```scala
 import com.dimensionalstrategy.eulersketch.spark.EulerSketchFunctions
 EulerSketchFunctions.register(spark)
@@ -128,9 +145,18 @@ Twelve more functions read more from the same sketches. None of them changes wha
 
 A result with several fields is a struct with the names above. Read one field as `euler_sketch_rank_bounds(sketch, 250).upper`, or all of them:
 
-```sql
-SELECT t.*
-FROM (SELECT euler_sketch_sum_with_bounds(sketch) AS t FROM daily);
+```sql spark
+SELECT day, t.*
+FROM (SELECT day, euler_sketch_sum_with_bounds(sketch) AS t FROM daily)
+WHERE day <= DATE '2026-01-03'
+ORDER BY day;
+```
+
+```text
+day | value | lower | upper
+2026-01-01 | 26762 | 26497.1 | 27032.3
+2026-01-02 | 27188.1 | 26918.9 | 27462.7
+2026-01-03 | 27146.4 | 26877.6 | 27420.6
 ```
 
 **Percentiles in one call.** `euler_approx_percentile(x, 0.99)` returns exactly what `euler_sketch_quantile(euler_sketch_agg(x), 0.99)` returns, with the same inputs, the same skipped values, the same accuracy levels and NULL over nothing to count. The result is always a double.
@@ -148,8 +174,24 @@ FROM (SELECT euler_sketch_sum_with_bounds(sketch) AS t FROM daily);
 
 **Comparing two groups.** The two `ab` functions compare two sketches, such as the arms of an A/B experiment, and return a two-sided p-value. They take sketches of any size and answer in one pass over the buckets.
 
-```sql
--- One value per event: do checkout latencies differ between the arms?
+The two examples below use these tables: 10,000 checkout events and 9,000 orders from 3,000 users, half of each in either arm.
+
+```sql spark
+CREATE TABLE checkout_events USING parquet AS
+SELECT CASE WHEN id % 2 = 0 THEN 'control' ELSE 'treatment' END AS arm,
+       20D + pmod(id * 7919, 1000) / 2D + 5D * (id % 2) AS latency_ms
+FROM range(0, 10000);
+
+CREATE TABLE orders USING parquet AS
+SELECT id % 3000 AS user_id,
+       CASE WHEN id % 2 = 0 THEN 'control' ELSE 'treatment' END AS arm,
+       (16D + pmod(id * 7919, 400)) / 4D + 2D * (id % 2) AS amount
+FROM range(0, 9000);
+```
+
+One value per event: do checkout latencies differ between the arms?
+
+```sql spark
 SELECT t.probability, t.p_value
 FROM (
   SELECT euler_sketch_ab_mann_whitney(
@@ -157,8 +199,16 @@ FROM (
            euler_sketch_agg(latency_ms) FILTER (WHERE arm = 'control')) AS t
   FROM checkout_events
 ) AS x;
+```
 
--- One value per user: does the share of users who spent more than 100 differ?
+```text
+probability | p_value
+0.510812 | 0.0611044
+```
+
+One value per user: does the share of users who spent more than 100 differ?
+
+```sql spark
 SELECT t.share_a, t.share_b, t.p_value
 FROM (
   SELECT euler_sketch_ab_threshold_test(
@@ -167,6 +217,11 @@ FROM (
            100) AS t
   FROM (SELECT user_id, arm, sum(amount) AS spend FROM orders GROUP BY user_id, arm) AS per_user
 ) AS x;
+```
+
+```text
+share_a | share_b | p_value
+0.890667 | 0.865333 | 0.0340225
 ```
 
 - **What a row is, is your choice.** A p-value assumes the values are independent. When users were assigned to the arms, a sketch of one value per user, as in the second query, meets that; a sketch of one value per event treats every event as independent, which overstates the evidence when a few users produce many events.
@@ -179,13 +234,14 @@ FROM (
 
 All twenty-two functions exist for the Scala and Java DataFrame API, with the same names and arguments. They call the SQL functions by name, so the session must have them.
 
+<!-- example: spark/src/test/scala/com/dimensionalstrategy/eulersketch/spark/docs/ReadmeExamples.scala#dataframe-api -->
 ```scala
 import com.dimensionalstrategy.eulersketch.spark.functions._
 import org.apache.spark.sql.functions.col
 
 val daily = requests.groupBy("day").agg(euler_sketch_agg(col("latency_ms")).as("sketch"))
-val fine  = requests.agg(euler_sketch_agg(col("latency_ms"), 8).as("sketch"))  // accuracy level 8
-daily.select(euler_sketch_quantile(col("sketch"), 0.99))
+val fine = requests.agg(euler_sketch_agg(col("latency_ms"), 8).as("sketch")) // accuracy level 8
+val p99 = daily.select(euler_sketch_quantile(col("sketch"), 0.99))
 ```
 
 In PySpark, call the SQL functions through `expr` or `call_function`. There is no Python package to install.
@@ -194,7 +250,7 @@ In PySpark, call the SQL functions through `expr` or `call_function`. There is n
 from pyspark.sql import functions as F
 
 daily = requests.groupBy("day").agg(F.call_function("euler_sketch_agg", F.col("latency_ms")).alias("sketch"))
-daily.select(F.expr("euler_sketch_quantile(sketch, 0.99)"))
+p99 = daily.select(F.expr("euler_sketch_quantile(sketch, 0.99)"))
 ```
 
 ## Storing sketches
@@ -211,7 +267,7 @@ Write sketches to Parquet, Iceberg or Delta as an ordinary binary column. zstd a
 
 From the repository root, pick a Spark line with a Maven profile. With no profile the build uses the newest line.
 
-```
+```console
 mvn verify -pl spark -am -Pspark-3.5                 # Spark 3.5, Scala 2.12
 mvn verify -pl spark -am -Pspark-3.5,scala-2.13      # Spark 3.5, Scala 2.13
 mvn verify -pl spark -am -Pspark-4.0                 # also spark-4.1, spark-4.2, spark-4.3

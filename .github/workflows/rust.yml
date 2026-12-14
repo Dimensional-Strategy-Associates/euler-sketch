@@ -79,7 +79,7 @@ jobs:
         run: cargo clippy --locked --all-targets -- -D warnings
       - name: Docs
         run: cargo doc --locked --no-deps
-      # The BigQuery functions will run this crate as WebAssembly, so it must keep building there.
+      # The crate has no dependencies and no platform code, so it must keep building as WebAssembly.
       - name: Build for WebAssembly
         run: cargo build --locked --release --target wasm32-unknown-unknown
 
@@ -95,7 +95,10 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-          cache: maven
+      - uses: ./.github/actions/maven-cache
+        with:
+          variant: core
+          read-only: 'true'
       - name: Install Rust
         run: |
           rustup toolchain install stable --profile minimal --no-self-update

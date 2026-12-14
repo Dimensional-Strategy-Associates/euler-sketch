@@ -29,7 +29,9 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ matrix.java }}
-          cache: maven
+      - uses: ./.github/actions/maven-cache
+        with:
+          variant: core
       # Compiles as Java 8 bytecode, runs the unit tests and every conformance case, and fails
       # if conformance/v1/ is not exactly what the reference generates. Only the core is built
       # here: the Spark and Trino plugins have their own workflows, since each engine version runs

@@ -4,12 +4,13 @@ The reference implementation of the EulerSketch v1 format in `docs/SPEC.md`.
 
 New to EulerSketch? The [usage guide](../docs/USAGE.md) says when to use it and how, with [recipes for common cases](../docs/patterns/README.md). This README covers this implementation only.
 
-```
+```console
 mvn verify
 ```
 
 Run it from the repository root, or from `java/`. It needs any JDK from 8 up and has no runtime dependencies.
 
+<!-- example: java/src/test/java/com/dimensionalstrategy/eulersketch/docs/ReadmeExamples.java#java-readme -->
 ```java
 LadderEulerSketch sketch = LadderEulerSketch.ofAccuracyLevel(5); // about 1%
 sketch.add(12.5);
@@ -39,14 +40,14 @@ what this library generates. The cases are defined in
 `src/test/java/com/dimensionalstrategy/eulersketch/conformance/ConformanceCases.java`. After
 adding one, regenerate the files with:
 
-```
+```console
 mvn test -Dconformance.regenerate=true
 ```
 
 To run case files from one more directory, such as the random cases the Rust port writes
 (see `../rust/README.md`), name it:
 
-```
+```console
 mvn test -Dtest=ConformanceTest -Dconformance.extraDir=/path/to/cases
 ```
 

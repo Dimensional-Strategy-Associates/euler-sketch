@@ -6,8 +6,12 @@ New to EulerSketch? The [usage guide](../docs/USAGE.md) says when to use it and 
 
 The extension is in development and has not been released. The behaviour it implements is in [`docs/SPEC.md`](../docs/SPEC.md) under "Engine integration".
 
-```sql
-CREATE EXTENSION eulersketch;
+```sql postgres
+-- Example data: 9,000 requests over the first 90 days of 2026.
+CREATE TABLE requests AS
+SELECT DATE '2026-01-01' + (n % 90) AS day,
+       20 + (n * 7919 % 1000) / 2.0::double precision AS latency_ms
+FROM generate_series(0, 8999) AS n;
 
 -- Build one sketch per day, at the default accuracy level 5 (about 1%).
 CREATE TABLE daily AS
@@ -21,11 +25,21 @@ SELECT month,
        euler_sketch_quantiles(sketch, ARRAY[0.9, 0.99])  AS tail,
        euler_sketch_count(sketch)                        AS requests
 FROM (
-  SELECT date_trunc('month', day) AS month, euler_sketch_merge_agg(sketch) AS sketch
+  SELECT date_trunc('month', day)::date AS month, euler_sketch_merge_agg(sketch) AS sketch
   FROM daily
   GROUP BY 1
-) AS monthly;
+) AS monthly
+ORDER BY month;
 ```
+
+```text
+month | median | tail | requests
+2026-01-01 | 267.722 | [468.694, 517.987] | 3100
+2026-02-01 | 267.722 | [468.694, 517.987] | 2800
+2026-03-01 | 267.722 | [468.694, 517.987] | 3100
+```
+
+Every example in this README runs in continuous integration against a real server, in the order shown, in a database that has the extension. The block after an example is its result.
 
 ## Supported versions
 
@@ -37,18 +51,14 @@ It installs on a PostgreSQL server you run yourself. Managed services such as Am
 
 The extension is built from source with Rust 1.99.1 or later and [`cargo-pgrx`](https://github.com/pgcentralfoundation/pgrx) 0.20.1, on a machine that has the server's development files (the `postgresql-server-dev-<version>` package on Debian and Ubuntu).
 
-```
+```console
 cargo install cargo-pgrx --version 0.20.1 --locked
 cargo pgrx init --pg17 "$(which pg_config)"
 cd postgres
 cargo pgrx install --release --no-default-features --features pg17 --pg-config "$(which pg_config)"
 ```
 
-Put your server's major version in place of 17. The last command copies three files into the server's own directories, so it needs to be allowed to write there: `eulersketch.so` into its library directory, and `eulersketch.control` and `eulersketch--<version>.sql` into its extension directory. Then, in each database that should have it, as a superuser:
-
-```sql
-CREATE EXTENSION eulersketch;
-```
+Put your server's major version in place of 17. The last command copies three files into the server's own directories, so it needs to be allowed to write there: `eulersketch.so` into its library directory, and `eulersketch.control` and `eulersketch--<version>.sql` into its extension directory. Then, in each database that should have it, run `CREATE EXTENSION eulersketch;` as a superuser.
 
 ## The eulersketch type
 
@@ -138,9 +148,18 @@ Twelve more functions read more from the same sketches. None of them changes wha
 
 A result with several fields is a row with the names above. Read one field as `(euler_sketch_rank_bounds(sketch, 250)).upper`, or all of them:
 
-```sql
+```sql postgres
 SELECT day, t.value, t.lower, t.upper
-FROM daily, euler_sketch_sum_with_bounds(sketch) AS t;
+FROM daily, euler_sketch_sum_with_bounds(sketch) AS t
+WHERE day <= DATE '2026-01-03'
+ORDER BY day;
+```
+
+```text
+day | value | lower | upper
+2026-01-01 | 26762 | 26497.1 | 27032.3
+2026-01-02 | 27188.1 | 26918.9 | 27462.7
+2026-01-03 | 27146.4 | 26877.6 | 27420.6
 ```
 
 **Percentiles in one call.** `euler_approx_percentile(x, 0.99)` returns exactly what `euler_sketch_quantile(euler_sketch_agg(x), 0.99)` returns, with the same inputs, the same skipped values, the same accuracy levels and NULL over nothing to count. The result is always a double.
@@ -158,8 +177,24 @@ FROM daily, euler_sketch_sum_with_bounds(sketch) AS t;
 
 **Comparing two groups.** The two `ab` functions compare two sketches, such as the arms of an A/B experiment, and return a two-sided p-value. They take sketches of any size and answer in one pass over the buckets.
 
-```sql
--- One value per event: do checkout latencies differ between the arms?
+The two examples below use these tables: 10,000 checkout events and 9,000 orders from 3,000 users, half of each in either arm.
+
+```sql postgres
+CREATE TABLE checkout_events AS
+SELECT CASE WHEN n % 2 = 0 THEN 'control' ELSE 'treatment' END AS arm,
+       20 + (n * 7919 % 1000) / 2.0::double precision + 5 * (n % 2) AS latency_ms
+FROM generate_series(0, 9999) AS n;
+
+CREATE TABLE orders AS
+SELECT n % 3000 AS user_id,
+       CASE WHEN n % 2 = 0 THEN 'control' ELSE 'treatment' END AS arm,
+       (16 + n * 7919 % 400) / 4.0::double precision + 2 * (n % 2) AS amount
+FROM generate_series(0, 8999) AS n;
+```
+
+One value per event: do checkout latencies differ between the arms?
+
+```sql postgres
 SELECT (t).probability, (t).p_value
 FROM (
   SELECT euler_sketch_ab_mann_whitney(
@@ -167,8 +202,16 @@ FROM (
            euler_sketch_agg(latency_ms) FILTER (WHERE arm = 'control')) AS t
   FROM checkout_events
 ) AS x;
+```
 
--- One value per user: does the share of users who spent more than 100 differ?
+```text
+probability | p_value
+0.510812 | 0.0611044
+```
+
+One value per user: does the share of users who spent more than 100 differ?
+
+```sql postgres
 SELECT (t).share_a, (t).share_b, (t).p_value
 FROM (
   SELECT euler_sketch_ab_threshold_test(
@@ -177,6 +220,11 @@ FROM (
            100) AS t
   FROM (SELECT user_id, arm, sum(amount) AS spend FROM orders GROUP BY user_id, arm) AS per_user
 ) AS x;
+```
+
+```text
+share_a | share_b | p_value
+0.890667 | 0.865333 | 0.0340225
 ```
 
 - **What a row is, is your choice.** A p-value assumes the values are independent. When users were assigned to the arms, a sketch of one value per user, as in the second query, meets that; a sketch of one value per event treats every event as independent, which overstates the evidence when a few users produce many events.
@@ -199,7 +247,7 @@ Every aggregate, the one-call percentiles included, is marked parallel safe and 
 
 With `cargo-pgrx` set up as under Installing it, `cargo pgrx install` builds and installs the extension, and one script checks a running server that has it. It needs only Python 3 and `psql`:
 
-```
+```console
 python3 postgres/check_server.py "host=localhost user=postgres dbname=postgres"
 ```
 

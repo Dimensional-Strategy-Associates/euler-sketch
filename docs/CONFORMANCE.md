@@ -40,7 +40,7 @@ The suite has to let a port prove compliance "in both directions" as the spec de
 
 - Cover every normative rule: the index mapping (including bucket-boundary and zero-threshold values), canonical encoding, the reader reject list, lenient reading, merging and folding, and the quantile walk.
 - Bit-exact comparison with no tolerance anywhere. Bytes compare as bytes, doubles compare as 64-bit patterns.
-- Readable by all four implementations with almost no code: Java, Rust, pure Python (standard library only) and JavaScript around WebAssembly.
+- Readable by every implementation with almost no code: Java, Rust and pure Python (standard library only).
 - Each case is small enough to read and check by hand, with a `note` saying which rule it exercises.
 - Stable case ids, so "add a conformance case for every bug fixed" (CLAUDE.md) means appending one entry.
 - Pin what the twenty-two SQL functions do in every engine, such as NULL handling, numeric inputs and `euler_sketch_agg` returning NULL over no rows. Those cases are a second, separate set of files for engine plugins, described under [Engine suite](#engine-suite); a library port does not run them.

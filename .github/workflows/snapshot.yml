@@ -1,0 +1,271 @@
+name: Snapshot build
+
+# Builds the installable files of one commit, for trying EulerSketch out before a release: the
+# core jar, the Spark plugin jars, the Trino plugin zip, the Python wheels and the PostgreSQL
+# extension. It runs only when someone starts it by hand, from the Actions tab or with
+#
+#     gh workflow run snapshot.yml --ref <branch> -f parts=all
+#
+# and, so that a change to this file is tested, on a pull request that changes this file.
+#
+# The files are kept as workflow artifacts on the run's page for 90 days. Fetch them with
+# `gh run download <run id>`. Nothing is published to a package registry, and no tag or release
+# is created: releases need John Souza's explicit approval.
+#
+# The packages keep their in-development versions. Each artifact's name carries the commit, and
+# each holds a BUILD-INFO.txt that names the commit and the run. The tests are not run here: the
+# commit's own checks are the evidence that it works.
+on:
+  workflow_dispatch:
+    inputs:
+      parts:
+        description: What to build
+        type: choice
+        default: all
+        options: [all, jvm, python, postgres]
+  pull_request:
+    paths:
+      - .github/workflows/snapshot.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: snapshot-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  PGRX_VERSION: '0.20.1'
+
+jobs:
+  # The short commit id that every artifact name carries, and the text of BUILD-INFO.txt.
+  info:
+    name: Snapshot, build information
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      commit: ${{ steps.info.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Describe the build
+        id: info
+        run: |
+          commit="$(git rev-parse --short=12 HEAD)"
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          {
+            echo "EulerSketch snapshot build. Not a release."
+            echo "Commit: $(git rev-parse HEAD)"
+            echo "Commit date: $(git show --no-patch --format=%cI HEAD)"
+            echo "Ref: $GITHUB_REF"
+            echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          } > BUILD-INFO.txt
+          cat BUILD-INFO.txt
+      - uses: actions/upload-artifact@v5
+        with:
+          name: build-info
+          path: BUILD-INFO.txt
+          retention-days: 90
+
+  # The core jar and one Spark plugin jar for each Spark line and Scala version.
+  spark:
+    name: Snapshot, Spark ${{ matrix.spark }} (Scala ${{ matrix.scala }})
+    needs: info
+    if: ${{ contains(fromJSON('["all", "jvm"]'), inputs.parts || 'all') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { spark: '3.5', scala: '2.12', profiles: 'spark-3.5' }
+          - { spark: '3.5', scala: '2.13', profiles: 'spark-3.5,scala-2.13' }
+          - { spark: '4.0', scala: '2.13', profiles: 'spark-4.0' }
+          - { spark: '4.1', scala: '2.13', profiles: 'spark-4.1' }
+          - { spark: '4.2', scala: '2.13', profiles: 'spark-4.2' }
+          - { spark: '4.3', scala: '2.13', profiles: 'spark-4.3' }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: ./.github/actions/maven-cache
+        with:
+          variant: spark-${{ matrix.spark }}_${{ matrix.scala }}
+          read-only: 'true'
+      - uses: actions/download-artifact@v6
+        with:
+          name: build-info
+          path: out
+      - name: Build the jars
+        run: |
+          ./mvnw --batch-mode --no-transfer-progress package -pl spark -am -DskipTests \
+            -P${{ matrix.profiles }}
+          cp java/target/eulersketch-core-*.jar spark/target/eulersketch-spark-*.jar out/
+          rm -f out/*-sources.jar out/*-javadoc.jar
+          ls -l out
+      - uses: actions/upload-artifact@v5
+        with:
+          name: eulersketch-spark-${{ matrix.spark }}_${{ matrix.scala }}-${{ needs.info.outputs.commit }}
+          path: out
+          if-no-files-found: error
+          retention-days: 90
+
+  # The one Trino plugin zip, for Trino 467 and later.
+  trino:
+    name: Snapshot, Trino
+    needs: info
+    if: ${{ contains(fromJSON('["all", "jvm"]'), inputs.parts || 'all') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: ./.github/actions/maven-cache
+        with:
+          variant: trino-package
+          read-only: 'true'
+      - uses: actions/download-artifact@v6
+        with:
+          name: build-info
+          path: out
+      - name: Build the plugin zip
+        run: |
+          ./mvnw --batch-mode --no-transfer-progress package -pl trino -am -DskipTests
+          cp trino/target/eulersketch-trino-*-plugin.zip out/
+          ls -l out
+      - uses: actions/upload-artifact@v5
+        with:
+          name: eulersketch-trino-${{ needs.info.outputs.commit }}
+          path: out
+          if-no-files-found: error
+          retention-days: 90
+
+  # The pure Python wheel, which runs anywhere, and the compiled wheel for each platform. The
+  # compiled wheel uses Python's stable ABI, so the one built here with Python 3.9 serves every
+  # later Python. The Linux wheels are built on the oldest Ubuntu image, so they load on any
+  # Linux whose C library is at least that old.
+  python:
+    name: Snapshot, Python wheels on ${{ matrix.os }}
+    needs: info
+    if: ${{ contains(fromJSON('["all", "python"]'), inputs.parts || 'all') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-22.04, platform: linux-x86_64 }
+          - { os: ubuntu-22.04-arm, platform: linux-aarch64 }
+          - { os: macos-latest, platform: macos-arm64 }
+          - { os: windows-latest, platform: windows-x86_64 }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.9'
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+      - uses: actions/download-artifact@v6
+        with:
+          name: build-info
+          path: out
+      # pip fetches each package's build backend, setuptools and maturin, to build its wheel.
+      - name: Build the wheels
+        run: |
+          python -m pip wheel --no-deps --wheel-dir out ./python ./python-native
+          ls -l out
+      # Installed the way a user installs them, from the files alone.
+      - name: Check that the wheels install and load
+        run: |
+          python -m venv "$RUNNER_TEMP/venv"
+          py="$RUNNER_TEMP/venv/bin/python"
+          test -x "$py" || py="$RUNNER_TEMP/venv/Scripts/python.exe"
+          "$py" -m pip install --no-index --find-links out "eulersketch[native]"
+          "$py" -c "import eulersketch; assert eulersketch.IMPLEMENTATION == 'native'; print(eulersketch.__version__)"
+      - uses: actions/upload-artifact@v5
+        with:
+          name: eulersketch-python-${{ matrix.platform }}-${{ needs.info.outputs.commit }}
+          path: out
+          if-no-files-found: error
+          retention-days: 90
+
+  # The PostgreSQL extension for each major version, as the files to copy into a server that
+  # was installed from the PostgreSQL project's Debian and Ubuntu packages.
+  postgres:
+    name: Snapshot, PostgreSQL ${{ matrix.postgres }} on ${{ matrix.platform }}
+    needs: info
+    if: ${{ contains(fromJSON('["all", "postgres"]'), inputs.parts || 'all') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        postgres: ['15', '16', '17', '18', '19']
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+        include:
+          - { os: ubuntu-24.04, platform: linux-x86_64 }
+          - { os: ubuntu-24.04-arm, platform: linux-aarch64 }
+    env:
+      PG_BIN: /usr/lib/postgresql/${{ matrix.postgres }}/bin
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install PostgreSQL ${{ matrix.postgres }} from the PostgreSQL project's packages
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl --fail --silent --show-error --retry 3 \
+            --output /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
+            https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          . /etc/os-release
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $VERSION_CODENAME-pgdg main" \
+            | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends \
+            postgresql-${{ matrix.postgres }} postgresql-server-dev-${{ matrix.postgres }} \
+            libclang-dev pkg-config
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+      - name: Restore cargo-pgrx
+        id: pgrx
+        uses: actions/cache@v5
+        with:
+          path: ~/.cargo/bin/cargo-pgrx
+          key: cargo-pgrx-${{ env.PGRX_VERSION }}-${{ matrix.os }}-stable
+      - name: Install cargo-pgrx
+        if: steps.pgrx.outputs.cache-hit != 'true'
+        run: cargo install cargo-pgrx --version "$PGRX_VERSION" --locked
+      - name: Point pgrx at PostgreSQL ${{ matrix.postgres }}
+        run: cargo pgrx init --pg${{ matrix.postgres }} "$PG_BIN/pg_config"
+      - uses: actions/download-artifact@v6
+        with:
+          name: build-info
+          path: out
+      # `cargo pgrx package` lays the files out under the paths they install to: the library in
+      # the server's library directory, the control file and the SQL in its extension directory.
+      # Unpacking the archive at / installs the extension.
+      - name: Package the extension
+        working-directory: postgres
+        run: |
+          cargo pgrx package --no-default-features --features pg${{ matrix.postgres }} \
+            --pg-config "$PG_BIN/pg_config" --out-dir "$RUNNER_TEMP/package"
+          (cd "$RUNNER_TEMP/package" && find . -type f | sort)
+          tar --create --gzip --directory "$RUNNER_TEMP/package" \
+            --file "$GITHUB_WORKSPACE/out/eulersketch-postgres-pg${{ matrix.postgres }}-${{ matrix.platform }}.tar.gz" .
+          ls -l "$GITHUB_WORKSPACE/out"
+      - uses: actions/upload-artifact@v5
+        with:
+          name: eulersketch-postgres-pg${{ matrix.postgres }}-${{ matrix.platform }}-${{ needs.info.outputs.commit }}
+          path: out
+          if-no-files-found: error
+          retention-days: 90

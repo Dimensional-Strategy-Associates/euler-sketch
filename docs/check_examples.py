@@ -18,6 +18,7 @@ How examples are marked, in every Markdown page:
     ```python         a whole Python script, run by this script
     ```java           a copy of marked lines in a Java test, which the Java build runs
     ```rust           a copy of marked lines in a Rust test, which cargo test runs
+    ```scala          a copy of marked lines in a Scala test source of spark/, which its build runs
   The SQL blocks of one page run in order in one session that starts with no tables. Add the
   word `error` (```sql spark error) to a block whose last statement must fail.
 - A ```text block straight after an example, one blank line between, is the example's result and
@@ -26,11 +27,14 @@ How examples are marked, in every Markdown page:
 - SQL results are written one row per line with cells joined by " | ", after a line of column
   names. A double is shown to 6 significant digits, NULL as NULL, an array in square brackets
   and a sketch as its length in bytes. Every engine's checker writes cells the same way.
-- A ```java or ```rust block is preceded by a comment naming its source,
+- A ```java, ```rust or ```scala block is preceded by a comment naming its source,
   <!-- example: path/to/File.java#name -->, and must equal the lines between
   `// docs:begin name` and `// docs:end name` in that file, indentation aside.
 - Other blocks must be tagged as what they are and are not run: ```text, ```console (shell
   commands), ```properties, ```math and ```json.
+
+These rules hold in the pages of the usage docs and in every README: the root README and the
+README of each library, plugin and extension.
 """
 
 import decimal
@@ -43,11 +47,20 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FENCE = "```"
 RUN_TAGS = {"sql spark", "sql trino", "sql postgres", "sql spark error", "sql trino error",
-            "sql postgres error", "python", "java", "rust"}
-PLAIN_TAGS = {"text", "console", "properties", "math", "json"}
+            "sql postgres error", "python", "java", "rust", "scala"}
+MIRRORED_TAGS = ("java", "rust", "scala")
+PLAIN_TAGS = {"text", "console", "properties", "math", "json",
+              # The PySpark example of spark/README.md. Running it needs the pyspark package,
+              # which no part of this repository installs, so it is the one example not run.
+              "python pyspark"}
 # Pages written under the documentation guide: every block tagged, every page with the header.
 STRICT_DIRS = ("docs/usage/", "docs/patterns/", "docs/design/")
 STRICT_FILES = ("docs/USAGE.md", "docs/DESIGN.md", "CONTRIBUTING.md", "benchmarks/README.md")
+# The READMEs: every block tagged and every example run, like the pages above, but with no
+# standard header, since a README opens with what its package is.
+README_FILES = ("README.md", "java/README.md", "rust/README.md", "python/README.md",
+                "python-native/README.md", "spark/README.md", "trino/README.md",
+                "postgres/README.md")
 HEADER_PARTS = ("**Read this when", "**Applies to:**", "**Up:**", "**Related:**", "**Deeper:**")
 # Generated tables and figures, which hold no hand-written links or examples.
 SKIP_DIRS = {".git", "target", "node_modules", "__pycache__", ".venv", "figures"}
@@ -96,6 +109,11 @@ def result_block(lines, end):
 
 def strict(page):
     return page in STRICT_FILES or page.startswith(STRICT_DIRS)
+
+
+def tagged(page):
+    """Whether every block of the page must be tagged and every example checked."""
+    return strict(page) or page in README_FILES
 
 
 # ---------------------------------------------------------------------------------------------
@@ -159,9 +177,9 @@ def check_structure():
         # Block tags.
         for info, start, end in blocks(lines):
             if info in RUN_TAGS:
-                if info in ("java", "rust") and strict(page):
+                if info in MIRRORED_TAGS and tagged(page):
                     problems.extend(check_mirror(page, lines, start, end))
-            elif strict(page) and info not in PLAIN_TAGS:
+            elif tagged(page) and info not in PLAIN_TAGS:
                 problems.append("%s:%d: a fenced block must say what it is; `%s` is not a known tag"
                                 % (page, start + 1, info))
         # The standard header.
@@ -192,7 +210,7 @@ def check_mirror(page, lines, start, end):
         k -= 1
     m = re.match(r"<!-- example: (\S+)#(\S+) -->", lines[k].strip()) if k >= 0 else None
     if not m:
-        return ["%s:%d: a java or rust block needs an <!-- example: file#name --> line before it"
+        return ["%s:%d: a java, rust or scala block needs an <!-- example: file#name --> line before it"
                 % (page, start + 1)]
     path, name = m.group(1), m.group(2)
     full = os.path.join(ROOT, path)

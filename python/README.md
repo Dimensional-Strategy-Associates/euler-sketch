@@ -111,7 +111,7 @@ This port is written to be read and to run anywhere, not to be fast. Adding a va
 
 For work that needs speed there is a second package, `eulersketch-native` in [`../python-native/`](../python-native), which holds the same two classes compiled from the Rust port. It is 20 to 50 times faster at adding values and gives the same bytes and the same quantiles. Nothing changes in your code: once it is installed, `import eulersketch` gives the compiled classes.
 
-```
+```console
 pip install "eulersketch[native]"
 ```
 
@@ -124,7 +124,7 @@ pip install "eulersketch[native]"
 
 From this folder:
 
-```
+```console
 python -m unittest discover -s tests
 ```
 
@@ -134,7 +134,7 @@ The tests run against whichever implementation `import eulersketch` gives, so wi
 
 To check the package against the Java reference on random inputs, let Python write cases with the results it computed and let the reference's runner check them:
 
-```
+```console
 python tests/random_cases.py /tmp/random-cases 1 300
 mvn -pl java test -Dtest=ConformanceTest -Dconformance.extraDir=/tmp/random-cases
 ```
@@ -143,7 +143,7 @@ The second command runs from the repository root. The arguments after the direct
 
 To run cases that another implementation wrote, such as the Rust port's random cases, point the tests at their folder:
 
-```
+```console
 EULERSKETCH_EXTRA_CASES=/tmp/random-cases python -m unittest discover -s tests
 ```
 
