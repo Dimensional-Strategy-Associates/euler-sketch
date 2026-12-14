@@ -80,9 +80,20 @@
           <execution>
             <goals>
               <goal>compile</goal>
-              <!-- The Scala examples of the README, which a Java test runs. -->
+            </goals>
+          </execution>
+          <!-- The Scala examples of the README, which a Java test finds by name and runs. The
+               Java tests are left to maven-compiler-plugin. -->
+          <execution>
+            <id>readme-examples</id>
+            <goals>
               <goal>testCompile</goal>
             </goals>
+            <configuration>
+              <excludes>
+                <exclude>**/*.java</exclude>
+              </excludes>
+            </configuration>
           </execution>
         </executions>
         <configuration>
