@@ -4,7 +4,7 @@ Keep a rolling 30-day sketch current by merging the newest day and subtracting t
 
 **Read this when** you maintain trailing-window percentiles, such as a 7-day or 30-day p95, and re-merging the whole window every day costs too much.
 
-**Applies to:** EulerSketch 0.1.0 (in development, not yet released). The SQL is Spark SQL. The same functions exist in Trino and PostgreSQL, and [the function reference](../usage/functions.md) lists the syntax differences.
+**Applies to:** EulerSketch 0.1.0. The SQL is Spark SQL. The same functions exist in Trino and PostgreSQL, and [the function reference](../usage/functions.md) lists the syntax differences.
 
 - **Up:** [Patterns index](README.md)
 - **Related:** [Latency and SLO percentiles at scale](latency-slo-percentiles.md) · [ML features and drift monitoring](ml-features-and-drift.md) · [Standard errors from replicate sketches](replicate-standard-errors.md)

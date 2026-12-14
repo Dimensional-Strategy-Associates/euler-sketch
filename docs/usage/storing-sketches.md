@@ -4,7 +4,7 @@ Store a sketch in an ordinary binary column: `BINARY` in Spark, `VARBINARY` in T
 
 **Read this when** you are designing a table that holds sketches, or estimating how much space it will take.
 
-**Applies to:** EulerSketch 0.1.0 (in development, not yet released). Until the first release the byte format can still change, so do not store sketches you need to keep.
+**Applies to:** EulerSketch 0.1.0. Until the first release the byte format can still change, so do not store sketches you need to keep.
 
 - **Up:** [Usage guide](../USAGE.md)
 - **Related:** [Write in one engine, read in another](../patterns/cross-engine.md) · [Limits and gotchas](limits.md) · [Keeping distributions after raw data expires](../patterns/retention.md)

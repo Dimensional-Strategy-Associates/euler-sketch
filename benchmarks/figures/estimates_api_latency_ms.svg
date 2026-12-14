@@ -69,12 +69,12 @@
 <circle cx="741.31" cy="218.36" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
 <circle cx="64" cy="226" r="4" fill="#257de0" stroke="#ffffff" stroke-width="1.5"/>
 <text x="74" y="230" font-size="10.5" fill="#191919" text-anchor="start">EulerSketch</text>
-<rect x="178.81" y="570.4" width="8" height="8" fill="#f47230"/>
-<rect x="217.17" y="538" width="8" height="8" fill="#f47230"/>
-<rect x="264.2" y="394" width="8" height="8" fill="#f47230"/>
-<rect x="446.81" y="250" width="8" height="8" fill="#f47230"/>
-<rect x="517.13" y="217.6" width="8" height="8" fill="#f47230"/>
-<rect x="560.55" y="214.36" width="8" height="8" fill="#f47230"/>
+<rect x="173.69" y="570.4" width="8" height="8" fill="#f47230"/>
+<rect x="199.94" y="538" width="8" height="8" fill="#f47230"/>
+<rect x="267.57" y="394" width="8" height="8" fill="#f47230"/>
+<rect x="442.54" y="250" width="8" height="8" fill="#f47230"/>
+<rect x="498.34" y="217.6" width="8" height="8" fill="#f47230"/>
+<rect x="544.07" y="214.36" width="8" height="8" fill="#f47230"/>
 <rect x="60" y="236" width="8" height="8" fill="#f47230"/>
 <text x="74" y="244" font-size="10.5" fill="#191919" text-anchor="start">KLL</text>
 <path d="M179.33 568.9 L184.33 578.4 L174.33 578.4 Z" fill="#00b894" stroke="none" stroke-width="1" stroke-linejoin="round"/>

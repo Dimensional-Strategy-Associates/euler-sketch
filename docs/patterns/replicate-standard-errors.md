@@ -4,7 +4,7 @@ Split each group into K sketches by a hash of the user ID. Merging all K gives t
 
 **Read this when** you need an error bar on a median, a p95 or a difference of percentiles, read from stored sketches.
 
-**Applies to:** EulerSketch 0.1.0 (in development, not yet released). The SQL is Spark SQL. The same functions exist in Trino and PostgreSQL, and [the function reference](../usage/functions.md) lists the syntax differences.
+**Applies to:** EulerSketch 0.1.0. The SQL is Spark SQL. The same functions exist in Trino and PostgreSQL, and [the function reference](../usage/functions.md) lists the syntax differences.
 
 - **Up:** [Patterns index](README.md)
 - **Related:** [A/B experiments from stored sketches](ab-tests.md) · [Rolling windows with subtraction](rolling-windows.md)

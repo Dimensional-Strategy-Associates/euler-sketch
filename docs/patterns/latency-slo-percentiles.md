@@ -4,7 +4,7 @@ Build one sketch per service per hour, store it, and merge the stored sketches i
 
 **Read this when** you report p50, p95 or p99 latency over time windows and want to roll the windows up without scanning raw logs again.
 
-**Applies to:** EulerSketch 0.1.0 (in development, not yet released). The SQL is Spark SQL. The same functions exist in Trino and PostgreSQL, and [the function reference](../usage/functions.md) lists the syntax differences.
+**Applies to:** EulerSketch 0.1.0. The SQL is Spark SQL. The same functions exist in Trino and PostgreSQL, and [the function reference](../usage/functions.md) lists the syntax differences.
 
 - **Up:** [Patterns index](README.md)
 - **Related:** [SLO compliance from count bounds](slo-compliance.md) · [Rolling windows with subtraction](rolling-windows.md) · [Medians in aggregate tables](medians-in-aggregate-tables.md)

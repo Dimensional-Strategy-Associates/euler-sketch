@@ -4,7 +4,7 @@ The shared test suite that every EulerSketch implementation must pass, and the f
 
 **Read this when** you are writing a new port or plugin, adding a case for a bug fix, or checking exactly what behaviour the suite pins.
 
-**Applies to:** EulerSketch 0.1.0 (in development, not yet released): library suite format 3 and engine suite format 2. By John Souza.
+**Applies to:** EulerSketch 0.1.0: library suite format 3 and engine suite format 2. By John Souza.
 
 - **Up:** [Documentation index (README)](../README.md#documentation)
 - **Related:** [Contributing: adding a port and adding cases](../CONTRIBUTING.md) · [How it works underneath](usage/how-it-works.md)

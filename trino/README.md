@@ -4,7 +4,7 @@ The Trino plugin adds twenty-two SQL functions to Trino. Sketches are stored in 
 
 New to EulerSketch? The [usage guide](../docs/USAGE.md) says when to use it and how, with [recipes for common cases](../docs/patterns/README.md). This README covers this implementation only.
 
-The plugin is in development and has not been released. The behaviour it implements is in [`docs/SPEC.md`](../docs/SPEC.md) under "Engine integration".
+The behaviour it implements is in [`docs/SPEC.md`](../docs/SPEC.md) under "Engine integration".
 
 ```sql trino
 WITH requests AS (
@@ -61,7 +61,7 @@ The versions in between are expected to work, since the plugin uses only interfa
 
 ## Installing it
 
-The build produces `eulersketch-trino-<version>-plugin.zip`, which holds one folder, `eulersketch`, with two jars: the plugin and `eulersketch-core`, the Java library that owns the format. It has no other dependencies.
+Download `eulersketch-trino-0.1.0-plugin.zip` from the [0.1.0 release](https://github.com/Dimensional-Strategy-Associates/euler-sketch/releases/tag/v0.1.0). It holds one folder, `eulersketch`, with two jars: the plugin and `eulersketch-core`, the Java library that owns the format. It has no other dependencies.
 
 1. Unzip it into the plugin directory of the coordinator and of every worker, so that each has `plugin/eulersketch/` beside Trino's own plugins.
 2. Restart Trino.

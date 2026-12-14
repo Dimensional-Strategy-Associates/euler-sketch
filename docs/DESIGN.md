@@ -4,7 +4,7 @@ Why EulerSketch works the way it does: its goals, each significant decision with
 
 **Read this when** you want to check the reasoning behind a behaviour before relying on it, or before proposing to change it.
 
-**Applies to:** EulerSketch 0.1.0 (in development, not yet released).
+**Applies to:** EulerSketch 0.1.0.
 
 - **Up:** [Documentation index (README)](../README.md#documentation)
 - **Related:** [How it works underneath](usage/how-it-works.md) · [Comparison with alternatives](usage/comparison.md) · [Contributing](../CONTRIBUTING.md)

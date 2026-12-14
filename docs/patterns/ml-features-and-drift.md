@@ -4,7 +4,7 @@ Keep one sketch per entity per day. A distribution feature over any window, such
 
 **Read this when** you maintain percentile features incrementally, or want a cheap check that a feature's distribution has not moved.
 
-**Applies to:** EulerSketch 0.1.0 (in development, not yet released). The SQL is Spark SQL. The same functions exist in Trino and PostgreSQL, and [the function reference](../usage/functions.md) lists the syntax differences.
+**Applies to:** EulerSketch 0.1.0. The SQL is Spark SQL. The same functions exist in Trino and PostgreSQL, and [the function reference](../usage/functions.md) lists the syntax differences.
 
 - **Up:** [Patterns index](README.md)
 - **Related:** [Rolling windows with subtraction](rolling-windows.md) · [Data-quality monitoring](data-quality-monitoring.md) · [A/B experiments from stored sketches](ab-tests.md)

@@ -4,7 +4,7 @@ EulerSketch bounds the error of the **value** a quantile query returns, and its 
 
 **Read this when** you are choosing between EulerSketch and the function or sketch you would otherwise reach for.
 
-**Applies to:** EulerSketch 0.1.0 (in development, not yet released). Claims about other tools were checked against their documentation on 2026-12-14, for the versions named in each section. Those tools change, so check the linked pages for your version.
+**Applies to:** EulerSketch 0.1.0. Claims about other tools were checked against their documentation on 2026-12-14, for the versions named in each section. Those tools change, so check the linked pages for your version.
 
 - **Up:** [Usage guide](../USAGE.md)
 - **Related:** [When to use something else](../USAGE.md#when-to-use-something-else) · [Replacing approx_percentile](../patterns/replacing-approx-percentile.md) · [SLO compliance from count bounds](../patterns/slo-compliance.md)
@@ -27,15 +27,15 @@ On the benchmark's synthetic API-latency dataset (cache hits and misses, a slow 
 
 | Quantile | EulerSketch, level 5 (752 bytes) | KLL, k = 8 (1,124 bytes) | t-digest, compression 137 (750 bytes) |
 | --- | --- | --- | --- |
-| p50 | 0.87% | 6.9% | 3.5% |
-| p99 | 0.35% | 66.7% | 18.7% |
-| p99.9 | 0.1% | 96.7% | 0% |
+| p50 | 0.87% | 5.6% | 3.5% |
+| p99 | 0.35% | 77.7% | 18.7% |
+| p99.9 | 0.1% | 96.9% | 0% |
 
-At each library's default setting on the same data (KLL at k = 200 in 5,000 bytes, t-digest at compression 100 in 598 bytes), the error at p99 was 41.5% for KLL and 48.7% for t-digest, against 0.35% for EulerSketch in 752 bytes. The p99 of this dataset lies between its timeout spikes at 1,000 and 5,000 ms, where a small step in rank is a large step in value.
+At each library's default setting on the same data (KLL at k = 200 in 5,000 bytes, t-digest at compression 100 in 598 bytes), the error at p99 was 13.6% for KLL and 48.7% for t-digest, against 0.35% for EulerSketch in 752 bytes. The p99 of this dataset lies between its timeout spikes at 1,000 and 5,000 ms, where a small step in rank is a large step in value.
 
 The full tables, with each sketch's rank error beside its value error so the comparison is fair in both directions, and with other datasets and sizes, are under [comparison with KLL and t-digest](../../benchmarks/RESULTS.md#comparison-with-kll-and-t-digest). Rank-error sketches do better on rank, as they are built to.
 
-The benchmark also asks the question the other way round: how large must each library's sketch be to match an EulerSketch's value accuracy at p50, p99 and p99.9? Over the fifteen datasets at 1 million and 10 million values, t-digest matched level 5 at a median 1.7 times the EulerSketch's size, and was smaller in 5 of the 30 cases. KLL matched it in 23 cases, at a median 518 times the size, and not at all in 7. Those settings were found by measuring against the exact answers; neither library promises the same accuracy on other data ([at equal accuracy](../../benchmarks/RESULTS.md#at-equal-accuracy)).
+The benchmark also asks the question the other way round: how large must each library's sketch be to match an EulerSketch's value accuracy at p50, p99 and p99.9? Over the fifteen datasets at 1 million and 10 million values, t-digest matched level 5 at a median 1.7 times the EulerSketch's size, and was smaller in 5 of the 30 cases. KLL matched it in 25 cases, at a median 504 times the size, and not at all in 5. Those settings were found by measuring against the exact answers; neither library promises the same accuracy on other data ([at equal accuracy](../../benchmarks/RESULTS.md#at-equal-accuracy)).
 
 ## The alternatives
 

@@ -4,7 +4,7 @@ A sketch is the same bytes in every engine and library. Spark can build sketches
 
 **Read this when** one system builds summaries and another serves them, for example Spark jobs writing a lake table that Trino or a notebook queries.
 
-**Applies to:** EulerSketch 0.1.0 (in development, not yet released). Spark 3.5 to 4.3, Trino 467 to 484, PostgreSQL 15 to 19, Python 3.9 or later.
+**Applies to:** EulerSketch 0.1.0. Spark 3.5 to 4.3, Trino 467 to 484, PostgreSQL 15 to 19, Python 3.9 or later.
 
 - **Up:** [Patterns index](README.md)
 - **Related:** [Storing sketches](../usage/storing-sketches.md) · [Quick start in each engine and library](../usage/quick-start.md)
@@ -118,4 +118,4 @@ True
 - **Pass integer and decimal columns straight to `euler_sketch_agg`.** An engine's own cast to double can round a large integer or a decimal differently from another engine's, and a one-bit difference can move a value to the next bucket.
 - **A malformed sketch is an error, never NULL.** Bytes that are not a sketch fail in every function. In PostgreSQL they fail earlier, when the text is read or the `bytea` is cast.
 - **Only the stored bytes are shared.** Each engine has its own way to return multi-field results: a struct in Spark, a ROW in Trino and a row with named columns in PostgreSQL. See [reading multi-field results](../usage/functions.md#reading-a-result-with-several-fields).
-- **Until the first release the byte format can still change.** Do not keep sketches you need before 0.1.0 is released.
+- **The byte format is fixed as of 0.1.0.** Every later version reads sketches written by 0.1.0 or later. Sketches written by a build older than 0.1.0 are not covered.

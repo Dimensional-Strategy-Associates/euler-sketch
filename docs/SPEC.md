@@ -4,7 +4,7 @@ The normative definition of EulerSketch: the byte format, the math, the rules of
 
 **Read this when** you are implementing or changing an encoder, decoder, merge or query, or need the exact rule behind a behaviour that the usage docs describe.
 
-**Applies to:** EulerSketch 0.1.0 (in development, not yet released), format version 1. By John Souza, 2026-11-30, last revised 2026-12-14.
+**Applies to:** EulerSketch 0.1.0, format version 1. By John Souza, 2026-11-30, last revised 2026-12-14.
 
 - **Up:** [Documentation index (README)](../README.md#documentation)
 - **Related:** [Usage guide, for people using EulerSketch rather than implementing it](USAGE.md) · [Design goals and rationale](DESIGN.md)

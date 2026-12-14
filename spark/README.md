@@ -4,7 +4,7 @@ The Apache Spark plugin adds twenty-two SQL functions to Spark. Sketches are sto
 
 New to EulerSketch? The [usage guide](../docs/USAGE.md) says when to use it and how, with [recipes for common cases](../docs/patterns/README.md). This README covers this implementation only.
 
-The plugin is in development and has not been released. The behaviour it implements is in [`docs/SPEC.md`](../docs/SPEC.md) under "Engine integration".
+The behaviour it implements is in [`docs/SPEC.md`](../docs/SPEC.md) under "Engine integration".
 
 ```sql spark
 -- Example data: 9,000 requests over the first 90 days of 2026.
@@ -57,6 +57,8 @@ Each Spark line has its own build, tested in continuous integration on every Jav
 The plugin needs two jars on the classpath: its own and `eulersketch-core`, the Java library that owns the format. It has no other dependencies. Spark and the Scala library come from the cluster.
 
 ## Setting it up
+
+Download the two jars from the [0.1.0 release](https://github.com/Dimensional-Strategy-Associates/euler-sketch/releases/tag/v0.1.0): the plugin jar named in the table above for your Spark line, with `-0.1.0.jar` at the end, and `eulersketch-core-0.1.0.jar`. They are not on Maven Central yet.
 
 Add the two jars to the cluster, then name the extension in the Spark configuration. Every session then has the functions, in SQL and in every language.
 

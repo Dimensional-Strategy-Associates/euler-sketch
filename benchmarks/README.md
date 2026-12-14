@@ -4,7 +4,7 @@ A public, reproducible benchmark of EulerSketch: how large sketches are, how acc
 
 **Read this when** you want to rerun the benchmark, check where a documented figure comes from, or see what was measured on which data.
 
-**Applies to:** EulerSketch 0.1.0 (in development, not yet released). The commit and date of the committed results are at the top of [the results](RESULTS.md).
+**Applies to:** EulerSketch 0.1.0. The commit and date of the committed results are at the top of [the results](RESULTS.md).
 
 - **Up:** [Documentation index (README)](../README.md#documentation)
 - **Related:** [Benchmark results](RESULTS.md) · [Benchmark datasets](DATASETS.md) · [Usage guide](../docs/USAGE.md)

@@ -25,7 +25,7 @@ All twenty-two SQL functions, with their arguments, results, NULL behaviour and 
 
 **Read this when** you are writing a query and need a function's exact signature, the fields of a multi-field result, or what happens on NULL, an empty sketch or a bad argument.
 
-**Applies to:** EulerSketch 0.1.0 (in development, not yet released). Spark 3.5 to 4.3, Trino 467 to 484, PostgreSQL 15 to 19.
+**Applies to:** EulerSketch 0.1.0. Spark 3.5 to 4.3, Trino 467 to 484, PostgreSQL 15 to 19.
 
 - **Up:** [Usage guide](../USAGE.md)
 - **Related:** [Quick start in each engine and library](quick-start.md) · [Limits and gotchas](limits.md) · [Patterns: recipes for common uses](../patterns/README.md)

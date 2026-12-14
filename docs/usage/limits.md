@@ -4,7 +4,7 @@ The behaviours that most often surprise people and agents, each with what happen
 
 **Read this when** a result looks wrong, a query fails, or you are about to design a table of sketches and want to avoid the known mistakes.
 
-**Applies to:** EulerSketch 0.1.0 (in development, not yet released). The examples are Spark SQL. The same rules hold in Trino and PostgreSQL unless a point says otherwise.
+**Applies to:** EulerSketch 0.1.0. The examples are Spark SQL. The same rules hold in Trino and PostgreSQL unless a point says otherwise.
 
 - **Up:** [Usage guide](../USAGE.md)
 - **Related:** [Function reference](functions.md) · [Storing sketches](storing-sketches.md) · [Comparison with alternatives](comparison.md)
@@ -248,6 +248,6 @@ A sketch needs about s × ln(max / min) buckets, where s is 50 at level 5 and do
 
 An `eulersketch` column cannot be used in `ORDER BY`, `GROUP BY`, `DISTINCT` or an index. Compare two sketches as `a::bytea = b::bytea`: equal sketches have equal bytes.
 
-### The byte format can change until the first release
+### The byte format is fixed, but only from 0.1.0 on
 
-Until 0.1.0 is released, do not store sketches you need to keep.
+Every later version reads sketches written by 0.1.0 or later. Do not keep sketches written by a build older than 0.1.0.

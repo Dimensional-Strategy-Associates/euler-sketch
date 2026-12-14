@@ -4,7 +4,7 @@ EulerSketch is a quantile sketch: a small, mergeable summary of a numeric column
 
 **Read this when** you need to decide whether EulerSketch fits a problem, or need the shortest route to the page that tells you how to use it.
 
-**Applies to:** EulerSketch 0.1.0, which is in development and not yet released. Supported: Spark 3.5 to 4.3, Trino 467 to 484, PostgreSQL 15 to 19, Java 8 or later, Rust 1.85 or later, Python 3.9 or later. BigQuery is not supported, and is listed under [Future work (design)](DESIGN.md#future-work).
+**Applies to:** EulerSketch 0.1.0. Supported: Spark 3.5 to 4.3, Trino 467 to 484, PostgreSQL 15 to 19, Java 8 or later, Rust 1.85 or later, Python 3.9 or later. BigQuery is not supported, and is listed under [Future work (design)](DESIGN.md#future-work).
 
 - **Up:** [Repository README](../README.md)
 - **Related:** [Quick start in each engine and library](usage/quick-start.md) · [Patterns: recipes for common uses](patterns/README.md) · [Comparison with alternatives](usage/comparison.md)

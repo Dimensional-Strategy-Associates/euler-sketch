@@ -4,7 +4,7 @@ Every dataset the EulerSketch benchmark runs on: what it stands for, its exact p
 
 **Read this when** you want to know what data a benchmark figure came from, or how properties of your own data compare.
 
-**Applies to:** EulerSketch 0.1.0 (unreleased), catalog version 1.
+**Applies to:** EulerSketch 0.1.0, catalog version 1.
 
 - **Up:** [Benchmark overview](README.md)
 - **Related:** [Benchmark results](RESULTS.md)

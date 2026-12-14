@@ -4,7 +4,7 @@ Change `approx_percentile(x, 0.99)` to `euler_approx_percentile(x, 0.99)` to get
 
 **Read this when** a query uses the engine's `approx_percentile` today.
 
-**Applies to:** EulerSketch 0.1.0 (in development, not yet released). The SQL is Spark SQL. The same functions exist in Trino and PostgreSQL, and [the function reference](../usage/functions.md) lists the syntax differences.
+**Applies to:** EulerSketch 0.1.0. The SQL is Spark SQL. The same functions exist in Trino and PostgreSQL, and [the function reference](../usage/functions.md) lists the syntax differences.
 
 - **Up:** [Patterns index](README.md)
 - **Related:** [Comparison with alternatives](../usage/comparison.md) · [Latency and SLO percentiles at scale](latency-slo-percentiles.md) · [Limits and gotchas](../usage/limits.md)

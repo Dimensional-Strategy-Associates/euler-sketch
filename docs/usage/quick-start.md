@@ -4,7 +4,7 @@ The shortest path to a first result in Spark, Trino, PostgreSQL, Java, Rust and 
 
 **Read this when** you want to see EulerSketch work once before reading anything else.
 
-**Applies to:** EulerSketch 0.1.0 (in development, not yet released). No package has been published yet, so every part is built from this repository. BigQuery is not supported.
+**Applies to:** EulerSketch 0.1.0. Its files are on the GitHub release page, and no package is on Maven Central, crates.io or PyPI yet: see [Getting the files](#getting-the-files). BigQuery is not supported.
 
 - **Up:** [Usage guide](../USAGE.md)
 - **Related:** [Patterns: recipes for common uses](../patterns/README.md) · [Function reference](functions.md) · [Limits and gotchas](limits.md)
@@ -16,9 +16,24 @@ The shortest path to a first result in Spark, Trino, PostgreSQL, Java, Rust and 
 - **q is a fraction from 0 to 1.** The median is `0.5` and the 99th percentile is `0.99`.
 - **A sketch is the same bytes everywhere.** Anything built in one section of this page can be read in any other.
 
+## Getting the files
+
+Every file of 0.1.0 is on its [GitHub release page](https://github.com/Dimensional-Strategy-Associates/euler-sketch/releases/tag/v0.1.0), with a `SHA256SUMS` file to check a download against. Nothing is on Maven Central, crates.io or PyPI yet.
+
+| For | File on the release page |
+| --- | --- |
+| Spark | `eulersketch-spark-<Spark line>_<Scala version>-0.1.0.jar`, such as `eulersketch-spark-4.3_2.13-0.1.0.jar`, and `eulersketch-core-0.1.0.jar` |
+| Trino | `eulersketch-trino-0.1.0-plugin.zip` |
+| PostgreSQL | `eulersketch-postgres-0.1.0-pg<version>-linux-<x86_64 or aarch64>.tar.gz` |
+| Java | `eulersketch-core-0.1.0.jar` |
+| Python | `eulersketch-0.1.0-py3-none-any.whl`, and for the compiled package the `eulersketch_native-0.1.0-...whl` for your platform |
+| Rust | No file: depend on the crate in this repository at the tag `v0.1.0` |
+
+Each section below says what to do with its file. Every part can also be built from this repository at the tag `v0.1.0`, as the [README](../../README.md#building-and-testing) describes.
+
 ## Spark
 
-Supported: Spark 3.5, 4.0, 4.1, 4.2 and 4.3. Add the plugin jar and the `eulersketch-core` jar to the cluster and name the extension in the Spark configuration:
+Supported: Spark 3.5, 4.0, 4.1, 4.2 and 4.3. Add the plugin jar for your Spark line and the `eulersketch-core` jar to the cluster and name the extension in the Spark configuration:
 
 ```properties
 spark.sql.extensions=com.dimensionalstrategy.eulersketch.spark.EulerSketchExtensions
@@ -79,7 +94,7 @@ In practice `latency_daily` is a table, created with `CREATE TABLE latency_daily
 
 ## PostgreSQL
 
-Supported: PostgreSQL 15 to 19, on a server you run yourself. Build and install the extension with `cargo pgrx` as the [PostgreSQL extension README](../../postgres/README.md) describes, then:
+Supported: PostgreSQL 15 to 19, on a server you run yourself. Install the extension from the release's archive for your PostgreSQL version, or build it with `cargo pgrx`. The [PostgreSQL extension README](../../postgres/README.md#installing-it) describes both. Then:
 
 ```sql postgres
 CREATE EXTENSION IF NOT EXISTS eulersketch WITH SCHEMA public;
@@ -109,7 +124,7 @@ The column `latency_sketch` has the type `eulersketch`, which prints as the sket
 
 ## Java
 
-Java 8 or later, no dependencies. Maven coordinates `com.dimensionalstrategy:eulersketch-core`, built from this repository with `mvn install -pl java`.
+Java 8 or later, no dependencies. Put `eulersketch-core-0.1.0.jar` on the classpath. For a Maven or Gradle build, `./mvnw install -pl java -am` at the tag `v0.1.0` puts `com.dimensionalstrategy:eulersketch-core:0.1.0` into your local Maven repository.
 
 <!-- example: java/src/test/java/com/dimensionalstrategy/eulersketch/docs/QuickStart.java#quick-start -->
 ```java
@@ -151,7 +166,12 @@ The true median of the 1,002 values is 247.5, so the result is 0.15% low, inside
 
 ## Rust
 
-Rust 1.85 or later, no dependencies. The crate is `eulersketch`, in [`rust/`](../../rust).
+Rust 1.85 or later, no dependencies. The crate is `eulersketch`, in [`rust/`](../../rust). Depend on it from this repository, in `Cargo.toml`:
+
+```text
+[dependencies]
+eulersketch = { git = "https://github.com/Dimensional-Strategy-Associates/euler-sketch", tag = "v0.1.0" }
+```
 
 <!-- example: rust/examples/quick_start.rs#quick-start -->
 ```rust
@@ -194,7 +214,7 @@ The output is the same as the Java example's, digit for digit: every implementat
 
 ## Python
 
-Python 3.9 or later. The package `eulersketch` in [`python/`](../../python) is pure Python with no dependencies: install it from this repository with `pip install ./python`.
+Python 3.9 or later. The package `eulersketch` in [`python/`](../../python) is pure Python with no dependencies. Download its wheel from the release page and install it with `pip install eulersketch-0.1.0-py3-none-any.whl`.
 
 ```python
 from decimal import Decimal
@@ -222,7 +242,7 @@ share at or below 100: 0.19960079840319359 to 0.2035928143712575
 2004 values after the merge, 109 bytes, 148 characters of text
 ```
 
-**The compiled package.** `eulersketch-native`, in [`python-native/`](../../python-native), holds the same classes compiled from the Rust port. Install both with `pip install ./python ./python-native` (this needs a Rust toolchain until wheels are published). Nothing changes in the code: `import eulersketch` then uses the compiled classes, with the same bytes and the same results. `eulersketch.IMPLEMENTATION` says which is in use, `"native"` or `"pure"`.
+**The compiled package.** `eulersketch-native`, in [`python-native/`](../../python-native), holds the same classes compiled from the Rust port. Download its wheel for your platform into the same folder as the pure wheel and install both with `pip install --no-index --find-links <that folder> "eulersketch[native]"`. There are wheels for Linux (x86-64 and ARM64), macOS (ARM64) and Windows (x86-64); elsewhere, `pip install ./python ./python-native` builds it from this repository with a Rust toolchain. Nothing changes in the code: `import eulersketch` then uses the compiled classes, with the same bytes and the same results. `eulersketch.IMPLEMENTATION` says which is in use, `"native"` or `"pure"`.
 
 ## Where to go next
 

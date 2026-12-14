@@ -4,7 +4,7 @@ When asked for a median or percentile over a very large table: first look for a 
 
 **Read this when** you are an agent, or are writing instructions for one, and the task is a percentile, median or distribution question against tables too large to scan cheaply.
 
-**Applies to:** EulerSketch 0.1.0 (in development, not yet released). The SQL is Spark SQL. The same functions exist in Trino and PostgreSQL, and [the function reference](../usage/functions.md) lists the syntax differences.
+**Applies to:** EulerSketch 0.1.0. The SQL is Spark SQL. The same functions exist in Trino and PostgreSQL, and [the function reference](../usage/functions.md) lists the syntax differences.
 
 - **Up:** [Patterns index](README.md)
 - **Related:** [When to use EulerSketch, and when to use something else](../USAGE.md#when-to-use-eulersketch) · [Function reference](../usage/functions.md) · [Limits and gotchas](../usage/limits.md)
