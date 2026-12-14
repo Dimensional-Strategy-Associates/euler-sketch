@@ -249,8 +249,21 @@ In PySpark, call the SQL functions through `expr` or `call_function`. There is n
 ```python pyspark
 from pyspark.sql import functions as F
 
+requests = spark.table("requests")
 daily = requests.groupBy("day").agg(F.call_function("euler_sketch_agg", F.col("latency_ms")).alias("sketch"))
-p99 = daily.select(F.expr("euler_sketch_quantile(sketch, 0.99)"))
+p99 = daily.select("day", F.expr("euler_sketch_quantile(sketch, 0.99)").alias("p99_ms"))
+p99.orderBy("day").show(3)
+```
+
+```text
++----------+------------------+
+|       day|            p99_ms|
++----------+------------------+
+|2026-01-01|507.73009677939973|
+|2026-01-02| 517.9869251062582|
+|2026-01-03| 517.9869251062582|
++----------+------------------+
+only showing top 3 rows
 ```
 
 ## Storing sketches

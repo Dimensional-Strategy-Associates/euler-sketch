@@ -6,8 +6,12 @@ Uses only Python's standard library (3.9 or later). Run it from anywhere:
     python3 docs/check_examples.py structure          # links, headers, block tags, mirrored code
     python3 docs/check_examples.py python             # runs every Python example
     python3 docs/check_examples.py postgres "<conn>"  # runs every PostgreSQL example, through psql
+    python3 docs/check_examples.py pyspark "<jars>"   # runs every PySpark example, in a local Spark
 
-Add --record to `python` or `postgres` to write the results into the pages instead of comparing.
+`pyspark` is the one mode that needs a package: the pyspark of the Spark line the plugin jar was
+built for. <jars> is the plugin's jar and the core's jar, separated by a comma.
+
+Add --record to `python`, `postgres` or `pyspark` to write the results into the pages instead of comparing.
 
 How examples are marked, in every Markdown page:
 
@@ -16,6 +20,8 @@ How examples are marked, in every Markdown page:
     ```sql trino      Trino SQL, run by DocExamplesTest in trino/ (a JUnit test)
     ```sql postgres   PostgreSQL, run by this script through psql
     ```python         a whole Python script, run by this script
+    ```python pyspark a PySpark script, run by this script in a session named `spark` that has
+                      the plugin and has run the page's ```sql spark blocks above it
     ```java           a copy of marked lines in a Java test, which the Java build runs
     ```rust           a copy of marked lines in a Rust test, which cargo test runs
     ```scala          a copy of marked lines in a Scala test source of spark/, which its build runs
@@ -47,12 +53,9 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FENCE = "```"
 RUN_TAGS = {"sql spark", "sql trino", "sql postgres", "sql spark error", "sql trino error",
-            "sql postgres error", "python", "java", "rust", "scala"}
+            "sql postgres error", "python", "python pyspark", "java", "rust", "scala"}
 MIRRORED_TAGS = ("java", "rust", "scala")
-PLAIN_TAGS = {"text", "console", "properties", "math", "json",
-              # The PySpark example of spark/README.md. Running it needs the pyspark package,
-              # which no part of this repository installs, so it is the one example not run.
-              "python pyspark"}
+PLAIN_TAGS = {"text", "console", "properties", "math", "json"}
 # Pages written under the documentation guide: every block tagged, every page with the header.
 STRICT_DIRS = ("docs/usage/", "docs/patterns/", "docs/design/")
 STRICT_FILES = ("docs/USAGE.md", "docs/DESIGN.md", "CONTRIBUTING.md", "benchmarks/README.md")
@@ -285,6 +288,70 @@ def write(page, lines):
 
 
 # ---------------------------------------------------------------------------------------------
+# PySpark examples, in a local Spark session with the plugin's jars.
+
+PYSPARK_DRIVER = r"""
+import json, sys
+from pyspark.sql import SparkSession
+
+jars, warehouse, work = sys.argv[1:4]
+with open(work, encoding="utf-8") as f:
+    job = json.load(f)
+spark = (SparkSession.builder.master("local[1]")
+         .config("spark.jars", jars)
+         .config("spark.sql.extensions",
+                 "com.dimensionalstrategy.eulersketch.spark.EulerSketchExtensions")
+         .config("spark.sql.warehouse.dir", warehouse)
+         .config("spark.sql.shuffle.partitions", "1")
+         .config("spark.ui.enabled", "false")
+         .getOrCreate())
+spark.sparkContext.setLogLevel("ERROR")
+for statement in job["sql"]:
+    spark.sql(statement).collect()
+sys.stdout.flush()
+exec(compile(job["code"], "example.py", "exec"), {"spark": spark, "__name__": "__main__"})
+sys.stdout.flush()
+spark.stop()
+"""
+
+
+def run_pyspark(jars, record):
+    import json
+    problems, count = [], 0
+    jars = ",".join(os.path.abspath(j) for j in jars.split(","))
+    for page in pages():
+        lines = read(page)
+        changed = False
+        every = list(blocks(lines))
+        found = [(s, e) for info, s, e in every if info == "python pyspark"]
+        for start, end in reversed(found):
+            count += 1
+            # The session starts with the page's Spark SQL examples above this one already run.
+            sql = []
+            for info, s, e in every:
+                if info == "sql spark" and e < start:
+                    sql += statements("\n".join(lines[s + 1:e]))
+            job = {"sql": sql, "code": "\n".join(lines[start + 1:end]) + "\n"}
+            with tempfile.TemporaryDirectory() as tmp:
+                for name, text in (("driver.py", PYSPARK_DRIVER), ("job.json", json.dumps(job))):
+                    with open(os.path.join(tmp, name), "w", encoding="utf-8") as f:
+                        f.write(text)
+                done = subprocess.run(
+                    [sys.executable, os.path.join(tmp, "driver.py"), jars,
+                     os.path.join(tmp, "warehouse"), os.path.join(tmp, "job.json")],
+                    capture_output=True, text=True, cwd=tmp)
+            where = "%s:%d" % (page, start + 1)
+            if done.returncode != 0:
+                problems.append("%s: the example failed:\n%s" % (where, done.stderr.strip()[-4000:]))
+                continue
+            changed |= compare(lines, end, done.stdout.rstrip("\n").split("\n"), where, record, problems)
+        if changed:
+            write(page, lines)
+    print("PySpark documentation examples run: %d" % count)
+    return problems
+
+
+# ---------------------------------------------------------------------------------------------
 # PostgreSQL examples, through psql.
 
 def psql(conn, sql):
@@ -412,6 +479,8 @@ def main(argv):
         problems = run_python(record)
     elif args[:1] == ["postgres"] and len(args) == 2:
         problems = run_postgres(args[1], record)
+    elif args[:1] == ["pyspark"] and len(args) == 2:
+        problems = run_pyspark(args[1], record)
     else:
         print(__doc__)
         return 2

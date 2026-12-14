@@ -46,6 +46,8 @@ Rules to know before using it: users choose an accuracy level from 1 to 16 (defa
 ## Contributing
 
 - [Contributing](CONTRIBUTING.md): the docs-change-with-the-code rule, document ownership, building and testing.
+- [Changelog](CHANGELOG.md): what each release holds.
+- [Security policy](SECURITY.md): how to report a security problem privately.
 - [README](README.md): repository overview and status.
 - [Java core](java/README.md), [Rust port](rust/README.md), [Python port](python/README.md), [compiled Python package](python-native/README.md): each library's API.
 - [Spark plugin](spark/README.md), [Trino plugin](trino/README.md), [PostgreSQL extension](postgres/README.md): each plugin's setup and syntax.

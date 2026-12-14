@@ -1,0 +1,106 @@
+name: Release
+
+# Prepares a release when a version tag such as v0.1.0 is pushed. It checks the tagged commit,
+# builds the same files as the snapshot build, and attaches them to a DRAFT GitHub release marked
+# as a pre-release. A draft is visible only to people who can write to the repository. Nothing
+# becomes public until John Souza opens the draft and publishes it by hand.
+#
+# Nothing is sent to Maven Central, crates.io or PyPI: 0.1.0 is released as files on GitHub only.
+#
+# Pushing the tag is itself a release step, and needs John Souza's explicit approval.
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  # The tag must name the version the files carry, on a commit of main whose required checks
+  # have all passed.
+  check:
+    name: Release, check the tagged commit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      checks: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: The tag matches every version string
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          python3 .github/scripts/release_versions.py "$version"
+      - name: The changelog has an entry for this version
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          python3 .github/scripts/release_notes.py "$version" > /dev/null
+      - name: The commit is on main
+        run: |
+          git fetch --quiet origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+      - name: Every required check passed on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?per_page=100&page=1" \
+            --jq '.check_runs[] | [.name, .conclusion // .status] | @tsv' > checks.tsv
+          gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?per_page=100&page=2" \
+            --jq '.check_runs[] | [.name, .conclusion // .status] | @tsv' >> checks.tsv
+          failed=0
+          while IFS= read -r name; do
+            result="$(awk -F '\t' -v n="$name" '$1 == n { print $2 }' checks.tsv | sort -u | tr '\n' ' ')"
+            echo "$name: ${result:-not run}"
+            test "$result" = "success " || failed=1
+          done <<'NAMES'
+          Java (all versions)
+          Rust (all platforms)
+          Python (all versions)
+          Python native (all platforms)
+          Spark (all versions)
+          Trino (all versions)
+          PostgreSQL (all versions)
+          NAMES
+          exit "$failed"
+
+  build:
+    name: Release, build
+    needs: check
+    uses: ./.github/workflows/snapshot.yml
+    with:
+      parts: all
+      kind: EulerSketch ${{ github.ref_name }} release build.
+
+  # Gathers the built files under one folder, adds their SHA-256 checksums, and opens the draft.
+  draft:
+    name: Release, draft on GitHub
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v6
+        with:
+          path: artifacts
+      - name: Gather the files
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          bash .github/scripts/release_files.sh artifacts release "$version"
+          python3 .github/scripts/release_notes.py "$version" > notes.md
+          cat notes.md
+      - name: Open the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" release/* \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --draft --prerelease \
+            --title "EulerSketch ${GITHUB_REF_NAME#v}" --notes-file notes.md

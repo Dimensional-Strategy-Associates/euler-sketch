@@ -66,9 +66,10 @@ Every example in the docs is run in continuous integration, so the docs cannot d
 | ` ```sql trino ` | `DocExamplesTest` in `trino/`, part of the Trino plugin's tests |
 | ` ```sql postgres ` | `python3 docs/check_examples.py postgres "<connection string>"`, against a server with the extension installed |
 | ` ```python ` | `python3 docs/check_examples.py python` |
+| ` ```python pyspark ` | `python3 docs/check_examples.py pyspark "<plugin jar>,<core jar>"`, in a local Spark session that has the plugin. It needs the `pyspark` package of the jar's Spark line, which only that CI job installs |
 | ` ```java `, ` ```rust `, ` ```scala ` | A copy of marked lines in a test source file, which the Java, Rust and Spark builds run. `python3 docs/check_examples.py structure` fails if the copies differ |
 
-This holds for the pages under `docs/` and for every README: the root README and the README of each library, plugin and extension. One block is not run yet: the PySpark example in `spark/README.md`, tagged ` ```python pyspark `, because running it needs the `pyspark` package.
+This holds for the pages under `docs/` and for every README: the root README and the README of each library, plugin and extension.
 
 A ` ```text ` block straight after an example is its result and must match exactly. To fill results in after writing or changing an example, run the checker in record mode: add `-Ddocs.record=true` to the Maven command, or `--record` to the Python one. Then read the recorded results and make sure they say what the page claims.
 
@@ -93,6 +94,8 @@ Each implementation lives in its own top-level folder and depends on as little a
 Each folder's README has the details, the supported versions and the commands for checking a port against the Java reference on random inputs. Continuous integration runs all of it on every pull request.
 
 `./mvnw` works in place of `mvn` where Maven is not installed: the Maven wrapper in the repository root needs only a JDK. The `Snapshot build` workflow (`.github/workflows/snapshot.yml`) builds the installable files of any commit when someone starts it by hand, as [Snapshot builds (README)](README.md#snapshot-builds) describes. It publishes nothing and tags nothing.
+
+A release starts when a version tag such as `v0.1.0` is pushed, which only happens with John Souza's approval. The `Release` workflow (`.github/workflows/release.yml`) then checks that every version string and the changelog match the tag and that the commit's required checks passed, builds the same files as the snapshot build, and attaches them with their SHA-256 checksums to a draft GitHub release. The draft becomes public only when he publishes it. `python3 .github/scripts/release_versions.py 0.1.0` lists every file whose version string is not the one given.
 
 CI jobs that run Maven keep its local repository between runs through the action in `.github/actions/maven-cache`, so that a job downloads from Maven Central only what has changed; use that action, not `cache: maven` of `actions/setup-java`, in a new job. `.mvn/maven.config` makes Maven, in CI and on your machine, try a refused download six more times before it gives up (the setting has one name in Maven 3.9 and another in Maven 3.10, so the file holds both). The root `pom.xml` pins the version of every Maven plugin the build uses, so that every Maven version downloads the same ones.
 
