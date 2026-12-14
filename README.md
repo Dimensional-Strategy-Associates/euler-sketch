@@ -209,6 +209,8 @@ Every document in the repository, grouped by who it is for. [`llms.txt`](llms.tx
 | Document | What it answers |
 | --- | --- |
 | [Contributing](CONTRIBUTING.md) | The docs-change-with-the-code rule, which document owns which fact, building and testing, adding a port |
+| [Changelog](CHANGELOG.md) | What each release holds |
+| [Security policy](SECURITY.md) | How to report a security problem privately, and which versions get fixes |
 | [Java core](java/README.md), [Rust port](rust/README.md), [Python port](python/README.md), [compiled Python package](python-native/README.md) | Each library's API, build and tests |
 | [Spark plugin](spark/README.md), [Trino plugin](trino/README.md), [PostgreSQL extension](postgres/README.md) | Each plugin's setup, supported versions, syntax and tests |
 
