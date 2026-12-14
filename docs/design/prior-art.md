@@ -4,7 +4,7 @@ Where EulerSketch's ideas come from and how it differs from each source. The buc
 
 **Read this when** you want to know what EulerSketch borrows, what it changes, and which existing systems do neighbouring things.
 
-**Applies to:** EulerSketch 0.1.0 (in development, not yet released). Claims about other systems were checked against the linked sources on 2026-12-14.
+**Applies to:** EulerSketch 0.1.0. Claims about other systems were checked against the linked sources on 2026-12-14.
 
 - **Up:** [Design goals and rationale](../DESIGN.md)
 - **Related:** [Comparison with alternatives](../usage/comparison.md) · [Research notes](research-notes.md)

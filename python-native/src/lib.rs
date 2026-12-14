@@ -25,7 +25,7 @@ use pyo3::types::{PyBool, PyBytes, PyDict, PyFloat, PyInt, PyString, PyTuple, Py
 
 /// The version of the Python distribution, which is always the pure package's own version. The
 /// pure package uses this module only when the two match.
-const VERSION: &str = "0.1.0.dev0";
+const VERSION: &str = "0.1.0";
 
 // ------------------------------------------------------------------ errors
 

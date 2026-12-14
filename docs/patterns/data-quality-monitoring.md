@@ -4,7 +4,7 @@ Keep one sketch per numeric column per partition, and compare each new partition
 
 **Read this when** you want to catch a column whose distribution changed, without storing or rescanning old partitions.
 
-**Applies to:** EulerSketch 0.1.0 (in development, not yet released). The SQL is Spark SQL. The same functions exist in Trino and PostgreSQL, and [the function reference](../usage/functions.md) lists the syntax differences.
+**Applies to:** EulerSketch 0.1.0. The SQL is Spark SQL. The same functions exist in Trino and PostgreSQL, and [the function reference](../usage/functions.md) lists the syntax differences.
 
 - **Up:** [Patterns index](README.md)
 - **Related:** [ML features and drift monitoring](ml-features-and-drift.md) · [Keeping distributions after raw data expires](retention.md)

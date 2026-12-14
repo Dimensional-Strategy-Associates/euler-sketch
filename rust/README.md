@@ -4,7 +4,7 @@ The Rust port of the EulerSketch core: a relative-error quantile sketch with exa
 
 New to EulerSketch? The [usage guide](../docs/USAGE.md) says when to use it and how, with [recipes for common cases](../docs/patterns/README.md). This README covers this implementation only.
 
-The crate is named `eulersketch`. It has not been released yet. It has no dependencies, at run time or for its tests, and needs Rust 1.85 or later.
+The crate is named `eulersketch`. It is not on crates.io yet: depend on it from this repository, as [Getting the files](../docs/usage/quick-start.md#getting-the-files) shows. It has no dependencies, at run time or for its tests, and needs Rust 1.85 or later.
 
 <!-- example: rust/tests/doc_examples.rs#readme -->
 ```rust

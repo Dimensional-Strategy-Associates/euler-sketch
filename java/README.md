@@ -2,6 +2,8 @@
 
 The reference implementation of the EulerSketch v1 format in `docs/SPEC.md`.
 
+The library is one jar with no dependencies, `eulersketch-core-0.1.0.jar`, a file of the [0.1.0 release](https://github.com/Dimensional-Strategy-Associates/euler-sketch/releases/tag/v0.1.0). It is not on Maven Central yet. To use it from a Maven or Gradle build, run `./mvnw install -pl java -am` at the tag `v0.1.0`, which puts `com.dimensionalstrategy:eulersketch-core:0.1.0` into your local Maven repository.
+
 New to EulerSketch? The [usage guide](../docs/USAGE.md) says when to use it and how, with [recipes for common cases](../docs/patterns/README.md). This README covers this implementation only.
 
 ```console

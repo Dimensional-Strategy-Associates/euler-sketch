@@ -4,14 +4,14 @@ The compiled implementation of the [`eulersketch`](../python) Python package: th
 
 New to EulerSketch? The [usage guide](../docs/USAGE.md) says when to use it and how, with [recipes for common cases](../docs/patterns/README.md). This README covers this implementation only.
 
-The package is named `eulersketch-native`. It has not been released yet. It needs Python 3.9 or later.
+The package is named `eulersketch-native`. It is not on PyPI yet: its wheels, for Linux, macOS and Windows, are files of the [0.1.0 release](https://github.com/Dimensional-Strategy-Associates/euler-sketch/releases/tag/v0.1.0). The Linux wheels need glibc 2.35 or later, which Ubuntu 22.04 and Debian 12 have. It needs Python 3.9 or later.
 
 ## Using it
 
 There is nothing to change in your code. Install this package next to `eulersketch` and keep writing `import eulersketch`: the two sketch classes are then the compiled ones.
 
 ```console
-pip install "eulersketch[native]"
+pip install --no-index --find-links <folder with the release's wheels> "eulersketch[native]"
 ```
 
 ```python

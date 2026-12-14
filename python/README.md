@@ -4,7 +4,7 @@ The pure Python port of the EulerSketch core: a relative-error quantile sketch w
 
 New to EulerSketch? The [usage guide](../docs/USAGE.md) says when to use it and how, with [recipes for common cases](../docs/patterns/README.md). This README covers this implementation only.
 
-The package is named `eulersketch`. It has not been released yet. It uses only the standard library and needs Python 3.9 or later.
+The package is named `eulersketch`. It is not on PyPI yet: install the wheel from the [0.1.0 release](https://github.com/Dimensional-Strategy-Associates/euler-sketch/releases/tag/v0.1.0), as [Getting the files](../docs/usage/quick-start.md#getting-the-files) shows. It uses only the standard library and needs Python 3.9 or later.
 
 ```python
 from decimal import Decimal
@@ -112,7 +112,7 @@ This port is written to be read and to run anywhere, not to be fast. Adding a va
 For work that needs speed there is a second package, `eulersketch-native` in [`../python-native/`](../python-native), which holds the same two classes compiled from the Rust port. It is 20 to 50 times faster at adding values and gives the same bytes and the same quantiles. Nothing changes in your code: once it is installed, `import eulersketch` gives the compiled classes.
 
 ```console
-pip install "eulersketch[native]"
+pip install --no-index --find-links <folder with the release's wheels> "eulersketch[native]"
 ```
 
 - `eulersketch.IMPLEMENTATION` is `"native"` when the compiled classes are in use and `"pure"` otherwise.

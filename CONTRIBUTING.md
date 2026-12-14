@@ -4,7 +4,7 @@ How to change EulerSketch: the one rule about documentation, which document owns
 
 **Read this when** you are about to open a pull request, add a port or plugin, or report a problem.
 
-**Applies to:** EulerSketch 0.1.0 (in development, not yet released).
+**Applies to:** EulerSketch 0.1.0.
 
 - **Up:** [Documentation index (README)](README.md#documentation)
 - **Related:** [Design goals and rationale](docs/DESIGN.md) · [How it works underneath](docs/usage/how-it-works.md)

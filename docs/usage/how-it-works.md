@@ -4,7 +4,7 @@ A sketch is a histogram whose buckets are evenly spaced on a logarithmic scale. 
 
 **Read this when** you want to understand why EulerSketch behaves as it does, before trusting it, debugging it or contributing to it.
 
-**Applies to:** EulerSketch 0.1.0 (in development, not yet released), format version 1.
+**Applies to:** EulerSketch 0.1.0, format version 1.
 
 - **Up:** [Usage guide](../USAGE.md)
 - **Related:** [Limits and gotchas](limits.md) · [Storing sketches](storing-sketches.md) · [Comparison with alternatives](comparison.md)

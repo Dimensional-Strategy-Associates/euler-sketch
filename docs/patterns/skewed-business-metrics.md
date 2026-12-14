@@ -4,7 +4,7 @@ For order values, basket sizes, prices and payouts, report the median and upper 
 
 **Read this when** a money or size metric has a long tail and people ask "what does a typical customer pay" or "how large are the top 1% of orders".
 
-**Applies to:** EulerSketch 0.1.0 (in development, not yet released). The SQL is Spark SQL. The same functions exist in Trino and PostgreSQL, and [the function reference](../usage/functions.md) lists the syntax differences.
+**Applies to:** EulerSketch 0.1.0. The SQL is Spark SQL. The same functions exist in Trino and PostgreSQL, and [the function reference](../usage/functions.md) lists the syntax differences.
 
 - **Up:** [Patterns index](README.md)
 - **Related:** [Medians in aggregate tables](medians-in-aggregate-tables.md) · [Replacing approx_percentile](replacing-approx-percentile.md) · [Limits and gotchas](../usage/limits.md)

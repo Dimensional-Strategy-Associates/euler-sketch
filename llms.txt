@@ -1,6 +1,6 @@
 # EulerSketch
 
-> EulerSketch is a relative-error quantile sketch: it answers median and percentile queries with a guaranteed relative error on the returned value (about 1% by default), merges exactly, and has one byte format that Spark, Trino, PostgreSQL, Java, Rust and Python read and write identically. Release 0.1.0 is in development and not yet published.
+> EulerSketch is a relative-error quantile sketch: it answers median and percentile queries with a guaranteed relative error on the returned value (about 1% by default), merges exactly, and has one byte format that Spark, Trino, PostgreSQL, Java, Rust and Python read and write identically. The current release is 0.1.0: its files are on the GitHub release page, and no package is on Maven Central, crates.io or PyPI yet. The byte format, version 1, is fixed as of 0.1.0.
 
 Rules to know before using it: users choose an accuracy level from 1 to 16 (default 5, about 1%), which is not the scaling factor m of the byte format. q is a fraction from 0 to 1, never a percentage. Store sketches, not percentiles: only sketches merge. Sums and means from a sketch are estimates within the accuracy, not exact.
 

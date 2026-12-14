@@ -4,7 +4,7 @@ EulerSketch bounds the error of the **value** a quantile query returns, and its 
 
 **Read this when** you are choosing between EulerSketch and the function or sketch you would otherwise reach for.
 
-**Applies to:** EulerSketch 0.1.0 (in development, not yet released). Claims about other tools were checked against their documentation on 2026-12-14, for the versions named in each section. Those tools change, so check the linked pages for your version.
+**Applies to:** EulerSketch 0.1.0. Claims about other tools were checked against their documentation on 2026-12-14, for the versions named in each section. Those tools change, so check the linked pages for your version.
 
 - **Up:** [Usage guide](../USAGE.md)
 - **Related:** [When to use something else](../USAGE.md#when-to-use-something-else) · [Replacing approx_percentile](../patterns/replacing-approx-percentile.md) · [SLO compliance from count bounds](../patterns/slo-compliance.md)

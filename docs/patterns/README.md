@@ -4,7 +4,7 @@ Each page is one complete recipe: the problem, the table design, the build query
 
 **Read this when** you know what you want to do and need a worked example to copy.
 
-**Applies to:** EulerSketch 0.1.0 (in development, not yet released). The recipes are written in Spark SQL. The same twenty-two functions exist in Trino and PostgreSQL, and [the function reference](../usage/functions.md) lists the few syntax differences.
+**Applies to:** EulerSketch 0.1.0. The recipes are written in Spark SQL. The same twenty-two functions exist in Trino and PostgreSQL, and [the function reference](../usage/functions.md) lists the few syntax differences.
 
 - **Up:** [Usage guide](../USAGE.md)
 - **Related:** [Quick start in each engine and library](../usage/quick-start.md) · [Limits and gotchas](../usage/limits.md)

@@ -4,7 +4,7 @@ Store one sketch per arm per day, holding one value per user. Merge the days of 
 
 **Read this when** you analyse experiments from summary tables and want p-values without going back to raw rows.
 
-**Applies to:** EulerSketch 0.1.0 (in development, not yet released). The SQL is Spark SQL. The same functions exist in Trino and PostgreSQL, and [the function reference](../usage/functions.md) lists the syntax differences.
+**Applies to:** EulerSketch 0.1.0. The SQL is Spark SQL. The same functions exist in Trino and PostgreSQL, and [the function reference](../usage/functions.md) lists the syntax differences.
 
 - **Up:** [Patterns index](README.md)
 - **Related:** [Standard errors from replicate sketches](replicate-standard-errors.md) · [Limits and gotchas](../usage/limits.md) · [Why tests on means are left to plain columns (design)](../DESIGN.md#tests-on-means-are-left-to-plain-columns)

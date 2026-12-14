@@ -37,7 +37,7 @@ class VersionsTest(unittest.TestCase):
             find(r'^native = \["eulersketch-native==([^"]+)"\]$', read("python", "pyproject.toml")),
             version,
         )
-        # The crates carry the release the Python version leads up to: 0.1.0 for 0.1.0.dev0.
+        # The crates carry the release the Python version is, or leads up to: 0.1.0 for 0.1.0.dev0.
         release = re.match(r"\d+\.\d+\.\d+", version).group()
         for crate in ("rust", "python-native"):
             self.assertEqual(find(r'^version = "([^"]+)"$', read(crate, "Cargo.toml").split("[dependencies]")[0]), release)

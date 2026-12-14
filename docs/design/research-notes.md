@@ -4,7 +4,7 @@ The derivations behind three decisions: why there is no standard-deviation funct
 
 **Read this when** you want to check the reasoning for one of those decisions, or are considering a function that would compute a statistic from bucket counts.
 
-**Applies to:** EulerSketch 0.1.0 (in development, not yet released).
+**Applies to:** EulerSketch 0.1.0.
 
 - **Up:** [Design goals and rationale](../DESIGN.md)
 - **Related:** [Prior art](prior-art.md) · [A/B experiments from stored sketches](../patterns/ab-tests.md) · [Limits and gotchas](../usage/limits.md)

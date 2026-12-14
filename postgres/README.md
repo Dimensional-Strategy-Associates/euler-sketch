@@ -4,7 +4,7 @@ The PostgreSQL extension adds an `eulersketch` column type and twenty-two SQL fu
 
 New to EulerSketch? The [usage guide](../docs/USAGE.md) says when to use it and how, with [recipes for common cases](../docs/patterns/README.md). This README covers this implementation only.
 
-The extension is in development and has not been released. The behaviour it implements is in [`docs/SPEC.md`](../docs/SPEC.md) under "Engine integration".
+The behaviour it implements is in [`docs/SPEC.md`](../docs/SPEC.md) under "Engine integration".
 
 ```sql postgres
 -- Example data: 9,000 requests over the first 90 days of 2026.
@@ -49,7 +49,15 @@ It installs on a PostgreSQL server you run yourself. Managed services such as Am
 
 ## Installing it
 
-The extension is built from source with Rust 1.99.1 or later and [`cargo-pgrx`](https://github.com/pgcentralfoundation/pgrx) 0.20.1, on a machine that has the server's development files (the `postgresql-server-dev-<version>` package on Debian and Ubuntu).
+**From the release's files.** The [0.1.0 release](https://github.com/Dimensional-Strategy-Associates/euler-sketch/releases/tag/v0.1.0) has one archive for each PostgreSQL version, for Linux on x86-64 and on ARM64: `eulersketch-postgres-0.1.0-pg<version>-linux-<x86_64 or aarch64>.tar.gz`. Each was built on Ubuntu 24.04 against the PostgreSQL project's packages, and holds the extension's three files under the paths those packages use, such as `/usr/lib/postgresql/17/lib/eulersketch.so`. On a Debian or Ubuntu server of that age or newer, unpack it at the root:
+
+```console
+sudo tar --extract --gzip --directory / --file eulersketch-postgres-0.1.0-pg17-linux-x86_64.tar.gz
+```
+
+On another system, copy the three files into the directories that `pg_config --pkglibdir` and `pg_config --sharedir` name, or build from source. Then run `CREATE EXTENSION eulersketch;` as below.
+
+**From source.** The extension builds with Rust 1.99.1 or later and [`cargo-pgrx`](https://github.com/pgcentralfoundation/pgrx) 0.20.1, on a machine that has the server's development files (the `postgresql-server-dev-<version>` package on Debian and Ubuntu).
 
 ```console
 cargo install cargo-pgrx --version 0.20.1 --locked

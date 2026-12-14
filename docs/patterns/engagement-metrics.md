@@ -4,7 +4,7 @@ Build one sketch per day for each combination of the dimensions people slice by,
 
 **Read this when** engagement metrics come from very large event or UI-logging tables and are sliced many ways.
 
-**Applies to:** EulerSketch 0.1.0 (in development, not yet released). The SQL is Spark SQL. The same functions exist in Trino and PostgreSQL, and [the function reference](../usage/functions.md) lists the syntax differences.
+**Applies to:** EulerSketch 0.1.0. The SQL is Spark SQL. The same functions exist in Trino and PostgreSQL, and [the function reference](../usage/functions.md) lists the syntax differences.
 
 - **Up:** [Patterns index](README.md)
 - **Related:** [Medians in aggregate tables](medians-in-aggregate-tables.md) · [A/B experiments from stored sketches](ab-tests.md) · [Limits and gotchas](../usage/limits.md)

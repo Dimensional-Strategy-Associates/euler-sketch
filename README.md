@@ -10,7 +10,9 @@ Created by John Souza. Licensed under [Apache 2.0](LICENSE).
 
 ## Status
 
-EulerSketch is in development and has not been released. Until the first release the byte format can still change, so do not store sketches you need to keep.
+The current release is 0.1.0, the first one. It is an early release for testing: its files are on the [GitHub release page](https://github.com/Dimensional-Strategy-Associates/euler-sketch/releases/tag/v0.1.0), and no package is on Maven Central, crates.io or PyPI yet. [Getting the files](docs/usage/quick-start.md#getting-the-files) says which file each engine and library needs.
+
+The byte format, version 1, is fixed as of 0.1.0: every later version reads sketches written by this one. Function names and library APIs can still change before 1.0.0.
 
 | Part | Folder | Status |
 | --- | --- | --- |
@@ -146,7 +148,7 @@ The same Python tests then run against the compiled classes, and the tests in `p
 
 ### Snapshot builds
 
-Nothing has been released yet. To try a commit without building it yourself, run the `Snapshot build` workflow by hand, from the repository's Actions tab or with the GitHub command line:
+To try a commit that is newer than the latest release without building it yourself, run the `Snapshot build` workflow by hand, from the repository's Actions tab or with the GitHub command line:
 
 ```console
 gh workflow run snapshot.yml --ref main -f parts=all

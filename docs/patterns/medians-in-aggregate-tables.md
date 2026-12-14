@@ -4,7 +4,7 @@ Put a sketch column in the aggregate table, next to the sums and counts. The med
 
 **Read this when** you maintain a summary table or cube and people ask for medians or percentiles that the table cannot serve today.
 
-**Applies to:** EulerSketch 0.1.0 (in development, not yet released). The SQL is Spark SQL. The same functions exist in Trino and PostgreSQL, and [the function reference](../usage/functions.md) lists the syntax differences.
+**Applies to:** EulerSketch 0.1.0. The SQL is Spark SQL. The same functions exist in Trino and PostgreSQL, and [the function reference](../usage/functions.md) lists the syntax differences.
 
 - **Up:** [Patterns index](README.md)
 - **Related:** [Latency and SLO percentiles at scale](latency-slo-percentiles.md) · [Skewed business metrics](skewed-business-metrics.md) · [Storing sketches](../usage/storing-sketches.md)

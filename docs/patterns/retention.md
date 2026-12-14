@@ -4,7 +4,7 @@ Build daily sketches before the retention job deletes the raw rows. The sketches
 
 **Read this when** raw events are deleted after a retention period and you still need long-term distribution trends.
 
-**Applies to:** EulerSketch 0.1.0 (in development, not yet released). The SQL is Spark SQL. The same functions exist in Trino and PostgreSQL, and [the function reference](../usage/functions.md) lists the syntax differences.
+**Applies to:** EulerSketch 0.1.0. The SQL is Spark SQL. The same functions exist in Trino and PostgreSQL, and [the function reference](../usage/functions.md) lists the syntax differences.
 
 - **Up:** [Patterns index](README.md)
 - **Related:** [Latency and SLO percentiles at scale](latency-slo-percentiles.md) · [Storing sketches](../usage/storing-sketches.md)
@@ -76,4 +76,4 @@ Treat a sketch of personal data as personal data. Small groups, rare values and 
 - **Decide the grain before the raw data goes.** A sketch can be merged with others but never split or filtered. If a slice by region will be wanted later, build per region now.
 - **Keep exact counts and sums as columns.** `euler_sketch_sum` and `euler_sketch_mean` are estimates within the accuracy, about 1% at level 5.
 - **Build at the finest level you may ever need.** A sketch cannot be made more accurate later. An accuracy level is a whole number from 1 to 16, each level halving the relative error and growing the sketch by about 1.8 times on the benchmark's smooth data. It is not the scaling factor m of the byte format.
-- **Until the first release the byte format can still change.** From 0.1.0 on, later versions must still read version 1 sketches.
+- **The byte format is fixed as of 0.1.0.** Later versions must still read version 1 sketches, so a sketch stored today stays readable.

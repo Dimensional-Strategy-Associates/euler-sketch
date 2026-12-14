@@ -4,7 +4,7 @@
 
 **Read this when** an SLO is written as a share of requests under or over a latency target.
 
-**Applies to:** EulerSketch 0.1.0 (in development, not yet released). The SQL is Spark SQL. The same functions exist in Trino and PostgreSQL, and [the function reference](../usage/functions.md) lists the syntax differences.
+**Applies to:** EulerSketch 0.1.0. The SQL is Spark SQL. The same functions exist in Trino and PostgreSQL, and [the function reference](../usage/functions.md) lists the syntax differences.
 
 - **Up:** [Patterns index](README.md)
 - **Related:** [Latency and SLO percentiles at scale](latency-slo-percentiles.md) · [Comparison with rank-error sketches](../usage/comparison.md)
