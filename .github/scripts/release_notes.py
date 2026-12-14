@@ -4,11 +4,16 @@
     release_notes.py 0.1.0
 
 The entry is the part of CHANGELOG.md under the heading "## 0.1.0" or "## 0.1.0 (date)". Fails
-if there is none. Uses only Python's standard library.
+if there is none. A link to a file of the repository is rewritten to that file at the release's
+tag, since a release's text is not shown inside the repository. Uses only Python's standard
+library.
 """
 
 import os
+import re
 import sys
+
+REPOSITORY = "https://github.com/Dimensional-Strategy-Associates/euler-sketch"
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -32,7 +37,14 @@ def main(argv):
     if not text:
         print("CHANGELOG.md has no entry for %s" % version, file=sys.stderr)
         return 1
-    print(text)
+    def absolute(match):
+        target = match.group(2)
+        if re.match(r"[a-z][a-z0-9+.-]*:|#", target):
+            return match.group(0)
+        kind = "tree" if os.path.isdir(os.path.join(ROOT, target.split("#")[0])) else "blob"
+        return "%s%s/%s/v%s/%s)" % (match.group(1), REPOSITORY, kind, version, target)
+
+    print(re.sub(r"(\]\()([^)\s]+)\)", absolute, text))
     return 0
 
 
