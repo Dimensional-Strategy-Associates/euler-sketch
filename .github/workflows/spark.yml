@@ -45,7 +45,9 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ matrix.java }}
-          cache: maven
+      - uses: ./.github/actions/maven-cache
+        with:
+          variant: spark-${{ matrix.spark }}_${{ matrix.scala }}
       # Spark 3.5 builds for Scala 2.12 unless the scala-2.13 profile is added. Spark 4 is
       # Scala 2.13 only.
       - name: Build and test

@@ -93,7 +93,10 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-          cache: maven
+      - uses: ./.github/actions/maven-cache
+        with:
+          variant: spark-${{ matrix.spark }}_${{ matrix.scala }}
+          read-only: 'true'
       - uses: actions/download-artifact@v6
         with:
           name: build-info
@@ -125,7 +128,10 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-          cache: maven
+      - uses: ./.github/actions/maven-cache
+        with:
+          variant: trino-package
+          read-only: 'true'
       - uses: actions/download-artifact@v6
         with:
           name: build-info

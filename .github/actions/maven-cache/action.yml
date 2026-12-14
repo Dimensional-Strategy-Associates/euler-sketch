@@ -1,0 +1,55 @@
+name: Maven cache
+description: >
+  Keeps Maven's local repository between runs, so that a job downloads from Maven Central only
+  what has changed since the last run. Use it after actions/checkout and before the first
+  Maven command.
+
+# Why not setup-java's own `cache: maven`: its key is one hash of every pom.xml, with no
+# fallback, and it is shared by every job. A pull request that touches any pom.xml therefore
+# starts every Maven job of every workflow with an empty repository at the same moment, and
+# Maven Central answers that burst with 429 Too Many Requests. Here the key has a fallback to
+# the newest cache of the same variant, so a changed pom.xml downloads only the difference, and
+# each variant (the core, one Spark line, one Trino version) keeps a complete cache of its own.
+#
+# The retries for the downloads that remain are in .mvn/maven.config.
+
+inputs:
+  variant:
+    description: >
+      Names the set of dependencies the job needs: core, spark-<line>_<scala>, trino-<version>,
+      trino-package or benchmarks. Jobs with the same variant share one cache.
+    required: true
+  read-only:
+    description: >
+      'true' in a job that builds only part of what its variant needs, such as a job that skips
+      the tests. It then uses the cache without ever saving one, so it cannot leave a partial
+      cache for the jobs that need all of it.
+    required: false
+    default: 'false'
+
+runs:
+  using: composite
+  steps:
+    - name: Restore and save Maven's local repository
+      if: inputs.read-only != 'true'
+      uses: actions/cache@v5
+      with:
+        # The project's own artifacts are never cached: they are rebuilt in every job.
+        path: |
+          ~/.m2/repository
+          ~/.m2/wrapper/dists
+          !~/.m2/repository/com/dimensionalstrategy
+        key: maven-${{ runner.os }}-${{ runner.arch }}-${{ inputs.variant }}-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
+        restore-keys: |
+          maven-${{ runner.os }}-${{ runner.arch }}-${{ inputs.variant }}-
+    - name: Restore Maven's local repository
+      if: inputs.read-only == 'true'
+      uses: actions/cache/restore@v5
+      with:
+        path: |
+          ~/.m2/repository
+          ~/.m2/wrapper/dists
+          !~/.m2/repository/com/dimensionalstrategy
+        key: maven-${{ runner.os }}-${{ runner.arch }}-${{ inputs.variant }}-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
+        restore-keys: |
+          maven-${{ runner.os }}-${{ runner.arch }}-${{ inputs.variant }}-

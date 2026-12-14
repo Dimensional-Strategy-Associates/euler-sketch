@@ -46,7 +46,9 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ matrix.java }}
-          cache: maven
+      - uses: ./.github/actions/maven-cache
+        with:
+          variant: trino-${{ matrix.trino }}
       # The build that ships: the core, and the plugin compiled against Trino 467.
       - name: Compile against Trino 467
         run: mvn --batch-mode --no-transfer-progress compile -pl trino -am
@@ -71,7 +73,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-          cache: maven
+      - uses: ./.github/actions/maven-cache
+        with:
+          variant: trino-package
       # The zip a user installs: the plugin compiled against Trino 467, and the core.
       - name: Package the plugin
         run: mvn --batch-mode --no-transfer-progress package -pl trino -am -DskipTests
