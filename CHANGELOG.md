@@ -2,6 +2,10 @@
 
 Every release of EulerSketch, newest first. All packages share one version number and are released together. The byte format has its own version, which is 1 and is described in [`docs/SPEC.md`](docs/SPEC.md).
 
+## Unreleased
+
+Nothing yet. `main` carries the development versions that lead up to 0.2.0.
+
 ## 0.1.0 (2026-12-14)
 
 The first release. It is an early release for testing: its files are on the [GitHub release page](https://github.com/Dimensional-Strategy-Associates/euler-sketch/releases/tag/v0.1.0), and no package is on Maven Central, crates.io or PyPI yet. It holds:

@@ -187,11 +187,11 @@ dependencies = [
 
 [[package]]
 name = "eulersketch"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "eulersketch-postgres"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "eulersketch",
  "pgrx",
