@@ -8,7 +8,7 @@ build-backend = "maturin"
 name = "eulersketch-native"
 # Always the version of the pure package, which this one pins below. A test keeps the two, and
 # VERSION in src/lib.rs, in step.
-version = "0.1.0"
+version = "0.2.0.dev0"
 description = "EulerSketch for Python, compiled: the same API as the eulersketch package, 20 to 50 times faster"
 readme = "README.md"
 requires-python = ">=3.9"
@@ -25,7 +25,7 @@ classifiers = [
 ]
 # The pure package is the one users import. It holds the error classes, and it hands its two
 # sketch classes over to this package when both are installed.
-dependencies = ["eulersketch==0.1.0"]
+dependencies = ["eulersketch==0.2.0.dev0"]
 
 [project.urls]
 Repository = "https://github.com/Dimensional-Strategy-Associates/euler-sketch"

@@ -1,6 +1,6 @@
 [package]
 name = "eulersketch-native"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 rust-version = "1.85"
 description = "EulerSketch for Python, compiled: bindings over the Rust port with the API of the pure Python package"

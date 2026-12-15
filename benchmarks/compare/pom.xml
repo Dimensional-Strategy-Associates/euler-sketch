@@ -10,7 +10,7 @@
 
   <groupId>com.dimensionalstrategy</groupId>
   <artifactId>eulersketch-benchmarks-compare</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0-SNAPSHOT</version>
   <packaging>jar</packaging>
   <name>EulerSketch benchmark comparisons</name>
 
@@ -27,7 +27,7 @@
     <dependency>
       <groupId>com.dimensionalstrategy</groupId>
       <artifactId>eulersketch-core</artifactId>
-      <version>0.1.0</version>
+      <version>0.2.0-SNAPSHOT</version>
     </dependency>
     <!-- DDSketch, Datadog's own Java library, with protobuf for its protobuf encoding. -->
     <dependency>

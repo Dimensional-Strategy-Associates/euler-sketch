@@ -28,7 +28,7 @@ dependencies = []
 # The compiled implementation, in python-native/. It is optional, always has this package's
 # version, and is used automatically when installed.
 [project.optional-dependencies]
-native = ["eulersketch-native==0.1.0"]
+native = ["eulersketch-native==0.2.0.dev0"]
 
 [project.urls]
 Repository = "https://github.com/Dimensional-Strategy-Associates/euler-sketch"

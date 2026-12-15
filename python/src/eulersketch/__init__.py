@@ -31,7 +31,7 @@ from ._results import (
 )
 from ._sketch import EulerSketch, LadderEulerSketch
 
-__version__ = "0.1.0"
+__version__ = "0.2.0.dev0"
 
 #: Which implementation the two sketch classes come from: ``"pure"`` for the ones written in
 #: Python in this package, or ``"native"`` for the compiled ones of the ``eulersketch-native``
